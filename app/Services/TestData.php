@@ -319,7 +319,9 @@ final class TestData
     public static function extra(string $kind, array $shift, int $userId, array $sacks = []): array
     {
         $sacks = ['V' => self::sackCount($sacks['V'] ?? 1), 'M' => self::sackCount($sacks['M'] ?? 1), 'R' => self::sackCount($sacks['R'] ?? 1)]; // Sack types: how many of each (option B, the user 2026-11-25)
-        $result = self::makeExtra($kind, $shift, $userId, $sacks);
+        $result = $kind === 'scanner' && !AppSettings::on('scanner_on') // nothing is made: it tests the Scanner, which is off (2026-12-04)
+            ? ['ok' => false, 'text' => 'The Scanner is off (Settings → General), so the Scanner run-through was not run. Nothing was made.']
+            : self::makeExtra($kind, $shift, $userId, $sacks);
         $out = array_merge([[$result['text'], $result['ok'] ? 'ok' : 'bad']], $result['lines'] ?? []); // lines: the Scanner run-through's steps
         if ($result['ok'] && isset(self::EXPECT[$kind])) {
             $out[] = self::EXPECT[$kind];

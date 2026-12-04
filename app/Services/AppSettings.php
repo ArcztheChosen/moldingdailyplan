@@ -23,6 +23,8 @@ final class AppSettings
         // the MH may scan material on a machine with no plan: the No plan alert (modal + horn) still shows, then the sack is saved
         // as "No plan", not checked (the user 2026-12-04: OFF unless turned on; removed 2026-12-03, back as a switch)
         'scan_without_plan' => '0',
+        // off = the Scanner page, its JSON routes and its menu links are closed; old scans stay (the user 2026-12-04: "hindi na need")
+        'scanner_on' => '1',
     ];
 
     public const ALERT_AGAIN_MINUTES = [15, 30, 60];

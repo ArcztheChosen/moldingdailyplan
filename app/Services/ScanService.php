@@ -784,15 +784,33 @@ final class ScanService
         $lines = [];
         $rows = $db->query('SELECT l.name AS line, m.id, m.code FROM ' . self::machinesTable() . ' m JOIN production_lines l ON l.id = m.line_id WHERE m.is_active = 1 ORDER BY l.id, m.sort_order, m.id')->fetchAll();
         $inMachine = self::machineMaterials($shift);
+        $loads = self::loads($shift);
         foreach ($rows as $row) {
             $id = (int) $row['id'];
             $lastScan = $last[$id] ?? null;
+            $now = self::runNow($planned[$id] ?? [], $produced[strtoupper($row['code'])] ?? []);
+            // TC22 LOAD rows know the machine, not the run (2026-12-04): a sack goes to the first run whose material it is
+            // (Same as plan, counted), else to the run running now (Different from plan: listed, not counted).
+            foreach ($loads[$id] ?? [] as $s) {
+                $run = null;
+                foreach ($planned[$id] ?? [] as $p) {
+                    if (in_array($s['resin'], $p['ids'], true)) {
+                        $run = $p['run'];
+                        break;
+                    }
+                }
+                $same = $run !== null;
+                $run ??= $now['run'] ?? null;
+                if ($run !== null) {
+                    $sacks[$run][] = ['time' => $s['time'], 'at' => $s['at'], 'no' => $s['no'], 'kg' => $s['kg'], 'type' => $s['type'], 'same' => $same];
+                    usort($sacks[$run], fn (array $a, array $b) => strcmp($a['at'], $b['at'])); // with our own scans, by time
+                }
+            }
             // The material stays in the machine until another sack is loaded (the user, 2026-12-02): the run running now with
             // no scan of its own gets the machine's last loaded sack ("carried", even from an earlier shift), checked against
             // this run's material; the same material makes the run done, another one is Different from plan.
             // "Basta kung ano material ang ma scan sa machine yun na yun" (the user, 2026-12-02): EVERY run with no scan of
             // its own gets it, not only the run now. A different one makes the machine red at once (else the run now shows).
-            $now = self::runNow($planned[$id] ?? [], $produced[strtoupper($row['code'])] ?? []);
             $wrongCarry = $nowCarry = null;
             foreach (isset($inMachine[$id]) ? $planned[$id] ?? [] : [] as $p) {
                 if (isset($runScans[$p['run']])) {
@@ -891,6 +909,39 @@ final class ScanService
     }
 
     /**
+     * The TC22 scanner's LOAD rows of a shift (molding_resin.molding_movements, read only; 2026-12-04, our Scanner is off),
+     * by our machine id, oldest first. A sack loaded twice on the same machine counts once (TC22 does not stop it).
+     * @return array<int, list<array{resin:int,time:string,at:string,no:?string,kg:float,type:?string}>>
+     */
+    private static function loads(array $shift): array
+    {
+        $start = $shift['date'] . ($shift['key'] === 'day' ? ' 07:00:00' : ' 19:00:00');
+        $end = $shift['key'] === 'day' ? $shift['date'] . ' 19:00:00' : date('Y-m-d', strtotime($shift['date'] . ' +1 day')) . ' 07:00:00';
+        $out = $seen = [];
+        try {
+            $stmt = Database::connection()->prepare(
+                'SELECT m.id AS machine_id, v.resin_id, v.form, v.kg, v.sack_no, v.created_at FROM ' . StockService::table('molding_movements') . ' v
+                 JOIN ' . self::machinesTable() . " m ON m.code = v.machine_code COLLATE utf8mb4_unicode_ci
+                 WHERE v.action = 'LOAD' AND v.created_at >= ? AND v.created_at < ? ORDER BY v.id"
+            );
+            $stmt->execute([$start, $end]);
+            foreach ($stmt as $r) {
+                $id = (int) $r['machine_id'];
+                if ($r['sack_no'] !== null && isset($seen[$id][$r['sack_no']])) {
+                    continue;
+                }
+                $seen[$id][(string) $r['sack_no']] = true;
+                $out[$id][] = ['resin' => (int) $r['resin_id'], 'time' => date('H:i', strtotime((string) $r['created_at'])), 'at' => (string) $r['created_at'],
+                    'no' => $r['sack_no'] === null ? null : (string) $r['sack_no'], 'kg' => (float) $r['kg'], 'type' => $r['form'] === null ? null : (string) $r['form']];
+            }
+        } catch (PDOException) {
+            // no molding_movements on this server: our own scans only
+        }
+
+        return $out;
+    }
+
+    /**
      * The last box packed on a machine in the scan's shift (box_scans, read only): what really runs on it. null = no box yet,
      * or box_scans not on this server. Machine names differ in case only, so they are compared upper case.
      * @return array{part:string,mold:string}|null
@@ -983,8 +1034,9 @@ final class ScanService
     /** "1580906-00", "158090600" and "1580906-00 #3" are the same part: the mold number, dashes and spaces are ignored. */
     /**
      * The material IN each machine (the user, 2026-12-02: "hindi basta basta nauubos ... hanggat hindi tinatanggal"): the
-     * last sack LOADED on it up to the end of the shift shown, from any earlier shift or day too. Loaded = Same as plan or
-     * saved without a plan; a "Do not load" sack is not loaded, so it never replaces it.
+     * last sack LOADED on it up to the end of the shift shown, from any earlier shift or day too: a TC22 LOAD row
+     * (molding_movements) or our Scanner's scan, whichever is newer. Loaded = Same as plan or saved without a plan; a
+     * "Do not load" sack is not loaded, so it never replaces it.
      * @return array<int, array{id:int, sack:?string, name:?string, time:string, at:string, by:?string}> machine id => material
      */
     private static function machineMaterials(array $shift): array
@@ -996,14 +1048,40 @@ final class ScanService
              LEFT JOIN users u ON u.id = s.user_id LEFT JOIN " . self::resinTable() . ' r ON r.id = s.material_id'
         );
         $stmt->execute([$end]);
-        $in = [];
+        $in = $stamp = [];
         foreach ($stmt as $r) {
             $at = strtotime((string) $r['scanned_at']);
+            $stamp[(int) $r['machine_id']] = $at;
             $in[(int) $r['machine_id']] = [
                 'id' => (int) $r['material_id'], 'sack' => $r['form'] ?? (self::parseResinQr((string) $r['qr_code'])['type'] ?? null),
                 'name' => $r['name'] === null ? null : (string) $r['name'], 'time' => date('H:i', $at), 'at' => date('M j, H:i', $at),
                 'by' => $r['scanned_by'] === null ? null : (string) $r['scanned_by'],
             ];
+        }
+
+        // Since the Scanner is off (2026-12-04) the TC22 scanner loads the sacks: its LOAD rows in molding_resin.molding_movements
+        // (machine code, resin id, form, MH name). The newer of the two wins, so the old scans still count until a LOAD comes.
+        try {
+            $mv = StockService::table('molding_movements');
+            $stmt = Database::connection()->prepare(
+                'SELECT m.id AS machine_id, v.resin_id, v.form, v.created_at, v.employee_name, r.partcode AS name FROM ' . $mv . ' v
+                 JOIN (SELECT MAX(id) AS max_id FROM ' . $mv . " WHERE action = 'LOAD' AND machine_code IS NOT NULL AND created_at < ? GROUP BY machine_code) x ON x.max_id = v.id
+                 JOIN " . self::machinesTable() . ' m ON m.code = v.machine_code COLLATE utf8mb4_unicode_ci
+                 LEFT JOIN ' . self::resinTable() . ' r ON r.id = v.resin_id'
+            );
+            $stmt->execute([$end]);
+            foreach ($stmt as $r) {
+                $at = strtotime((string) $r['created_at']);
+                if ($at >= ($stamp[(int) $r['machine_id']] ?? 0)) {
+                    $in[(int) $r['machine_id']] = [
+                        'id' => (int) $r['resin_id'], 'sack' => $r['form'] === null ? null : (string) $r['form'],
+                        'name' => $r['name'] === null ? null : (string) $r['name'], 'time' => date('H:i', $at), 'at' => date('M j, H:i', $at),
+                        'by' => $r['employee_name'] === null ? null : (string) $r['employee_name'],
+                    ];
+                }
+            }
+        } catch (PDOException) {
+            // no molding_movements on this server (or no SELECT on it): the Scanner's own scans only
         }
 
         return $in;

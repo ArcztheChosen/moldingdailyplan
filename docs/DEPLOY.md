@@ -9,9 +9,9 @@ What a new machine needs before the app works. The user runs every SQL in phpMyA
 ## 2. Databases (same MariaDB server)
 | Database | Needs | From |
 |---|---|---|
-| `molding_daily_plan` (`DB_NAME`) | our tables, migrations `000` to `038` in order (`032` runs on molding_resin; `031` and `035` are local test clean-ups, skip them on a server) (`docs/STRUCTURE.md`) | `database/migrations/` |
+| `molding_daily_plan` (`DB_NAME`) | our tables, migrations `000` to `039` in order (`032` runs on molding_resin; `031` and `035` are local test clean-ups, skip them on a server) (`docs/STRUCTURE.md`) | `database/migrations/` |
 | `molding_machines` (`DB_MACHINES_DB`) | `machines` | the user's own copy |
-| `molding_resin` (`DB_RESIN_DB`) | `masterlist` (material master; id = sack QR number; its `virgin_kg` / `mixed_kg` / `recycled_kg` are WRITTEN by the Scanner), `part_resins` (part code -> resin id), and the Scanner writes `stock_transactions` (OUT / BLEND_OUT, `machine_id` from migration 032), `sacks.remaining_kg`, `sack_movements` (2026-12-02; `stock_transactions` has `fk_stock_sack` + `fk_stock_resin` since 2026-12-03, so a sack not in `sacks` is written with `sack_no` NULL): the app's DB user needs SELECT, INSERT, UPDATE on these | the owner's dump; then migrations `025`, `029`, `030` |
+| `molding_resin` (`DB_RESIN_DB`) | `masterlist` (material master; id = sack QR number; its `virgin_kg` / `mixed_kg` / `recycled_kg` are WRITTEN by the Scanner), `part_resins` (part code -> resin id), `molding_movements` (READ: the TC22 scanner's LOAD rows = the material in each machine on the Dashboard, 2026-12-04), and the Scanner writes `stock_transactions` (OUT / BLEND_OUT, `machine_id` from migration 032), `sacks.remaining_kg`, `sack_movements` (2026-12-02; `stock_transactions` has `fk_stock_sack` + `fk_stock_resin` since 2026-12-03, so a sack not in `sacks` is written with `sack_no` NULL): the app's DB user needs SELECT, INSERT, UPDATE on these | the owner's dump; then migrations `025`, `029`, `030` |
 | `production_monitoring` (`DB_PARTS_SCHEMA`) | `box_scans` (Total Produced; the Scanner's running part and mold), `users` (the IT Operator name of `box_scans.scanned_by`), `molding_masterlist` (part names, approvals) | read only, never written |
 
 The app's DB user needs SELECT on the last three and full rights on `molding_daily_plan`.

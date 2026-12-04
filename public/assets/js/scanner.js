@@ -117,6 +117,7 @@ async function post(url, body) {
   } catch {
     return { status: 0, data: null };
   }
+  if (result.data?.error === 'scanner_off') { location.reload(); return null; } // turned off in Settings: reload into the off page
   if (result.data?.error !== 'shift_changed') return result;
   setShift(result.data.shift, result.data.title, result.data.shift);
   reset();

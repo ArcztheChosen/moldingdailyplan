@@ -47,10 +47,10 @@ final class AuthController
         redirect('');
     }
 
-    /** Where a logged-in user lands: scanner users go straight to the scanner. */
+    /** Where a logged-in user lands: scanner users go straight to the scanner, or to the Dashboard while it is off. */
     private static function home(): string
     {
-        return Auth::user()['role'] === 'scanner' ? 'scanner' : 'dashboard';
+        return Auth::user()['role'] === 'scanner' && AppSettings::on('scanner_on') ? 'scanner' : 'dashboard';
     }
 
     private static function renderLogin(?string $error = null, int $status = 200): void

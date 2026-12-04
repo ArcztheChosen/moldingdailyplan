@@ -9,11 +9,16 @@ final class ScannerController
     public static function index(): void
     {
         Auth::requireRole(...self::ROLES); Auth::requireArea('scanner');
+        if (!AppSettings::on('scanner_on')) { // Settings -> General "Scanner" off (2026-12-04)
+            http_response_code(403);
+            render('errors/403', ['title' => 'Scanner is off', 'noindex' => true, 'heading' => 'Scanner is off', 'message' => 'The Scanner is turned off in Settings.']);
+            exit;
+        }
 
         $app = require __DIR__ . '/../Config/app.php';
         render('pages/scanner', [
             'title'     => 'Scanner | ' . $app['name'],
-            'heading'   => $app['scanner_name'], // the header says Machine Board on the Scanner
+            'heading'   => $app['scanner_name'], // Machine Board; not shown since the Scanner has no header (2026-12-04)
             'headerSub' => date('D, M j', strtotime(Shift::current()['date'])), // Wed, Dec 2, under the name in the side sheet
             'bare'      => true, // no header, a ☰ beside the shift opens the side sheet (option A, the user 2026-12-04)
             'noindex'   => true,
@@ -71,6 +76,9 @@ final class ScannerController
     {
         if (!Auth::check() || !in_array(Auth::user()['role'], self::ROLES, true) || !Auth::inArea('scanner')) { // an Admin of Planner: no Scanner (2026-12-01)
             json_response(['ok' => false, 'error' => 'forbidden'], 403);
+        }
+        if (!AppSettings::on('scanner_on')) {
+            json_response(['ok' => false, 'error' => 'scanner_off'], 403); // the page reloads into the "Scanner is off" page
         }
         if (!Auth::verifyCsrf($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
             json_response(['ok' => false, 'error' => 'csrf'], 400);

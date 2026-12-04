@@ -12,7 +12,7 @@ Current behavior. History and reasons: vault `10 Projects/molding-daily-plan/dec
 - Employee ID only (typed or barcode), no password. `User::findActiveByEmployeeId` (`users.employee_id`): active users only; the exact ID first, then the same digits with or without the two A's of the ID card ("A04260206A" = "04260206", either way, upper or lower case). Since 2026-12-01 the table holds the IDs WITHOUT the A's (the user removed them in phpMyAdmin) while the scanned card still has them.
 - Session id regenerated on login; CSRF token on every POST form (`csrf_field()`); no limit on failed attempts (the user's choice).
 - `Auth::user()` reloads role, name and Active from the database once per request: a role change counts from the next page, a user turned off is logged out (a DB error keeps the session).
-- Roles: admin, planner, scanner. Scanner users land on `/scanner`.
+- Roles: admin, planner, scanner. Scanner users land on `/scanner`, or on the Dashboard while Settings → General "Scanner" is off (2026-12-04; `AuthController::home`); the Scanner links then leave the badge menu and the side sheet.
 
 ## Super admin and sub admins
 - Super admin: not a DB role. The `admin` user whose employee ID is `SUPER_ADMIN_EMPLOYEE_ID` in `.env` (empty = nobody; `Auth::isSuperAdmin()`, `Auth::isSuperAdminId()`, also used by `PlanSignoff`). With or without the A's of the ID card on either side ("A04260918A" = "04260918", 2026-12-01), so removing the A's from the table or from `.env` keeps the super admin.

@@ -62,7 +62,7 @@ final class PlannerService
         $total = $running = $conversion = 0;
         // CONVERSION in the Excel = how many runs have one of these statuses (the user 2026-12-03; D.S. CONVERSION is not counted)
         $converting = ['ns_conversion', 'advance_conversion', 'ok_after_conversion_wait', 'ok_after_conversion'];
-        $editors = PlannerActivity::forShift(['date' => $date, 'key' => $shift], 0)['last_edits']; // who last added / edited / removed a run of each line
+        $editors = PlannerActivity::forShift(['date' => $date, 'key' => $shift], 0)['editors']; // everyone who added / edited / removed a run of each line (PLANNED BY)
         $yellow = array_map('strtoupper', require __DIR__ . '/../Config/yellow_machines.php'); // black on yellow in the Excel
         foreach (self::day($date, $shift, false)['lines'] as $line) { // only the approved runs are printed
             $machines = [];
@@ -86,7 +86,7 @@ final class PlannerService
                 $used += count($runs);
             }
             $cols = max($cols, $used);
-            $lines[] = ['number' => preg_match('/\d+/', $line['name'], $x) ? $x[0] : $line['name'], 'machines' => $machines, 'used' => $used, 'editor' => $editors[$line['name']]['name'] ?? ''];
+            $lines[] = ['number' => preg_match('/\d+/', $line['name'], $x) ? $x[0] : $line['name'], 'machines' => $machines, 'used' => $used, 'editors' => $editors[$line['name']] ?? []];
         }
 
         $legend = array_map(fn (string $key, array $s) => ['key' => $key] + $s, array_keys($statuses), array_values($statuses));

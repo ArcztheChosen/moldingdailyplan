@@ -23,11 +23,14 @@ final class StockService
      * Takes one loaded sack out of stock and links the stock row to the scan.
      * @param array{id:int,code:string} $machine
      * @param array{id:int,kg:string,type:string,serial:string} $sack parsed QR (ScanService::parseResinQr)
-     * @return array{status:string, kg?:float, balance?:float, before?:float, form?:string, low?:bool} status: issued | already | failed;
+     * @return array{status:string, kg?:float, balance?:float, before?:float, form?:string, low?:bool} status: issued | already | failed | off;
      *         low = the system had less of that form than the sack (balance below 0): loaded and deducted anyway, with a warning (option A, the user 2026-12-04)
      */
     public static function issue(array $machine, array $sack, int $scanId): array
     {
+        if (!AppSettings::on('scanner_on')) {
+            return ['status' => 'off']; // Scanner off (2026-12-04): the TC22 scanner keeps the stock, so nothing here (Lab scans too) takes any
+        }
         $form = strtoupper(substr($sack['type'], 0, 1));
         $column = self::FORMS[$form] ?? null;
         $kg = round((float) $sack['kg'], 2);

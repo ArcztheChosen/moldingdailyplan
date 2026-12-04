@@ -104,6 +104,13 @@ $savedMark = $alertType === 'success';
       <span class="text-xs text-muted">Off (normal): a machine with no plan stops at the No plan alert. On: the No plan alert and horn still show, then the MH may scan the sack; it is saved as "No plan", not checked against a plan, and no stock is taken.</span>
     </div>
   </div>
+  <div class="set-row" id="set_scanner_on"><?php // the user 2026-12-04: "hindi na need"; on by default ?>
+    <div class="set-label"><b>Scanner</b><span>The material scan page.</span></div>
+    <div class="set-control">
+      <label class="set-switch"><input class="switch" type="checkbox" role="switch" name="scanner_on" value="1"<?= $scannerOn ? ' checked' : '' ?>> Scanner on</label>
+      <span class="text-xs text-muted">Off: the Scanner page and its menu links are closed, and scanner users land on the Dashboard. Old scans stay; while it is off no material is checked and no stock is taken.</span>
+    </div>
+  </div>
   <noscript><button class="btn btn-sm" type="submit">Save</button></noscript>
 </form>
 

@@ -82,12 +82,13 @@ final class PlannerActivity
 
     /**
      * For /planner/data and the heartbeat: by line name, the people on it now (this shift, seen in the last 60 s) and
-     * its last edit. @return array{presence: array<string, list<array>>, last_edits: array<string, array>}
+     * its last edit; editors = everyone who edited it this shift, by their last edit, oldest first (PLANNED BY, migration 039).
+     * @return array{presence: array<string, list<array>>, last_edits: array<string, array>, editors: array<string, list<string>>}
      */
     public static function forShift(array $shift, int $me): array
     {
         $db = Database::connection();
-        $presence = $edits = [];
+        $presence = $edits = $editors = [];
         try {
             $stmt = $db->prepare(
                 'SELECT l.name AS line, u.id, u.full_name, p.machine_code FROM planner_presence p
@@ -102,17 +103,18 @@ final class PlannerActivity
             $stmt = $db->prepare(
                 'SELECT l.name AS line, u.full_name, e.machine_code, e.action, e.edited_at FROM plan_line_edits e
                  JOIN users u ON u.id = e.user_id JOIN production_lines l ON l.id = e.line_id
-                 WHERE e.plan_date = ? AND e.shift = ?'
+                 WHERE e.plan_date = ? AND e.shift = ? ORDER BY e.edited_at'
             );
             $stmt->execute([$shift['date'], $shift['key']]);
-            foreach ($stmt as $r) {
+            foreach ($stmt as $r) { // oldest first, so the newest row of a line is its last edit
                 $edits[$r['line']] = ['name' => $r['full_name'], 'machine' => $r['machine_code'], 'action' => $r['action'], 'time' => date('H:i', strtotime((string) $r['edited_at']))];
+                $editors[$r['line']][] = (string) $r['full_name'];
             }
         } catch (PDOException) {
             // migration 019 not run yet: nothing to show
         }
 
-        return ['presence' => $presence, 'last_edits' => $edits];
+        return ['presence' => $presence, 'last_edits' => $edits, 'editors' => $editors];
     }
 
     /** "Jhon Mark Malupa" -> "JM": the first letters of the first and the last word. */

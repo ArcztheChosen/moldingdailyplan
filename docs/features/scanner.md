@@ -1,7 +1,7 @@
 # Scanner (`/scanner`, no header since 2026-12-04: a ☰ side sheet)
 
 Current behavior. History and reasons: vault `10 Projects/molding-daily-plan/decisions/scanner.md`. Full old text: `docs/archive/CLAUDE-2026-11-20.md`.
-Roles admin and scanner. Built for a PC or a Zebra phone with a barcode scanner (40rem wide). `public/assets/js/scanner.js`, `ScannerController`, `ScanService`.
+Roles admin and scanner. Can be turned off: Settings → General "Scanner" (`scanner_on`, see `settings.md`). Built for a PC or a Zebra phone with a barcode scanner (40rem wide). `public/assets/js/scanner.js`, `ScannerController`, `ScanService`.
 Since 2026-12-01 the MH scans ONLY the machine and the material sacks (the user: "ang MH is material lang"). The part and mold steps, the part search, `POST /scanner/part`, `checkPart`, `pickRun`, `running`, `lastPart`, `tidyPart` and the Settings switch "Scan part and mold" are gone. Old tests (2026-11-28, scans 383–390) were of the four-step flow. Tested for real on 2026-12-01 (1S3B, runs 976 + 977 added and removed, scans 398–400, deleted by the user after): the sack of Run 2's material picked Run 2 ("Run 2 done · 1 of 2"), then Run 1's, a different sack (red, Plan row), a second scan within 2 s dropped; the board showed 2 of 2 runs done and the alert. The last-box path tested 2026-12-01 on the Nov 24 Day boxes inside a rolled-back transaction (nothing saved): 1S3B box 158090600 #3 → run 425, sack 215 ok, sack 100 wrong; 3S3B box → run 427; 2S3B no box → the plan's run 426 and mold 1. The boxes there had the plan's own mold, so a box mold that differs from the plan was not seen.
 
 ## Flow: machine → material

@@ -189,21 +189,29 @@ final class PlanExcel
         // The "Under Line 7" notes sit in the legend's six rows: FIRST left of it, columns C to F under Line 7's first machines
         // (the user 2026-12-01: "dito sabi ko"), when the CONVERSION block is not there; then right of it (from column S),
         // side by side 3 to 6 columns each; the rest go in the bars below.
-        // "PLANNED BY" (option A, the user 2026-12-03; B two columns was tried and dropped): right of the legend's 4M box, a table
-        // over columns S to V: a black header with white text, then one row per line, LINE n in S on light gray, the name in T:V
-        // ("—" when none): the last person who added, edited or removed a run of the line this shift (plan_line_edits).
-        // Header + lines need more than the legend's 6 rows, so the legend's height (297 pt) is split into $legendRows rows
-        // (an even number, each legend box takes half): the boxes keep their size.
-        $legendRows = max(6, count($sheet['lines']) + 1 + (count($sheet['lines']) + 1) % 2);
+        // "PLANNED BY" (option B, the user 2026-12-04; a black header 2026-12-03, then a list): right of the legend's 4M box,
+        // a horizontal table over columns S to V: a plain bold header with a thick line under it, then the lines 4 at a time,
+        // a gray row of "LINE 1".."LINE 4" and under it a row of names: everyone who added, edited or removed a run of the
+        // line this shift, on one line "A / B", shrunk to fit (gray "—" when none; plan_line_edits, migration 039). Top-left.
+        // The legend's height (297 pt) is split into $legendRows rows (an even number, at least Book1's 6, each legend box
+        // takes half): the boxes keep their size. Rows the table does not need make its last row of names taller.
+        $groups = array_chunk($sheet['lines'], 4) ?: [[]];
+        $need = 1 + 2 * count($groups);
+        $legendRows = max(6, $need + $need % 2);
         $half = intdiv($legendRows, 2);
-        $this->merge($row, 19, $row, 22, $this->style(28, '000000', 'box', ['color' => 'FFFFFF']), 'PLANNED BY');
-        for ($k = 1; $k < $legendRows; $k++) {
-            $l = $sheet['lines'][$k - 1] ?? null;
-            $name = $l === null ? null : strtoupper($l['editor'] ?? '');
-            $this->set($row + $k, 19, $this->style(24, $l === null ? null : 'F2F2F2', 'box'), $l === null ? null : 'LINE ' . $l['number']);
-            $this->merge($row + $k, 20, $row + $k, 22, $name === ''
-                ? $this->style(28, null, 'box', ['color' => '999999', 'bold' => false])
-                : $this->style(30, null, 'box', ['h' => 'left', 'shrink' => true]), $name === '' ? '—' : $name);
+        $atTop = ['h' => 'left', 'v' => 'top'];
+        $this->merge($row, 19, $row, 22, $this->style(24, null, 'kls', ['h' => 'left']), 'PLANNED BY');
+        $r = $row + 1;
+        foreach ($groups as $g => $group) {
+            $nameRows = 1 + ($g === count($groups) - 1 ? $legendRows - $need : 0);
+            for ($c = 0; $c < 4; $c++) {
+                $l = $group[$c] ?? null;
+                $names = $l['editors'] ?? [];
+                $this->set($r, 19 + $c, $this->style(20, 'F2F2F2', 'box', $atTop), $l === null ? null : 'LINE ' . $l['number']);
+                $this->merge($r + 1, 19 + $c, $r + $nameRows, 19 + $c, $this->style(24, null, 'box', $atTop + ($l !== null && $names === [] ? ['color' => '999999', 'bold' => false] : ['shrink' => true])),
+                    $l === null ? null : ($names === [] ? '—' : implode(' / ', $names)));
+            }
+            $r += 1 + $nameRows;
         }
         $last = max($last, 22);
         $spots = $inLine ? [[3, 4]] : [];
@@ -308,7 +316,7 @@ final class PlanExcel
         $shrinks = [];
         $dates = [];
         foreach (array_keys($this->xfs) as $i => $key) {
-            [$font, $fill, $border, $h, $wrap, $shrink, $fmt] = explode('|', $key);
+            [$font, $fill, $border, $h, $wrap, $shrink, $fmt, $v] = explode('|', $key);
             [$name, $size, $bold, $color] = explode('|', $fonts[(int) $font]);
             $rule = 'font:' . ($bold === 'b' ? '700' : '400') . ' ' . $size . 'pt/1 ' . ($name === 'Calibri' ? 'Calibri,Carlito,' : 'Arial,') . 'sans-serif;';
             $rule .= $color !== '' ? 'color:#' . $color . ';' : '';
@@ -317,7 +325,7 @@ final class PlanExcel
                 $line = self::BORDERS[$borders[(int) $border]][$k];
                 $rule .= 'border-' . $side . ':' . ($line === '' ? '0' : ($line === 'thick' ? '3px solid #000' : '1px solid #000')) . ';';
             }
-            $rule .= 'text-align:' . ($h === 'general' ? 'left' : $h) . ';white-space:' . ($wrap === '1' ? 'normal' : 'nowrap') . ';';
+            $rule .= 'text-align:' . ($h === 'general' ? 'left' : $h) . ';white-space:' . ($wrap === '1' ? 'normal' : 'nowrap') . ';' . ($v === 'top' ? 'vertical-align:top;' : '');
             $css .= '.xl-sheet .s' . $i . '{' . $rule . '}';
             $shrinks[$i] = $shrink === '1';
             $dates[$i] = $fmt === '164';
@@ -476,14 +484,14 @@ final class PlanExcel
         return 12;
     }
 
-    /** The index of a cell style, made on first use. Everything is bold, centered and wrapped unless $o says otherwise. */
+    /** The index of a cell style, made on first use. Everything is bold, centered (both ways) and wrapped unless $o says otherwise. */
     private function style(int $size, ?string $fill, string $border, array $o = []): int
     {
         $font = self::index($this->fonts, implode('|', [$o['font'] ?? 'Arial', $size, ($o['bold'] ?? true) ? 'b' : '', $o['color'] ?? '']));
         $fillId = $fill === null ? 0 : self::index($this->fills, strtoupper(ltrim($fill, '#'))) + 2; // 0 and 1 are the two fills every file must start with
         $shrink = $o['shrink'] ?? false;
 
-        return self::index($this->xfs, implode('|', [$font, $fillId, self::index($this->borders, $border), $o['h'] ?? 'center', (int) (($o['wrap'] ?? true) && !$shrink), (int) $shrink, $o['fmt'] ?? 0]));
+        return self::index($this->xfs, implode('|', [$font, $fillId, self::index($this->borders, $border), $o['h'] ?? 'center', (int) (($o['wrap'] ?? true) && !$shrink), (int) $shrink, $o['fmt'] ?? 0, $o['v'] ?? 'center']));
     }
 
     private static function index(array &$list, string $key): int
@@ -587,9 +595,9 @@ final class PlanExcel
         }
         $xfs = '';
         foreach (array_keys($this->xfs) as $key) {
-            [$font, $fill, $border, $h, $wrap, $shrink, $fmt] = explode('|', $key);
-            $xfs .= '<xf numFmtId="' . $fmt . '" fontId="' . $font . '" fillId="' . $fill . '" borderId="' . $border . '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'
-                . '<alignment' . ($h !== 'general' ? ' horizontal="' . $h . '"' : '') . ' vertical="center"' . ($wrap === '1' ? ' wrapText="1"' : '') . ($shrink === '1' ? ' shrinkToFit="1"' : '') . '/></xf>';
+            [$font, $fill, $border, $h, $wrap, $shrink, $fmt, $v] = explode('|', $key);
+            $xfs .='<xf numFmtId="' . $fmt . '" fontId="' . $font . '" fillId="' . $fill . '" borderId="' . $border . '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'
+                . '<alignment' . ($h !== 'general' ? ' horizontal="' . $h . '"' : '') . ' vertical="' . $v . '"' . ($wrap === '1' ? ' wrapText="1"' : '') . ($shrink === '1' ? ' shrinkToFit="1"' : '') . '/></xf>';
         }
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
