@@ -9,7 +9,7 @@ declare(strict_types=1);
  * The countermeasure: a signature counts only while the plan has not changed after it (plan_line_edits, migration 019,
  * keeps the last add / edit / remove of each line), and Received counts only on a plan that is verified.
  * Who may sign: Verify = every plain admin whose "Admin of" is Planner (Settings -> Users, 2026-12-01; was a
- * "Can verify" switch) and the super admin;
+ * "Can verify" switch); never the super admin (the user 2026-12-04: "Admin lang ng Planner ang pwede mag Verify");
  * Receive = every planner and the super admin (the user, 2026-11-26: "mag-re-receive is yung planner").
  * Send for verify (the user, 2026-11-26): the planner asks for the verify with one more row, "... requested" (empty value =
  * cancelled); it counts like a signature, only while the plan has not changed after it. The admins who can verify (then,
@@ -26,8 +26,8 @@ final class PlanSignoff
     }
 
     /**
-     * Every admin who may verify (active, role admin, not a sub admin; the super admin always) with whether Settings lets
-     * them, for the Sign-off card (the user, 2026-11-25: "makikita dapat kung sino pwede"). Receive is every planner.
+     * The admins who can verify: every active plain admin whose Admin of is Planner (not the super admin, not sub admins;
+     * the user, 2026-11-25: "makikita dapat kung sino pwede"; others hidden since 2026-12-04). Receive is every planner.
      * @return list<array{name:string, verify:bool, receive:bool}>
      */
     public static function admins(): array
@@ -36,14 +36,12 @@ final class PlanSignoff
         $sides = AppSettings::adminSides();
         $out = [];
         foreach (Database::connection()->query("SELECT id, full_name, employee_id FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY full_name") as $u) {
-            if (Auth::isSuperAdminId((string) $u['employee_id'])) {
-                $out[] = ['name' => (string) $u['full_name'], 'verify' => true, 'receive' => true]; // signs both, no switch (the user, 2026-11-26)
-                continue;
-            }
             if (in_array((int) $u['id'], $subs, true)) {
                 continue;
             }
-            $out[] = ['name' => (string) $u['full_name'], 'verify' => ($sides[(int) $u['id']] ?? '') === 'planner', 'receive' => false];
+            if (($sides[(int) $u['id']] ?? '') === 'planner') { // only who can verify: Admin of Planner (the user 2026-12-04: the other admins showed as "Not set")
+                $out[] = ['name' => (string) $u['full_name'], 'verify' => true, 'receive' => false];
+            }
         }
 
         return $out;
@@ -51,7 +49,7 @@ final class PlanSignoff
 
     /**
      * Verify: a plain admin (not a sub admin) whose "Admin of" is Planner (2026-12-01). Receive: any active
-     * planner (2026-11-26). The super admin can always do both, with no switch (the user, 2026-11-26: "nagagawa ang lahat").
+     * planner (2026-11-26). The super admin only receives: it never verifies (the user 2026-12-04; it did both since 2026-11-26).
      */
     public static function can(string $kind, int $userId): bool
     {
@@ -68,7 +66,7 @@ final class PlanSignoff
             return false;
         }
         if (Auth::isSuperAdminId((string) $u['employee_id'])) {
-            return in_array($kind, self::KINDS, true);
+            return $kind === 'received'; // receives, but never verifies (the user 2026-12-04: "Admin lang ng Planner ang pwede mag Verify"; was both since 2026-11-26)
         }
 
         // only a plain admin on the Planner side (the user 2026-12-01: "basta admin planner"); sub admins never

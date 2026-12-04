@@ -12,13 +12,10 @@ return [
     'POST /settings'       => [SettingsController::class, 'save'],
     'POST /settings/users/add'    => [SettingsController::class, 'addUser'],
     'POST /settings/approvals/decide' => [SettingsController::class, 'decideApproval'],
+    'POST /settings/approvals/masterlist' => [SettingsController::class, 'decideMasterlist'], // material changes from the Masterlist (2026-12-04)
     'POST /settings/users/update' => [SettingsController::class, 'updateUser'],
     'GET /board'         => [DashboardController::class, 'publicIndex'], // public, read only (the TV)
     'GET /board/data'      => [DashboardController::class, 'publicBoard'],
-    'GET /scanner'          => [ScannerController::class, 'index'],
-    'POST /scanner/machine' => [ScannerController::class, 'machine'],
-    'POST /scanner/resin'   => [ScannerController::class, 'resin'],
-    'POST /scanner/history' => [ScannerController::class, 'history'], // the scanned machine's scans this shift (History modal, 2026-12-02)
     'GET /planner'              => [PlannerController::class, 'index'],
     'GET /planner/machine'      => [PlannerController::class, 'machine'],
     'GET /planner/notes'        => [PlannerController::class, 'notes'],
@@ -42,5 +39,7 @@ return [
     'POST /settings/test/create' => [SettingsController::class, 'createTest'],
     'POST /settings/test/remove' => [SettingsController::class, 'removeTest'],
     'POST /settings/test/extra'  => [SettingsController::class, 'extraTest'], // Lab extra tests (2026-11-24)
+    'GET /stock'     => [StockController::class, 'index'], // Production stock, admins (2026-12-04)
+    'GET /stock/loaded' => [StockController::class, 'loaded'], // Stock -> Loaded, admins (2026-12-04)
     'POST /logout'   => [AuthController::class, 'logout'],
 ];

@@ -15,7 +15,7 @@ moldingdailyplan/
 │   ├── .htaccess           Companion to the root .htaccess — DO NOT DELETE
 │   ├── assets/
 │   │   ├── css/app.css     The single stylesheet: tokens + components (shadcn-style). Edited directly.
-│   │   ├── js/             per-page JS (login.js, scanner.js, dashboard.js, planner-machine.js (the Plan page), planner-notes.js, planner-preview.js) and modules/ (line-tabs.js)
+│   │   ├── js/             per-page JS (login.js, dashboard.js, planner-machine.js (the Plan page), planner-notes.js, planner-preview.js) and modules/ (line-tabs.js)
 │   │   ├── images/         Compressed images (logo, ...)
 │   │   ├── sounds/         the /board alert sounds (alert-horn, alert-intruder, alert-red, alert-klaxon .wav; built by hand from tones, no download; list in app/Config/alert_sounds.php)
 │   │   └── fonts/
@@ -25,9 +25,9 @@ moldingdailyplan/
 │   ├── bootstrap.php       Loaded first by every entry point: helpers, .env, Database
 │   ├── Config/             app.php (system name), database.php (reads .env: app DB, resin DB molding_resin, machines DB molding_machines, parts DB production_monitoring), machine_statuses.php (the 12 Excel statuses), yellow_machines.php (machines yellow in the Excel), part_weights.php (PW / RW / cavity per part + mold for the Mats formula, generated from the PLANNER MASTERLIST)
 │   ├── Core/               Env.php (.env reader), Database.php (PDO), Auth.php (session, CSRF), Shift.php (day/night shift)
-│   ├── Controllers/        Receive the request, return a view/JSON (AuthController, ScannerController, DashboardController (also the public /board), PlannerController, SettingsController (the super admin, and a limited Settings for the sub admins it chooses))
+│   ├── Controllers/        Receive the request, return a view/JSON (AuthController, DashboardController (also the public /board), PlannerController, SettingsController (the super admin, and a limited Settings for the sub admins it chooses))
 │   ├── Models/             Database queries per table (User: login lookup, list, add, update; no delete)
-│   ├── Services/           Business logic (ScanService: machine lookup, plan check, scan log, last box; StockService: a loaded sack OUT of the molding_resin stock; PlanSignoff: Verified by / Received by; PlannerService: the plan per machine and part search; PlanExcel: the plan as an .xlsx with the TOTAL/RUNNING block, the notes and the CRITICAL stars; AppSettings: the switches of the Settings page, table app_settings; PartApprovals: parts run on a machine they are not registered for, table part_approvals)
+│   ├── Services/           Business logic (ScanService: machine lookup, plan, board, alerts; StockService: the Production stock pages (read only: pools, movements, loads); PlanSignoff: Verified by / Received by; Masterlist: the planner's masterlist (planner_masterlist); MasterlistRequests: Masterlist requests (new part, material change; table masterlist_requests) and the part's material in molding_resin.part_resins; PlannerService: the plan per machine and part search; PlanExcel: the plan as an .xlsx with the TOTAL/RUNNING block, the notes and the CRITICAL stars; AppSettings: the switches of the Settings page, table app_settings; PartApprovals: parts run on a machine they are not registered for, table part_approvals)
 │   ├── Middleware/         Empty (auth and CSRF checks live in Core/Auth.php)
 │   └── Helpers/            functions.php: e(), url(), asset()
 │
@@ -35,7 +35,7 @@ moldingdailyplan/
 │   ├── layouts/            auth.php (login, errors), app.php (pages behind login: Arc-style header, no sidebar), wall.php (the public TV board /board: no user, no menu)
 │   ├── partials/           head.php (meta, canonical, CSS link), plan-rail.php (the Teams rail of the Plan pages: Board, Plan, Notes, Preview)
 │   ├── components/         Reusable: alert.php, skeleton.php (loading shapes of the Dashboard and Plan page)
-│   ├── pages/              One file per page — holds the single H1 (login, dashboard, scanner, planner, planner-machine, planner-notes, planner-preview, settings)
+│   ├── pages/              One file per page — holds the single H1 (login, dashboard, planner, planner-machine, planner-notes, planner-preview, settings)
 │   └── errors/             403, 404, 500
 │
 ├── routes/web.php          URL → controller map: 'METHOD /path' => [Controller, method]
@@ -44,7 +44,8 @@ moldingdailyplan/
 ├── database/               migrations/ (SQL files the user runs in phpMyAdmin: 000 base tables up to 030 part_resins boot rubber; 025 part_resins lives in molding_resin; each must be run before the code that reads it) and seeds/ (data dumps, e.g. molding_resin_masterlist_2026-12-01.sql: the masterlist with its PRIMARY KEY inside CREATE)
 ├── storage/                cache/, logs/, sessions/ — contents are safe to delete; test-data.json = the ids Settings → Test data made (do NOT delete while test data exists)
 ├── scripts/                Maintenance scripts (sitemap, image compression) — none yet
-├── tests/                  material_check.php (READ ONLY material test, run with C:\xampp\php\php.exe tests\material_check.php)
+├── tests/                  material_check.php, material_link_check.php, planned_by_check.php, tc22_loads_check.php (READ ONLY checks; run with C:
+mppphpphp.exe tests<name>.php, exit 0 = pass)
 └── docs/                   CHECKLIST.md, STRUCTURE.md, DOMAIN.md, CODEMAP.md (where each route/function lives), DEPLOY.md (setting up another PC or server), MATERIAL_LINKS.md (material names to make the same as a resin name, to confirm), features/ (one spec per page), archive/ (the old CLAUDE.md)
 ```
 

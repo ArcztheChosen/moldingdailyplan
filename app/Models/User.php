@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 final class User
 {
-    public const ROLES = ['admin', 'planner', 'scanner'];
+    /** Role => name in the UI. 'scanner' is kept for the old scanner account (linked to another system, the user 2026-12-04: do not touch it) but is not offered any more. */
+    public const ROLE_NAMES = ['admin' => 'Admin', 'planner' => 'Planner', 'mh' => 'MH', 'logistics' => 'Logistics', 'scanner' => 'Scanner'];
+    public const ROLES = ['admin', 'planner', 'mh', 'logistics', 'scanner'];
+    /** The roles a new user can get (migration 040 adds mh and logistics). */
+    public const NEW_ROLES = ['admin', 'planner', 'mh', 'logistics'];
 
     /**
      * The exact employee ID, then the same digits with or without the two A's of the ID card ("A04260206A" = "04260206";
@@ -30,10 +34,10 @@ final class User
         return null;
     }
 
-    /** Every user for the Settings page, active ones first. */
+    /** Every user for the Settings page: active ones first, then by role (admins first, the user 2026-12-04), then by name. */
     public static function all(): array
     {
-        return Database::connection()->query('SELECT id, employee_id, full_name, role, is_active FROM users ORDER BY is_active DESC, full_name')->fetchAll();
+        return Database::connection()->query("SELECT id, employee_id, full_name, role, is_active FROM users ORDER BY is_active DESC, FIELD(role, 'admin', 'planner', 'mh', 'logistics', 'scanner'), full_name")->fetchAll();
     }
 
     /** @return string|null an error code: invalid | taken */
@@ -41,7 +45,7 @@ final class User
     {
         // the A's of the ID card come off by themselves: "A01261007A" is saved as "01261007" like the rest (the user, 2026-12-01)
         $employeeId = preg_match('/^A(\d+)A$/i', $employeeId, $m) ? $m[1] : $employeeId;
-        if (!preg_match('/^\S{1,30}$/', $employeeId) || $fullName === '' || mb_strlen($fullName) > 150 || !in_array($role, self::ROLES, true)) {
+        if (!preg_match('/^\S{1,30}$/', $employeeId) || $fullName === '' || mb_strlen($fullName) > 150 || !in_array($role, self::NEW_ROLES, true)) {
             return 'invalid';
         }
         $stmt = Database::connection()->prepare('SELECT 1 FROM users WHERE employee_id IN (?, ?)'); // with or without the A's is the same person

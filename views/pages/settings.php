@@ -2,26 +2,14 @@
 // Settings: the super admin sees every tab; a sub admin (an admin the super admin chose, 2026-11-19) has no General tab and cannot
 // add, change or turn off an admin. $tabs (from the controller) = the tabs this admin may open.
 $tabs = array_intersect_key(['general' => 'General', 'users' => 'Users', 'history' => 'Scan history', 'alerts' => 'Alerts', 'machines' => 'Machine log', 'approvals' => 'Approvals', 'test' => 'Lab'], array_flip($tabs));
-$roleNames = ['admin' => 'Admin', 'planner' => 'Planner', 'scanner' => 'Scanner'];
-$addRoles = $super ? $roleNames : array_diff_key($roleNames, ['admin' => true]);
+$roleNames = User::ROLE_NAMES; // 'scanner' only shows on the old scanner account's own row (2026-12-04)
+$newRoles = array_intersect_key($roleNames, array_flip(User::NEW_ROLES));
+$addRoles = $super ? $newRoles : array_diff_key($newRoles, ['admin' => true]);
 // The employee ID is the login (no password), so the list shows only its last 4 characters.
 $masked = fn (string $id) => strlen($id) > 4 ? '•••• ' . substr($id, -4) : $id;
 ?>
 <?php // Header option A (the user, 2026-11-23, after a reference picture): title + one line, a small "✓ Saved" instead of the
-// green box after a save, a search over every setting and tab; underline tabs. Errors keep the alert box.
-$search = array_values(array_filter([
-    ['Enlarge a card on click', 'general', 'set_card_view', 'card click large view eye machine board dashboard'],
-    ['Alert sound', 'general', 'set_alert_sound', 'sound horn alarm voice tv board play'],
-    ['Alert again', 'general', 'set_alert_again', 'alert again remind repeat minutes not fixed popup bell'],
-    ['Plan sign-off', 'general', 'set_plan_signoff', 'sign off verify verified receive received excel sheet preview admin'],
-    ['Scan without a plan', 'general', 'set_scan_without_plan', 'scanner no plan unplanned material scan allow switch'],
-    ['Users', 'users', '', 'user add role active employee sub admin'],
-    ['Scan history', 'history', '', 'scan history same different not checked'],
-    ['Alerts', 'alerts', '', 'alert history different from plan mismatch'],
-    ['Machine log', 'machines', '', 'machine log sack kg'],
-    ['Approvals', 'approvals', '', 'approval 4m registered part reject'],
-    ['Lab', 'test', '', 'lab test data create clear demo mold sacks over produced'],
-], fn (array $s) => in_array($s[1], array_keys($tabs), true)));
+// green box after a save. Errors keep the alert box. The search was removed (the user, 2026-12-04).
 $savedMark = $alertType === 'success';
 ?>
 <div class="settings-head">
@@ -33,38 +21,45 @@ $savedMark = $alertType === 'success';
 <?php if ($savedMark): ?>
     <span class="settings-saved" role="status">✓ <?= e($alertMessage) ?></span>
 <?php endif; ?>
-    <div class="settings-search">
-      <input class="input" type="search" id="settings_search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" aria-controls="settings_found">
-      <div class="settings-found" id="settings_found" role="listbox" hidden>
-<?php foreach ($search as [$label, $key, $anchor, $words]): ?>
-        <a role="option" href="<?= e(url('settings?tab=' . $key)) . ($anchor ? '#' . $anchor : '') ?>" data-words="<?= e(strtolower($label . ' ' . $words . ' ' . $tabs[$key])) ?>"><?= e($label) ?><span><?= e($tabs[$key]) ?></span></a>
-<?php endforeach; ?>
-        <p class="text-sm text-muted settings-none" hidden>No setting matches.</p>
-      </div>
-    </div>
   </div>
 </div>
 
-<nav class="settings-tabs" aria-label="Settings">
+<?php // Teams Settings look (option A, the user 2026-12-04): a category list with icons on the left, the tab on the right; a row of chips on a phone
+$tabIcons = [
+    'general'   => '<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
+    'users'     => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>',
+    'history'   => '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    'alerts'    => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    'machines'  => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+    'approvals' => '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    'test'      => '<path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 .9 1.5h12.2A1 1 0 0 0 19 19l-5-10V3"/>',
+];
+?>
+<div class="settings-layout">
+<nav class="settings-nav" aria-label="Settings">
 <?php foreach ($tabs as $key => $label): ?>
-  <a href="<?= e(url('settings?tab=' . $key)) ?>"<?= $tab === $key ? ' aria-current="page"' : '' ?>><?= e($label) ?><?php if ($key === 'approvals' && $pendingCount > 0): ?> <span class="tab-count" aria-label="<?= $pendingCount ?> waiting"><?= $pendingCount ?></span><?php endif; ?></a>
+  <a href="<?= e(url('settings?tab=' . $key)) ?>"<?= $tab === $key ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $tabIcons[$key] ?></svg><?= e($label) ?><?php if ($key === 'approvals' && $pendingCount > 0): ?> <span class="tab-count" aria-label="<?= $pendingCount ?> waiting"><?= $pendingCount ?></span><?php endif; ?></a>
 <?php endforeach; ?>
 </nav>
+<div class="settings-pane">
 
 <?php if (!$savedMark) { require __DIR__ . '/../components/alert.php'; } ?>
 
 <?php if ($tab === 'general'): ?>
 <h2 class="settings-title">General</h2>
-<p class="text-sm text-muted settings-sub">How the Dashboard, the Machine board and the Scanner work. A change is saved at once.</p>
+<p class="text-sm text-muted settings-sub">How the Dashboard and the Machine board work. A change is saved at once.</p>
+<?php // option A (the user, 2026-12-04): Teams rows, grouped under a small heading, the name and help on the left and the control on the right ?>
 <form class="settings-rows" method="post" action="<?= e(url('settings')) ?>" data-autosubmit>
   <?= csrf_field() ?>
+  <p class="set-group">Machine board</p>
+  <div class="card set-card"><?php // each group in its own card (the user, 2026-12-04: "Gawin mo tong Card") ?>
   <div class="set-row" id="set_card_view">
-    <div class="set-label"><b>Machine board</b><span>The Dashboard and the TV board (/board).</span></div>
-    <div class="set-control">
-      <label class="set-switch"><input class="switch" type="checkbox" role="switch" name="board_card_view" value="1"<?= $cardView ? ' checked' : '' ?>> Enlarge a card on click</label>
-      <span class="text-xs text-muted">A click on a machine opens it large, with the machine before and after. Target and Mats show only there.</span>
-    </div>
+    <div class="set-label"><b><label for="board_card_view">Enlarge a card on click</label></b><span>On the Dashboard and the TV board (/board), a click on a machine opens it large, with the machine before and after. Target and Mats show only there.</span></div>
+    <div class="set-control"><input class="switch" type="checkbox" role="switch" id="board_card_view" name="board_card_view" value="1"<?= $cardView ? ' checked' : '' ?>></div>
   </div>
+  </div>
+  <p class="set-group">Alerts</p>
+  <div class="card set-card">
   <div class="set-row" id="set_alert_sound"><?php // the /board alert sound (the user, 2026-11-23): a dropdown that saves at once, and Play to hear one first ?>
     <div class="set-label"><b><label for="alert_sound">Alert sound</label></b><span>Played on /board before the voice reads a machine that is different from plan. The TV follows within 15 seconds.</span></div>
     <div class="set-control">
@@ -79,37 +74,23 @@ $savedMark = $alertType === 'success';
     </div>
   </div>
   <div class="set-row" id="set_alert_again"><?php // option B (the user, 2026-12-01): a switch + 15 / 30 / 60 min; AppSettings::alertAgain ?>
-    <div class="set-label"><b>Alert again</b><span>A red alert that was closed comes back if the machine is still different from plan.</span></div>
+    <div class="set-label"><b><label for="alert_again">Alert again if not fixed</label></b><span>A closed red alert comes back while the machine is still different from plan (Different from plan and Over Kg only): the /board popup, horn and voice, and the Dashboard and Plan bells. Off: it stays closed until the machine is fixed.</span></div>
     <div class="set-control">
-      <label class="set-switch"><input class="switch" type="checkbox" role="switch" name="alert_again" value="1"<?= $alertAgain ? ' checked' : '' ?>> Alert again if not fixed</label>
       <span class="seg-pick" role="radiogroup" aria-label="Alert again after">
 <?php foreach (AppSettings::ALERT_AGAIN_MINUTES as $min): ?>
         <label><input type="radio" name="alert_again_min" value="<?= $min ?>"<?= $min === $alertAgainMin ? ' checked' : '' ?><?= $alertAgain ? '' : ' disabled' ?>><span><?= $min === 60 ? '1 hour' : $min . ' min' ?></span></label>
 <?php endforeach; ?>
       </span>
-      <span class="text-xs text-muted">Different from plan and Over Kg only. On /board the popup, horn and voice come back; the Dashboard and Plan bells open again. It stops once the last scan is the same as plan. Off: a closed alert stays closed until the machine is fixed.</span>
+      <input class="switch" type="checkbox" role="switch" id="alert_again" name="alert_again" value="1"<?= $alertAgain ? ' checked' : '' ?>>
     </div>
   </div>
+  </div>
+  <p class="set-group">Plan</p>
+  <div class="card set-card">
   <div class="set-row" id="set_plan_signoff">
-    <div class="set-label"><b>Plan sign-off</b><span>Verified by and Received by.</span></div>
-    <div class="set-control">
-      <label class="set-switch"><input class="switch" type="checkbox" role="switch" name="plan_signoff" value="1"<?= $planSignoff ? ' checked' : '' ?>> Sign-off on the Sheet preview</label>
-      <span class="text-xs text-muted">The admins picked in Users (and the super admin) verify the plan on the Sheet preview, a planner receives it, and their names go in the Excel. Off: no Sign-off card, the cells stay empty to sign on paper.</span>
-    </div>
+    <div class="set-label"><b><label for="plan_signoff">Plan sign-off</label></b><span>The admins whose Admin of is Planner (Settings → Users) verify the plan on the Sheet preview, a planner receives it, and their names go in the Excel. Off: no Sign-off card, the cells stay empty to sign on paper.</span></div>
+    <div class="set-control"><input class="switch" type="checkbox" role="switch" id="plan_signoff" name="plan_signoff" value="1"<?= $planSignoff ? ' checked' : '' ?>></div>
   </div>
-  <div class="set-row" id="set_scan_without_plan"><?php // the user 2026-12-04: off by default; on = the MH may scan material on a machine with no plan, the alert still shows ?>
-    <div class="set-label"><b>Scan without a plan</b><span>Scanner, a machine with no plan.</span></div>
-    <div class="set-control">
-      <label class="set-switch"><input class="switch" type="checkbox" role="switch" name="scan_without_plan" value="1"<?= $scanWithoutPlan ? ' checked' : '' ?>> Allow material scan with no plan</label>
-      <span class="text-xs text-muted">Off (normal): a machine with no plan stops at the No plan alert. On: the No plan alert and horn still show, then the MH may scan the sack; it is saved as "No plan", not checked against a plan, and no stock is taken.</span>
-    </div>
-  </div>
-  <div class="set-row" id="set_scanner_on"><?php // the user 2026-12-04: "hindi na need"; on by default ?>
-    <div class="set-label"><b>Scanner</b><span>The material scan page.</span></div>
-    <div class="set-control">
-      <label class="set-switch"><input class="switch" type="checkbox" role="switch" name="scanner_on" value="1"<?= $scannerOn ? ' checked' : '' ?>> Scanner on</label>
-      <span class="text-xs text-muted">Off: the Scanner page and its menu links are closed, and scanner users land on the Dashboard. Old scans stay; while it is off no material is checked and no stock is taken.</span>
-    </div>
   </div>
   <noscript><button class="btn btn-sm" type="submit">Save</button></noscript>
 </form>
@@ -126,7 +107,7 @@ $chips = ['pending' => 'Waiting', 'approved' => 'Approved', 'rejected' => 'Rejec
 $moves = ['pending' => ['approved' => 'Approve', 'rejected' => 'Reject'], 'approved' => ['rejected' => 'Reject'], 'rejected' => ['approved' => 'Approve']][$show];
 $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'btn btn-sm' : 'btn btn-sm btn-outline';
 ?>
-<p class="text-sm text-muted">Parts planned or scanned on a machine they are not registered for (production monitoring). Such a run still shows on the Dashboard and the Scanner, but it is left out of the Excel until it is approved. Approve to count the part as registered for that machine in this system only; engineering still has to register it in production monitoring.</p>
+<p class="text-sm text-muted">Parts planned or scanned on a machine they are not registered for (production monitoring). Such a run still shows on the Dashboard, but it is left out of the Excel until it is approved. Approve to count the part as registered for that machine in this system only; engineering still has to register it in production monitoring.</p>
 <form class="approval-bar" method="get" action="<?= e(url('settings')) ?>">
   <input type="hidden" name="tab" value="approvals">
   <input type="hidden" name="show" value="<?= e($show) ?>">
@@ -186,6 +167,28 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
   for (const b of boxes) b.addEventListener('change', count);
 </script>
 <?php endif; ?>
+<?php if ($masterlistRequests): // Plan -> Masterlist requests (2026-12-04): a planner's new part + mold, or material change; super admin and sub admins decide ?>
+<h3 class="set-group">Masterlist requests</h3>
+<p class="text-sm text-muted">A planner asked to add a part + mold to the Masterlist, or to change a part's material. Approve adds the row (and links its material in molding_resin.part_resins when the part has none, so it is on the Plan) or writes the new material for every mold of the part. Until then nothing changes.</p>
+<form class="card approval-table" method="post" action="<?= e(url('settings/approvals/masterlist')) ?>">
+  <?= csrf_field() ?>
+  <table class="history-table">
+    <thead><tr><th>Request</th><th>Part Code · Name</th><th>Details</th><th>Requested</th><th>Decided</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+<?php foreach ($masterlistRequests as $c): $waits = $c['status'] === 'pending'; $add = $c['kind'] === 'add'; $d = $add ? (array) json_decode((string) $c['data'], true) : []; ?>
+      <tr>
+        <td data-label="Request"><span class="status-chip<?= $add ? ' is-new' : '' ?>"><?= $add ? 'New part' : 'Material' ?></span></td>
+        <td data-label="Part"><?= e($c['part_code']) ?><?= $add ? ' #' . (int) $c['mold'] . ($c['extra'] !== '' ? ' ' . e($c['extra']) : '') : '' ?><?= $c['part_name'] ? ' · ' . e($c['part_name']) : '' ?></td>
+        <td data-label="Details"><?php if ($add): ?><?= e((string) ($d['material'] ?? '—')) ?><span class="text-muted"> · Cav. <?= e((string) (($d['cavity'] ?? '') ?: '—')) ?> · PW <?= e((string) (($d['pw'] ?? '') ?: '—')) ?> · RW <?= e((string) (($d['rw'] ?? '') ?: '—')) ?> · Machines <?= e((string) (($d['machines'] ?? '') ?: 'none')) ?></span><?php else: ?><?= e(MasterlistRequests::name((int) $c['old_resin_id'])) ?> → <strong><?= e(MasterlistRequests::name((int) $c['new_resin_id'])) ?></strong><?php endif; ?></td>
+        <td data-label="Requested" class="text-muted"><?= e((string) $c['requested_name']) ?> · <?= $when($c['requested_at']) ?></td>
+        <td data-label="Decided" class="text-muted"><?= $waits ? 'Waiting' : e(($c['status'] === 'approved' ? 'Approved' : 'Rejected') . ' · ' . $c['decided_name']) . ' · ' . $when($c['decided_at']) ?></td>
+        <td class="approval-actions"><?php if ($waits): ?><button class="btn btn-sm" type="submit" name="pick" value="<?= (int) $c['id'] ?>|approved">Approve</button><button class="btn btn-sm btn-outline" type="submit" name="pick" value="<?= (int) $c['id'] ?>|rejected">Reject</button><?php endif; ?></td>
+      </tr>
+<?php endforeach; ?>
+    </tbody>
+  </table>
+</form>
+<?php endif; ?>
 
 <?php elseif ($tab === 'users'): ?>
 <form class="card user-add" method="post" action="<?= e(url('settings/users/add')) ?>">
@@ -202,23 +205,34 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
     <label class="text-xs text-muted" for="role">Role</label>
     <select class="input" id="role" name="role">
 <?php foreach ($addRoles as $value => $name): ?>
-      <option value="<?= e($value) ?>"<?= $value === 'scanner' ? ' selected' : '' ?>><?= e($name) ?></option>
+      <option value="<?= e($value) ?>"<?= $value === 'mh' ? ' selected' : '' ?>><?= e($name) ?></option>
 <?php endforeach; ?>
     </select>
   </div>
   <button class="btn btn-sm" type="submit">Add user</button>
 </form>
 
+<?php // Show one role only (the user, 2026-12-04: "makikita mo lang kung sino yung planner"): filters the rows in the page, no reload ?>
+<?php $roleCounts = array_count_values(array_column($users, 'role')); ?>
+<div class="user-filter">
+  <label class="text-xs text-muted" for="user_role_filter">Show</label>
+  <select class="input" id="user_role_filter">
+    <option value="">All roles (<?= count($users) ?>)</option>
+<?php foreach ($roleNames as $value => $name): if (empty($roleCounts[$value])) continue; ?>
+    <option value="<?= e($value) ?>"><?= e($name) ?> (<?= $roleCounts[$value] ?>)</option>
+<?php endforeach; ?>
+  </select>
+</div>
 <div class="card user-list<?= $super ? ' with-sub' : '' ?>">
   <div class="user-row user-head text-xs text-muted" aria-hidden="true"><span>Name</span><span>Employee ID</span><span>Role</span><span>Active</span><?= $super ? '<span>Sub admin</span><span>Admin of</span>' : '' ?></div>
 <?php foreach ($users as $u): $self = (int) $u['id'] === $me; $locked = $self || (!$super && $u['role'] === 'admin'); // a sub admin cannot change an admin ?>
-  <form class="user-row<?= $u['is_active'] ? '' : ' is-off' ?>" method="post" action="<?= e(url('settings/users/update')) ?>"<?= $locked ? '' : ' data-autosubmit' ?>>
+  <form class="user-row<?= $u['is_active'] ? '' : ' is-off' ?>" data-role="<?= e($u['role']) ?>" method="post" action="<?= e(url('settings/users/update')) ?>"<?= $locked ? '' : ' data-autosubmit' ?>>
     <?= csrf_field() ?>
     <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
     <span class="text-sm"><?= e($u['full_name']) ?><?= $self ? ' <span class="badge">You</span>' : '' ?></span>
     <span class="text-sm text-muted"><?= e($masked((string) $u['employee_id'])) ?></span>
     <select class="input" name="role" aria-label="Role of <?= e($u['full_name']) ?>"<?= $locked ? ' disabled' : '' ?>>
-<?php foreach (($locked ? $roleNames : $addRoles) as $value => $name): ?>
+<?php foreach (($locked ? $roleNames : $addRoles + ($u['role'] === 'scanner' ? ['scanner' => 'Scanner'] : [])) as $value => $name): ?>
       <option value="<?= e($value) ?>"<?= $u['role'] === $value ? ' selected' : '' ?>><?= e($name) ?></option>
 <?php endforeach; ?>
     </select>
@@ -229,13 +243,13 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
 <?php else: ?>
     <span></span>
 <?php endif; ?>
-<?php // "Admin of" (option B, the user 2026-12-01): a plain admin's side, All / Planner / Scanner; only Planner verifies the plan (replaced "Can verify"; "basta admin planner"). Never on the super admin or a sub admin. ?>
+<?php // "Admin of" (option B, the user 2026-12-01): a plain admin's side, All / Planner / Viewer (Viewer replaced Scanner, 2026-12-04: Dashboard + Production stock only); only Planner verifies the plan (replaced "Can verify"; "basta admin planner"). Never on the super admin or a sub admin. ?>
 <?php if ($u['role'] === 'admin' && !$self && !in_array((int) $u['id'], $subAdmins, true)): $side = $adminSides[(int) $u['id']] ?? ''; ?>
-    <span class="seg-pick seg-sm" role="radiogroup" aria-label="<?= e($u['full_name']) ?> is admin of">
-<?php foreach (['' => 'All', 'planner' => 'Planner', 'scanner' => 'Scanner'] as $value => $name): ?>
-      <label><input type="radio" name="side" value="<?= $value ?>"<?= $side === $value ? ' checked' : '' ?>><span><?= $name ?></span></label>
+    <select class="input" name="side" aria-label="<?= e($u['full_name']) ?> is admin of"><?php // a dropdown like Role (the user, 2026-12-04; was a segmented pick) ?>
+<?php foreach (['' => 'All', 'planner' => 'Planner', 'viewer' => 'Viewer'] as $value => $name): ?>
+      <option value="<?= $value ?>"<?= $side === $value ? ' selected' : '' ?>><?= $name ?></option>
 <?php endforeach; ?>
-    </span>
+    </select>
 <?php else: ?>
     <span></span>
 <?php endif; ?>
@@ -574,27 +588,24 @@ $groups = ['' => ['All', $counts['everything'] ?? 0], 'same' => ['Same as plan',
 </p>
 <?php endif; ?>
 <?php endif; ?>
+</div><?php // .settings-pane ?>
+</div><?php // .settings-layout ?>
 
 <script>
   // A switch, a role or a filter saves or shows at once (plain form posts and gets, no other script).
   for (const form of document.querySelectorAll('form[data-autosubmit]')) form.addEventListener('change', () => form.submit());
-  // Search (option A, 2026-11-23): filters the list of settings and tabs as you type; Enter opens the first match
-  const search = document.querySelector('#settings_search');
-  const found = document.querySelector('#settings_found');
-  const filter = () => {
-    const q = search.value.trim().toLowerCase();
-    let shown = 0;
-    for (const a of found.querySelectorAll('a')) { a.hidden = q !== '' && !q.split(/\s+/).every((w) => a.dataset.words.includes(w)); shown += a.hidden ? 0 : 1; }
-    found.querySelector('.settings-none').hidden = shown > 0;
-    found.hidden = false;
+  // Users -> Show: only the rows of the picked role; kept for the tab (sessionStorage) since a row change reloads the page
+  const roleFilter = document.querySelector('#user_role_filter');
+  const showRole = () => {
+    for (const row of document.querySelectorAll('.user-list .user-row[data-role]')) row.hidden = roleFilter.value !== '' && row.dataset.role !== roleFilter.value;
+    sessionStorage.setItem('plan_board_user_role', roleFilter.value);
   };
-  search?.addEventListener('input', filter);
-  search?.addEventListener('focus', filter);
-  search?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); found.querySelector('a:not([hidden])')?.click(); }
-    if (e.key === 'Escape') { found.hidden = true; search.blur(); }
-  });
-  document.addEventListener('click', (e) => { if (search && !search.parentElement.contains(e.target)) found.hidden = true; });
+  if (roleFilter) {
+    roleFilter.value = sessionStorage.getItem('plan_board_user_role') ?? '';
+    if (roleFilter.selectedIndex < 0) roleFilter.value = ''; // a role with no users any more
+    roleFilter.addEventListener('change', showRole);
+    showRole();
+  }
   // Machine log -> page numbers: 10 rows a page per run table; ‹ › step one page
   document.querySelectorAll('.log-pages').forEach((nav) => {
     const box = nav.closest('.history');

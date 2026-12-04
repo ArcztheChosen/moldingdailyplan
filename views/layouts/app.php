@@ -2,24 +2,21 @@
 // Layout for pages behind login: the Arc header (logo, title, nav links, Online pill, initials badge, Logout) and the page. No sidebar.
 // Requires: $page, $title, $description, $noindex, $app. Optional: $script
 $user = Auth::user();
-// Only pages that exist go here (a link to a missing page is a 404): Dashboard for everyone, Scanner for admin and scanner users.
+// Only pages that exist go here (a link to a missing page is a 404): Dashboard for everyone, Plan for admin and planner users.
 $nav = ['Dashboard' => 'dashboard'];
 if (in_array($user['role'] ?? '', ['admin', 'planner'], true)) {
     $nav['Plan'] = 'planner';
 }
-if (in_array($user['role'] ?? '', ['admin', 'scanner'], true)) {
-    $nav['Scanner'] = 'scanner';
-}
 $boss = Auth::isSuperAdmin() || Auth::isSubAdmin(); // a sub admin gets the super admin's look, with a limited Settings (the user, 2026-11-19)
 if ($boss || ($user['role'] ?? '') === 'admin') {
-    $nav = ['Dashboard' => 'dashboard']; // Plan, Scanner (and Settings) are in the menu of the initials badge; plain admins too (the user, 2026-12-01)
+    $nav = []; // Dashboard, Plan and Settings are in the menu of the initials badge; plain admins too (the user, 2026-12-01; Dashboard moved there 2026-12-04)
 } elseif (($user['role'] ?? '') === 'planner') {
     unset($nav['Dashboard']); // planner staff: the Plan pages' rail has Board (the user, 2026-11-28)
-} elseif (($user['role'] ?? '') === 'scanner') {
-    $nav = []; // scanner users only scan: no Dashboard, and no link to the Scanner they are on (the user, 2026-12-02)
+} elseif (in_array($user['role'] ?? '', ['mh', 'logistics', 'scanner'], true)) {
+    $nav = []; // MH, Logistics and the old scanner account: the Dashboard they land on; MH opens Production stock from the badge menu (2026-12-04)
 }
-if (in_array($page, ['pages/dashboard', 'pages/planner-machine', 'pages/planner-notes', 'pages/planner-preview', 'pages/planner-masterlist'], true)) {
-    unset($nav['Dashboard']); // every user: on the Dashboard itself, and the Plan pages' rail has Board (the user, 2026-11-28)
+if (in_array($page, ['pages/dashboard', 'pages/planner-machine', 'pages/planner-notes', 'pages/planner-preview', 'pages/planner-masterlist', 'pages/stock', 'pages/stock-loaded'], true)) {
+    unset($nav['Dashboard']); // every user: on the Dashboard itself, and the Plan and Stock pages' rail has Board (the user, 2026-11-28; Stock 2026-12-04)
 }
 $accountMenu = $user !== null; // every role opens a menu from the initials badge with Logout; scanner users too since 2026-12-01 (the user: "ilipat mo sa bilog"; was a plain Logout button)
 $nameParts = preg_split('/\s+/', trim($user['full_name'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
@@ -31,13 +28,12 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
 <?php require __DIR__ . '/../partials/head.php'; ?>
 </head>
 <body class="app-body<?= !empty($wide) ? ' page-wide' : '' ?>"><?php // page-wide: the Dashboard uses the whole screen width, like /board ?>
-<?php if (empty($bare)): ?>
   <header class="arc-header">
     <div class="arc-header-top">
       <img class="arc-header-logo" src="<?= e(asset('images/trc-logo.png')) ?>" width="40" height="26" alt="TRC logo">
       <div class="arc-header-title">
         <div class="arc-header-name"><?= e($heading ?? $app['name']) ?></div>
-        <p class="arc-header-sub"><?= e($headerSub ?? ($user['full_name'] ?? '')) ?><?php // $headerSub: the Scanner adds the date (2026-12-02) ?></p>
+        <p class="arc-header-sub"><?= e($user['full_name'] ?? '') ?></p>
       </div>
 <?php if ($nav !== []): // no empty nav (scanner users, 2026-12-02) ?>
       <nav class="arc-header-nav" aria-label="Main">
@@ -61,36 +57,22 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
         <span class="arc-dot" role="status" id="connection-pill">Online</span><?php // Online = a green dot on the badge, red when offline (the user, 2026-12-01); the text is for screen readers and the hover title ?>
         <div class="arc-menu" id="account_menu" hidden>
           <p class="arc-menu-name"><?= e($user['full_name'] ?? '') ?></p>
-          <p class="arc-menu-role"><?= e(Auth::isSuperAdmin() ? 'Super admin' : (Auth::isSubAdmin() ? 'Sub admin' : ucfirst($user['role'] ?? ''))) ?></p>
+          <p class="arc-menu-role"><?= e(Auth::isSuperAdmin() ? 'Super admin' : (Auth::isSubAdmin() ? 'Sub admin' : (User::ROLE_NAMES[$user['role'] ?? ''] ?? ''))) ?></p>
 <?php require __DIR__ . '/../partials/account-links.php'; ?>
         </div>
       </div>
 <?php endif; ?>
     </div>
   </header>
-<?php else: // $bare (the Scanner, option A, the user 2026-12-04: "tanggalin natin ang header ... burger"): no header; the page's ☰ (#menu_btn) opens this side sheet ?>
-  <dialog class="side-sheet" id="side_menu" aria-label="Menu"><div class="side-sheet-body">
-    <p class="arc-menu-name"><?= e($user['full_name'] ?? '') ?></p>
-    <p class="arc-menu-role"><?= e($headerSub ?? '') ?> · <span id="connection-pill" role="status">Online</span></p>
-<?php $withDashboard = true; require __DIR__ . '/../partials/account-links.php'; ?>
-  </div></dialog>
-<?php endif; ?>
   <script>
     // shortcut: navigator.onLine only knows the network adapter, not the server; switch to a ping route if that is needed.
-    document.addEventListener('DOMContentLoaded', function () { // after the page: the Scanner's ☰ comes after this script
-      var pill = document.getElementById('connection-pill'), dot = document.getElementById('menu_dot');
+    document.addEventListener('DOMContentLoaded', function () { // after the page
+      var pill = document.getElementById('connection-pill');
       function show() {
         pill.textContent = pill.title = navigator.onLine ? 'Online' : 'Offline';
         pill.classList.toggle('is-offline', !navigator.onLine);
-        if (dot) dot.classList.toggle('is-offline', !navigator.onLine); // the green / red dot on the Scanner's ☰
       }
       addEventListener('online', show); addEventListener('offline', show); show();
-
-      var sheet = document.getElementById('side_menu'), menuBtn = document.getElementById('menu_btn');
-      if (sheet && menuBtn) {
-        menuBtn.addEventListener('click', function () { sheet.showModal(); });
-        sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.close(); }); // a tap on the shade outside the sheet
-      }
 
       var btn = document.getElementById('account_btn'), menu = document.getElementById('account_menu');
       if (!btn) return;

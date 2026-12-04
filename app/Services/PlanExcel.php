@@ -192,23 +192,23 @@ final class PlanExcel
         // "PLANNED BY" (option B, the user 2026-12-04; a black header 2026-12-03, then a list): right of the legend's 4M box,
         // a horizontal table over columns S to V: a plain bold header with a thick line under it, then the lines 4 at a time,
         // a gray row of "LINE 1".."LINE 4" and under it a row of names: everyone who added, edited or removed a run of the
-        // line this shift, on one line "A / B", shrunk to fit (gray "—" when none; plan_line_edits, migration 039). Top-left.
+        // line this shift, on one line "A / B", shrunk to fit (gray "—" when none; plan_line_edits, migration 039). Centered (the user 2026-12-04: "Pa Center").
         // The legend's height (297 pt) is split into $legendRows rows (an even number, at least Book1's 6, each legend box
         // takes half): the boxes keep their size. Rows the table does not need make its last row of names taller.
         $groups = array_chunk($sheet['lines'], 4) ?: [[]];
         $need = 1 + 2 * count($groups);
         $legendRows = max(6, $need + $need % 2);
         $half = intdiv($legendRows, 2);
-        $atTop = ['h' => 'left', 'v' => 'top'];
-        $this->merge($row, 19, $row, 22, $this->style(24, null, 'kls', ['h' => 'left']), 'PLANNED BY');
+        $mid = []; // centered both ways (the user 2026-12-04; was top-left)
+        $this->merge($row, 19, $row, 22, $this->style(24, null, 'kls'), 'PLANNED BY');
         $r = $row + 1;
         foreach ($groups as $g => $group) {
             $nameRows = 1 + ($g === count($groups) - 1 ? $legendRows - $need : 0);
             for ($c = 0; $c < 4; $c++) {
                 $l = $group[$c] ?? null;
                 $names = $l['editors'] ?? [];
-                $this->set($r, 19 + $c, $this->style(20, 'F2F2F2', 'box', $atTop), $l === null ? null : 'LINE ' . $l['number']);
-                $this->merge($r + 1, 19 + $c, $r + $nameRows, 19 + $c, $this->style(24, null, 'box', $atTop + ($l !== null && $names === [] ? ['color' => '999999', 'bold' => false] : ['shrink' => true])),
+                $this->set($r, 19 + $c, $this->style(20, 'F2F2F2', 'box', $mid), $l === null ? null : 'LINE ' . $l['number']);
+                $this->merge($r + 1, 19 + $c, $r + $nameRows, 19 + $c, $this->style(24, null, 'box', $mid + ($l !== null && $names === [] ? ['color' => '999999', 'bold' => false] : ['shrink' => true])),
                     $l === null ? null : ($names === [] ? '—' : implode(' / ', $names)));
             }
             $r += 1 + $nameRows;

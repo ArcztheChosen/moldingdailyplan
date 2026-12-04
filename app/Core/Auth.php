@@ -83,8 +83,8 @@ final class Auth
     }
 
     /**
-     * The side of a plain admin (Settings -> Users "Admin of", option B, the user 2026-12-01): 'planner' or 'scanner',
-     * null = All. The super admin and the sub admins are always All.
+     * The side of a plain admin (Settings -> Users "Admin of", option B, the user 2026-12-01): 'planner' or 'viewer'
+     * (replaced 'scanner', 2026-12-04), null = All. The super admin and the sub admins are always All.
      */
     public static function sideOf(int $userId, string $employeeId): ?string
     {
@@ -95,16 +95,22 @@ final class Auth
         return AppSettings::adminSides()[$userId] ?? null;
     }
 
-    /** Whether the signed-in user may use the Plan side ('planner') or the Scanner side ('scanner'); roles are checked apart. */
+    /** What each "Admin of" side may open (the user, 2026-12-04): Planner = the Plan side only, Viewer = Production stock (and the Dashboard, open to all). All = every area. */
+    private const SIDE_AREAS = ['planner' => ['planner'], 'viewer' => ['stock']];
+
+    /**
+     * Whether the signed-in user may use an area: 'planner' (Plan pages, Approvals), 'stock' (Production stock) or 'machines'
+     * (Machine log, admins on All only). Roles are checked apart: for a non-admin, its role already decides.
+     */
     public static function inArea(string $area): bool
     {
         $user = self::user();
         if ($user === null || $user['role'] !== 'admin') {
-            return true; // planner and scanner users: their role already decides
+            return true;
         }
         $side = self::sideOf((int) $user['id'], (string) $user['employee_id']);
 
-        return $side === null || $side === $area;
+        return $side === null || in_array($area, self::SIDE_AREAS[$side] ?? [], true);
     }
 
     /** 403 page unless inArea($area). */

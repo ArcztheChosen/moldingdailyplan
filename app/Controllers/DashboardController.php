@@ -5,7 +5,7 @@ declare(strict_types=1);
 /** The dashboard: a board of every machine by line, colored by its last resin scan today. Read only. */
 final class DashboardController
 {
-    private const ROLES = ['admin', 'planner', 'scanner'];
+    private const ROLES = ['admin', 'planner', 'mh', 'logistics', 'scanner']; // every role (MH + Logistics 2026-12-04; scanner = the old account)
 
     public static function index(): void
     {

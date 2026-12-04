@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /**
  * The planner's own masterlist (the user, 2026-12-01; migration 027): one row per part + mold (+ ELASTOMER / SHAFT),
- * edited on Plan -> Masterlist. Feeds the Mats formula (cavity, PW, RW). Machines are kept as typed; they do not change
- * "Registered" (DOMAIN question 26 parked).
+ * edited on Plan -> Masterlist. Feeds the Mats formula (cavity, PW, RW). Machines = Registered per part + mold (2026-12-03).
+ * The Material links the part in molding_resin.part_resins (MasterlistRequests, 2026-12-04).
  */
 final class Masterlist
 {
@@ -68,19 +68,123 @@ final class Masterlist
             return 'Cavity is a whole number; PW and RW are grams (numbers).';
         }
         $machines = implode(', ', array_unique(preg_split('/[\s,;\/]+/', $text('machines', 600), -1, PREG_SPLIT_NO_EMPTY)));
-        $row = [$code, $key, (int) ltrim($mold, '#'), strtoupper($text('extra', 20)), $text('part_name', 150), $text('material', 150) ?: null, $cavity === null ? null : (int) $cavity, $pw, $rw, $machines, $userId];
+        $db = Database::connection();
+        self::$notice = null;
+        // The Material sets the part's link in molding_resin.part_resins (2026-12-04); a row saved with its Material untouched leaves it alone
+        $material = $text('material', 150);
+        $old = null;
+        if ($id !== null) {
+            $stmt = $db->prepare('SELECT part_key, material FROM planner_masterlist WHERE id = ?');
+            $stmt->execute([$id]);
+            $old = $stmt->fetch() ?: null;
+        }
+        $link = null; // [insert|apply|request, resin id, the resin now]
+        if ($old === null || $old['part_key'] !== $key || $material !== (string) $old['material']) {
+            [$link, $material, $error] = self::link($key, $material);
+            if ($error !== null) {
+                return $error;
+            }
+        }
+        $row = [$code, $key, (int) ltrim($mold, '#'), strtoupper($text('extra', 20)), $text('part_name', 150), $material ?: null, $cavity === null ? null : (int) $cavity, $pw, $rw, $machines, $userId];
+        if ($id === null && !self::boss()) { // a planner's new part + mold waits for the super admin or a sub admin (the user, 2026-12-04: "button ng request")
+            return self::requestAdd($row, $in, $link, $userId);
+        }
         try {
-            $db = Database::connection();
+            $db->beginTransaction(); // this row and its part_resins link, or neither
             if ($id === null) { // a new part + mold; one already listed is refused below (1062), never overwritten
                 $db->prepare('INSERT INTO planner_masterlist (part_code, part_key, mold, extra, part_name, material, cavity, pw, rw, machines, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($row);
             } else {
                 $db->prepare('UPDATE planner_masterlist SET part_code = ?, part_key = ?, mold = ?, extra = ?, part_name = ?, material = ?, cavity = ?, pw = ?, rw = ?, machines = ?, updated_by = ? WHERE id = ?')->execute([...$row, $id]);
             }
+            match ($link[0] ?? null) {
+                'insert'  => MasterlistRequests::insert($code, $link[1]),
+                'apply'   => MasterlistRequests::apply($key, $link[2], $link[1]),
+                'request' => MasterlistRequests::request($key, $code, $row[4] ?: null, $link[2], $link[1], $userId),
+                default   => null,
+            };
+            $db->commit();
         } catch (PDOException $e) {
-            return $e->errorInfo[1] === 1062 ? "$code #" . $row[2] . ' is already in the masterlist. Search it and pick its row to change it.' : 'Could not save. Run database/migrations/027_planner_masterlist.sql first.';
+            $db->rollBack();
+            self::$notice = null;
+            return match ($e->errorInfo[1] ?? 0) {
+                1062 => "$code #" . $row[2] . ' is already in the masterlist. Search it and pick its row to change it.',
+                1142 => 'Could not save: this system may not write molding_resin.part_resins (ask IT for INSERT and UPDATE on it).',
+                default => 'Could not save. Run database/migrations/027_planner_masterlist.sql and 041_masterlist_requests.sql first.',
+            };
         }
 
         return null;
+    }
+
+    /** What the last save did besides the row: [alert type, text] for the page, or null. */
+    public static ?array $notice = null;
+
+    /** The super admin and sub admins add and change at once; anyone else sends a request (the user, 2026-12-04). */
+    public static function boss(): bool
+    {
+        return Auth::isSuperAdmin() || Auth::isSubAdmin();
+    }
+
+    /** A planner's Add: checked like a save, then kept as a request (masterlist_requests, kind add) instead of written. */
+    private static function requestAdd(array $row, array $in, ?array $link, int $userId): ?string
+    {
+        [$code, $key, $mold, $extra] = $row;
+        $label = "$code #$mold" . ($extra !== '' ? " $extra" : '');
+        $db = Database::connection();
+        $stmt = $db->prepare('SELECT 1 FROM planner_masterlist WHERE part_key = ? AND mold = ? AND extra = ?');
+        $stmt->execute([$key, $mold, $extra]);
+        if ($stmt->fetchColumn() !== false) {
+            self::$notice = null;
+            return "$label is already in the masterlist. Search it and pick its row to change it.";
+        }
+        $typed = array_intersect_key($in, array_flip(['part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'machines']));
+        try {
+            if (!MasterlistRequests::requestAdd($key, $code, $row[4] ?: null, $mold, $extra, $typed, $link[1] ?? null, $userId)) {
+                self::$notice = null;
+                return "$label was requested already; it waits for the super admin or a sub admin.";
+            }
+        } catch (PDOException) {
+            self::$notice = null;
+            return 'Could not send the request. Run database/migrations/041_masterlist_requests.sql first.';
+        }
+        self::$notice = ['warning', "Request sent: $label waits for the super admin or a sub admin (Settings → Approvals). It is not in the masterlist or on the Plan until approved."];
+
+        return null;
+    }
+
+    /**
+     * The part_resins step of a save whose Material was typed or changed. @return array{0:?array, 1:string, 2:?string}
+     * [link, the Material text to keep on the row, error]: insert = a part not linked yet; apply = a super / sub admin's
+     * change; request = a planner's change, which waits (the row keeps the material it has now).
+     */
+    private static function link(string $key, string $material): array
+    {
+        $now = array_values(array_unique(array_column(MasterlistRequests::rowsOf($key), 'resin')));
+        if ($material === '') {
+            return $now === [] ? [null, '', 'Pick the Material: a part with no material is not on the Plan.'] : [null, count($now) === 1 ? MasterlistRequests::name($now[0]) : '', null];
+        }
+        $new = MasterlistRequests::resolve($material);
+        if ($new === null) {
+            return [null, $material, '"' . $material . '" is not in the material list. Pick one from the list; a new material is added by Logistics first.'];
+        }
+        $name = MasterlistRequests::name($new);
+        if ($now === []) {
+            self::$notice = ['success', "Saved. The part is linked to $name, so the Plan can pick it now."];
+            return [['insert', $new], $name, null];
+        }
+        if (in_array($new, $now, true)) {
+            return [null, $name, null];
+        }
+        if (count($now) > 1) {
+            return [null, $material, 'This part takes ' . count($now) . ' materials (' . implode(' / ', array_map([MasterlistRequests::class, 'name'], $now)) . '); its material is not changed here.'];
+        }
+        if (self::boss()) {
+            self::$notice = ['success', 'Saved. The material of every mold of this part is ' . $name . ' now.'];
+            return [['apply', $new, $now[0]], $name, null];
+        }
+        self::$notice = ['warning', 'Saved. The material change to ' . $name . ' waits for the super admin or a sub admin (Settings → Approvals); the part keeps ' . MasterlistRequests::name($now[0]) . ' until then.'];
+
+        return [['request', $new, $now[0]], MasterlistRequests::name($now[0]), null];
     }
 
     /**

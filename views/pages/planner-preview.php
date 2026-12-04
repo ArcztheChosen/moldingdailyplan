@@ -78,15 +78,15 @@ if ($signoff[$can] && (!($s['valid'] ?? false) || $second) && ($kind === 'verifi
 <?php endif; ?>
   </div>
 <?php endforeach; ?>
-  <div class="signoff-who"><?php // every admin who can be picked, and what Settings -> Users lets each do (the user, 2026-11-25) ?>
+  <div class="signoff-who"><?php // only the admins who can verify (the user, 2026-11-25; others hidden 2026-12-04) ?>
     <p class="text-xs text-muted">Who can verify</p>
 <?php if (!$signoff['admins']): ?>
-    <p class="text-sm text-muted">No admin yet (not the super admin or a sub admin).</p>
+    <p class="text-sm text-muted">No admin can verify yet.</p>
 <?php endif; ?>
 <?php foreach ($signoff['admins'] as $a): ?>
-    <p class="signoff-admin text-sm"><span><?= e($a['name']) ?></span><span class="signoff-can"><?php if ($a['verify']): ?><span class="badge badge-success">Verify</span><?php endif; ?><?php if (!$a['verify']): ?><span class="text-xs text-muted">Not set</span><?php endif; ?></span></p>
+    <p class="signoff-admin text-sm"><span><?= e($a['name']) ?></span><span class="signoff-can"><span class="badge badge-success">Verify</span></span></p>
 <?php endforeach; ?>
-    <p class="text-xs text-muted">Settings → Users turns on Verify. Every planner can receive.</p>
+    <p class="text-xs text-muted">Only the admins whose Admin of is Planner (Settings → Users). Every planner can receive.</p>
   </div>
   <p class="text-xs text-muted">Up to two admins can verify (names "A / B"). The names go in the Excel. A change to the plan after the verify clears both.</p>
 <?php endif; ?>

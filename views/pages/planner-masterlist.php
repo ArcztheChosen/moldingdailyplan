@@ -32,13 +32,29 @@ require __DIR__ . '/../components/alert.php';
   <div class="card ml-list">
     <table class="history-table ml-table">
       <thead><tr><th>Part Code</th><th>Mold</th><th>Part Name</th><th>Material</th><th>Cav.</th><th title="Part Weight, grams per piece">PW (g)</th><th title="Runner Weight, grams per shot">RW (g)</th><th>Machines</th></tr></thead>
+<?php if ($requests): // new parts waiting for the super admin or a sub admin (2026-12-04): shown grayed, not editable, outside #ml_rows (the search and the edit panel skip them) ?>
+      <tbody class="ml-requests">
+<?php foreach ($requests as $q): $d = (array) json_decode((string) $q['data'], true); ?>
+        <tr class="is-request" title="Requested by <?= e((string) $q['requested_name']) ?> · <?= e(date('M j, H:i', strtotime((string) $q['requested_at']))) ?>">
+          <td data-label="Part Code"><?= e($q['part_code']) ?><?= $q['extra'] !== '' ? ' <span class="text-muted">' . e($q['extra']) . '</span>' : '' ?> <span class="ml-chip is-waiting">Waiting for approval</span></td>
+          <td data-label="Mold">#<?= (int) $q['mold'] ?></td>
+          <td data-label="Part Name"><?= e((string) $q['part_name']) ?></td>
+          <td data-label="Material"><?= e((string) ($d['material'] ?? '—')) ?></td>
+          <td data-label="Cav."><?= e((string) (($d['cavity'] ?? '') ?: '—')) ?></td>
+          <td data-label="PW"><?= e((string) (($d['pw'] ?? '') ?: '—')) ?></td>
+          <td data-label="RW"><?= e((string) (($d['rw'] ?? '') ?: '—')) ?></td>
+          <td data-label="Machines"><?= e((string) (($d['machines'] ?? '') ?: 'none')) ?></td>
+        </tr>
+<?php endforeach; ?>
+      </tbody>
+<?php endif; ?>
       <tbody id="ml_rows">
 <?php foreach ($rows as $r): $list = $r['machines'] === '' ? [] : explode(', ', $r['machines']); $gap = $r['cavity'] === null || $r['pw'] === null || $r['rw'] === null; ?>
         <tr tabindex="0"<?= $gap ? " class=\"is-gap\" data-gap" : "" ?> data-row="<?= e(json_encode(['id' => (int) $r['id'], 'part_code' => $r['part_code'], 'mold' => (string) $r['mold'], 'extra' => $r['extra'], 'part_name' => $r['part_name'], 'material' => (string) $r['material'], 'cavity' => (string) $r['cavity'], 'pw' => $num($r['pw']), 'rw' => $num($r['rw']), 'machines' => $r['machines']])) ?>">
           <td data-label="Part Code"><?= e($r['part_code']) ?><?= $r['extra'] !== '' ? ' <span class="text-muted">' . e($r['extra']) . '</span>' : '' ?></td>
           <td data-label="Mold">#<?= (int) $r['mold'] ?></td>
           <td data-label="Part Name"><?= e($r['part_name']) ?></td>
-          <td data-label="Material"<?= $r['material'] === null ? ' class="ml-gap"' : '' ?>><?= $r['material'] === null ? '—' : e($r['material']) ?></td>
+          <td data-label="Material"<?= $r['material'] === null ? ' class="ml-gap"' : '' ?>><?= $r['material'] === null ? '—' : e($r['material']) ?><?php if (isset($waiting[$r['part_key']])): ?> <span class="ml-chip is-waiting" title="Waiting for the super admin or a sub admin">→ <?= e($waiting[$r['part_key']]) ?>?</span><?php endif; ?></td>
           <td data-label="Cav."<?= $r['cavity'] === null ? ' class="ml-gap"' : '' ?>><?= $r['cavity'] === null ? '—' : (int) $r['cavity'] ?></td>
           <td data-label="PW"<?= $r['pw'] === null ? ' class="ml-gap"' : '' ?>><?= $r['pw'] === null ? '—' : e($num($r['pw'])) ?></td>
           <td data-label="RW"<?= $r['rw'] === null ? ' class="ml-gap"' : '' ?>><?= $r['rw'] === null ? '—' : e($num($r['rw'])) ?></td>
@@ -51,22 +67,23 @@ require __DIR__ . '/../components/alert.php';
   </div>
   <div class="notes-split" id="ml_split" role="separator" aria-orientation="vertical" aria-label="Resize the edit panel (arrow keys)" aria-valuemin="256" tabindex="0"></div><?php // drag to widen the edit panel (the user 2026-12-01), like the Notes page ?>
 
-  <form class="card ml-edit" method="post" action="<?= e(url('planner/masterlist')) ?>" id="ml_form"<?= $typed && $error ? ' data-typed="' . e(json_encode($typed)) . '"' : '' ?>>
+  <form class="card ml-edit" method="post" action="<?= e(url('planner/masterlist')) ?>" id="ml_form" data-add-label="<?= $boss ? 'Add to masterlist' : 'Send request' ?>"<?= $typed && $error ? ' data-typed="' . e(json_encode($typed)) . '"' : '' ?>>
     <?= csrf_field() ?>
     <input type="hidden" name="id" id="ml_id">
-    <h2 class="ml-edit-title" id="ml_title">Pick a row to edit</h2>
+    <h2 class="ml-edit-title" id="ml_title">Pick a row to edit, or fill in to add a new part</h2><?php // the user 2026-12-04: adding needs no pick ?>
     <div class="ml-grid">
       <label class="ml-field ml-wide"><span class="label">Part Code</span><input class="input" name="part_code" required maxlength="40" autocomplete="off"></label>
       <label class="ml-field"><span class="label">Mold #</span><input class="input" name="mold" inputmode="numeric" maxlength="5" placeholder="0 = none"></label>
       <label class="ml-field ml-two"><span class="label">Elastomer / Shaft</span><input class="input" name="extra" maxlength="20"></label>
       <label class="ml-field ml-wide"><span class="label">Part Name</span><input class="input" name="part_name" maxlength="150"></label>
-      <label class="ml-field ml-wide"><span class="label">Material</span><input class="input" name="material" maxlength="150"></label>
+      <label class="ml-field ml-wide"><span class="label">Material</span><input class="input" name="material" maxlength="150" list="ml_materials" autocomplete="off" placeholder="Type to search the material list"></label><?php // molding_resin.masterlist only (2026-12-04): sets the part's material in part_resins ?>
+      <datalist id="ml_materials"><?php foreach (array_keys($materials) as $label): ?><option value="<?= e($label) ?>"></option><?php endforeach; ?></datalist>
       <label class="ml-field"><span class="label">Cavity</span><input class="input" name="cavity" inputmode="numeric"></label>
       <label class="ml-field"><span class="label" title="Part Weight: grams of one piece">PW · g per piece</span><input class="input" name="pw" inputmode="decimal"></label>
       <label class="ml-field"><span class="label" title="Runner Weight: grams of the runner of one shot (shared by every cavity)">RW · g per shot</span><input class="input" name="rw" inputmode="decimal"></label>
       <label class="ml-field ml-wide"><span class="label">Machines</span><textarea class="input ml-machines-input" name="machines" rows="3" maxlength="600" placeholder="1NEX6, 2NEX6, 2S5A"></textarea></label>
     </div>
-    <p class="text-xs text-muted">Machines are saved as typed, comma separated. A machine listed here is Registered for this part + mold on the Plan and the Scanner.</p>
+    <p class="text-xs text-muted">Type the machine codes this part + mold may run on, comma separated (1NEX6, 2S5A), then Save. A machine listed here is Registered: its runs are no longer 4M and need no approval. A machine not listed makes the run 4M, which waits in Settings → Approvals.<br>Material: pick it from the list.<?php if (!$boss): ?> A new part + mold: fill it in, then Send request; the super admin or a sub admin approves it in Settings → Approvals before it is in the masterlist and on the Plan. Changing the material of a part waits for them too.<?php else: ?> A new part is added and linked to its material at once, so it shows on the Plan.<?php endif; ?></p><?php // how to register, the user 2026-12-04: "lagyan mo nalang dito para malaman nila" ?>
     <div class="ml-actions"><button class="btn btn-sm" type="submit" id="ml_save" disabled>Save</button><button class="btn btn-sm btn-outline" type="button" id="ml_cancel">Cancel</button></div>
   </form>
 </div>

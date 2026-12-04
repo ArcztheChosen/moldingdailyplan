@@ -60,6 +60,10 @@ final class PlannerController
             'heading'  => $app['planner_name'],
             'rows'     => Masterlist::all(),
             'machines' => Masterlist::machineCodes(),
+            'materials' => MasterlistRequests::options(), // the Material dropdown: molding_resin.masterlist (2026-12-04)
+            'waiting'  => MasterlistRequests::pendingByPart(), // part key => the material asked for, still waiting
+            'requests' => MasterlistRequests::pendingAdds(), // new parts waiting for approval, grayed at the top (2026-12-04)
+            'boss'     => Masterlist::boss(), // adds at once; anyone else sends a request
             'flash'    => $flash,
         ], 'app');
     }
@@ -77,7 +81,10 @@ final class PlannerController
         $missing = array_keys(array_filter(['Cavity' => 'cavity', 'PW' => 'pw', 'RW' => 'rw'], fn (string $k) => trim((string) ($_POST[$k] ?? '')) === ''));
         $note = $error === null && $missing !== [] && count($missing) < 3
             ? 'Saved, but ' . implode(' and ', $missing) . ' is empty, so the Plan cannot compute Mats for this mold yet.' : null;
-        $_SESSION['masterlist_flash'] = [$error, array_intersect_key($_POST, array_flip(['id', 'part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'machines'])), $note];
+        [$type, $said] = Masterlist::$notice ?? [null, null]; // the part_resins step (2026-12-04): linked, changed, or waiting for approval
+        $note = $error === null && $type === 'warning' ? trim($said . ' ' . $note) : $note;
+        $done = $error === null && $type === 'success' ? $said : null;
+        $_SESSION['masterlist_flash'] = [$error, array_intersect_key($_POST, array_flip(['id', 'part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'machines'])), $note, $done];
         redirect('planner/masterlist?q=' . rawurlencode(trim((string) ($_POST['part_code'] ?? ''))));
     }
 
@@ -428,7 +435,7 @@ final class PlannerController
     /** Role check for every JSON route; POST routes also check the CSRF header. */
     private static function guardApi(bool $post): void
     {
-        if (!Auth::check() || !in_array(Auth::user()['role'], self::ROLES, true) || !Auth::inArea('planner')) { // an Admin of Scanner: no Plan (2026-12-01)
+        if (!Auth::check() || !in_array(Auth::user()['role'], self::ROLES, true) || !Auth::inArea('planner')) { // an Admin of Viewer: no Plan
             json_response(['ok' => false, 'error' => 'forbidden'], 403);
         }
         if ($post && !Auth::verifyCsrf($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {

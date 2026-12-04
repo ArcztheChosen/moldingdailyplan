@@ -1,0 +1,71 @@
+<?php
+// Stock -> Loaded (option C3, the user 2026-12-04): every sack the TC22 loaded into a machine in a shift, a Line dropdown + search, totals on top.
+// Requires: $loads, $lines, $shift, $error (StockController::loaded).
+$machines = count(array_unique(array_map('strtoupper', array_column($loads, 'machine'))));
+$twice = count(array_unique(array_column(array_filter($loads, fn (array $l) => $l['twice'] !== null), 'sack')));
+$now = Shift::current();
+?>
+<div class="teams-page">
+<?php $railActive = 'loaded'; require __DIR__ . '/../partials/stock-rail.php'; ?>
+<div class="teams-main"<?= $shift == $now ? ' data-live' : '' ?>><?php // data-live: the shift running now, refreshed every minute by stock-loaded.js ?>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Loaded into machines</h1>
+      <p class="text-sm text-muted"><?= e($shift['title']) ?> · every sack the TC22 scanner loaded</p>
+    </div>
+    <form class="stock-shift" method="get" action="<?= e(url('stock/loaded')) ?>">
+      <a class="btn btn-ghost btn-sm" href="<?= e(url('stock/loaded') . (isset($_GET['date']) ? '?' . http_build_query(['date' => $shift['date'], 'key' => $shift['key']]) : '')) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a><?php // same as Production stock (the user 2026-12-04: "Stock and Loaded is same") ?>
+      <input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e($now['date']) ?>" aria-label="Date">
+      <select class="input" name="key" aria-label="Shift">
+        <option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day</option>
+        <option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night</option>
+      </select>
+    </form>
+  </div>
+
+<?php [$alertType, $alertMessage] = $error ? ['error', $error] : ['', '']; require __DIR__ . '/../components/alert.php'; ?>
+
+  <div class="stock-kpis is-four"><?php // cards like Production stock (option A, the user 2026-12-04) ?>
+<?php foreach ([
+    ['Loads', (string) count($loads), 'sacks scanned', '<path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>', false],
+    ['Machines', (string) $machines, 'with a load', '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', false],
+    ['Loaded', number_format(array_sum(array_column($loads, 'kg')), 2) . ' kg', 'this shift', '<path d="M6 8h12l2 12H4z"/><path d="M9 8a3 3 0 0 1 6 0"/>', false],
+    ['Sack used twice', (string) $twice, $twice ? 'check the amber rows' : 'none', '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>', $twice > 0],
+] as [$label, $value, $sub, $icon, $warn]): ?>
+    <div class="stock-kpi<?= $warn ? ' is-warn' : '' ?>"<?= $label === 'Sack used twice' ? ' title="A sack with more than one load in this shift"' : '' ?>>
+      <span class="stock-kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $icon ?></svg></span>
+      <div><p class="text-sm text-muted"><?= $label ?></p><p class="stock-kpi-kg"><?= e($value) ?></p><p class="text-xs text-muted"><?= $sub ?></p></div>
+    </div>
+<?php endforeach; ?>
+  </div>
+
+  <div class="load-tools">
+    <select class="input" id="load_line" aria-label="Line">
+      <option value="">All lines</option>
+<?php foreach ($lines as $l): ?>
+      <option><?= e($l) ?></option>
+<?php endforeach; ?>
+    </select>
+    <input class="input" type="search" id="load_search" placeholder="Search machine, material, sack or MH" aria-label="Search the loads">
+  </div>
+
+  <table class="history-table stock-table">
+    <thead><tr><th>Time</th><th>Line</th><th>Machine</th><th>Material</th><th>Form</th><th class="num">kg</th><th>Sack</th><th>MH</th></tr></thead>
+    <tbody id="load_rows">
+<?php foreach ($loads as $l): ?>
+      <tr data-line="<?= e($l['line']) ?>">
+        <td data-label="Time"><?= e(date('H:i', strtotime($l['at']))) ?></td>
+        <td data-label="Line"><?= e($l['line']) ?></td>
+        <td data-label="Machine"><?= e($l['machine']) ?></td>
+        <td data-label="Material"><?= e($l['name']) ?></td>
+        <td data-label="Form"><?= e($l['form']) ?></td>
+        <td data-label="kg" class="num"><?= number_format($l['kg'], 2) ?></td>
+        <td data-label="Sack"<?= $l['twice'] ? ' class="is-twice"' : '' ?>><?= e($l['sack'] ?? '—') ?><?= $l['twice'] === 'machines' ? ' · 2+ machines' : ($l['twice'] === 'again' ? ' · again' : '') ?></td>
+        <td data-label="MH"><?= e($l['by'] ?? '—') ?></td>
+      </tr>
+<?php endforeach; ?>
+    </tbody>
+  </table>
+  <p class="text-sm text-muted" id="load_none"<?= $loads ? ' hidden' : '' ?>><?= $loads ? 'No load matches.' : 'No sack was loaded in this shift.' ?></p>
+</div>
+</div>

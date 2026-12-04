@@ -10,6 +10,14 @@ The system must make the MH **scan the machine and then the resin sack before lo
 
 In the system the MH is the `scanner` role. Planners enter the plan first; the scan comes second.
 
+## Who does what (the user, 2026-12-04)
+
+| Group | Job | In this system |
+|---|---|---|
+| Planner | Sets and manages the overall plan. | `planner` role (Plan pages). |
+| Logistics | Prints the resin QR codes (the sack labels). | `logistics` role (2026-12-04, migration 040): the Dashboard only for now; its pages are still to be planned (the user: "hindi pa alam, paplanuhin pa"). The labels are made outside this system. |
+| Material Handler (MH) | Scans the resin at the machines (with the TC22 scanner). | `mh` role (2026-12-04): Dashboard, Production stock and Loaded. The old `scanner` role stays only on the existing scanner account (linked to another system; do not touch). |
+
 ## Agreed flow
 
 1. The planner enters the plan for the day (which material belongs on which machine; later also target and other details).
@@ -66,7 +74,7 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 
 ## Decisions 2026-11-25 (details in `docs/features/`)
 
-- **No material scanned alert** (was "Not scanned"; since 2026-12-02 only when the machine has no material loaded at all, the user: "No Material Scanned pero nag rurun"): boxes packed (Total Produced) on a planned run with no MH scan in the SAME shift = an amber alert; CONTINUOUS RUNNING must be scanned every shift ("basta may produced pero walang scan").
+- **No material scanned alert** (was "Not scanned"; since 2026-12-02 only when the machine has no material loaded at all, the user: "No Material Scanned pero nag rurun"): boxes packed (Total Produced) on a planned run with no MH scan in the SAME shift = an amber alert (a machine already loaded, by our scan or a TC22 LOAD row, is not alerted, 2026-12-04); CONTINUOUS RUNNING must be scanned every shift ("basta may produced pero walang scan").
 - **Every alert plays the horn** (Mismatch, No material scanned; Over produced and Over Kg are off since 2026-12-03, #32), then the voice.
 - **Plan sign-off**: Verified by / Received by signed on the Sheet preview by plain admins Settings picks, names only (no time), void when a run changes after the verify; stored in `app_settings` (no new table, the user); the super admin can switch it off.
 - **No in-app database editor** (asked, then dropped by the user): editing scan history would defeat the system; editors per table only if needed.
@@ -74,7 +82,7 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 ## Decisions 2026-11-26 (details in `docs/features/`)
 
 - **Plan ahead**: the Plan may pick any shift up to 4 days after the date of the shift running now (the user 2026-12-04, Monday 7 -> up to 11; `Shift::PLAN_AHEAD_DAYS`, `Shift::lastPlanDate`); was only the next shift (2026-11-26). The Lab still picks only "now" or "next" (`Shift::next`, `Shift::pick` without $aheadDays).
-- **Plan sign-off, who does what**: the planner presses "Send for verify"; the admins whose "Admin of" is Planner (Settings → Users; was "Can verify" until 2026-12-01: "basta admin planner") and the super admin verify; EVERY planner (no switch) and the super admin receive; plain admins no longer receive ("Can receive" removed). An amber banner on top of every page tells whoever the plan waits for (option B). A plan change after the send / verify voids it. Up to TWO admins may verify (2026-12-01): one is enough, a second can still add their name, shown "A / B" (card, banner, Excel).
+- **Plan sign-off, who does what**: the planner presses "Send for verify"; the admins whose "Admin of" is Planner (Settings → Users; was "Can verify" until 2026-12-01: "basta admin planner") verify (ONLY they: the super admin verified too until 2026-12-04, the user: "Admin lang ng Planner ang pwede mag Verify"); EVERY planner (no switch) and the super admin receive; plain admins no longer receive ("Can receive" removed). An amber banner on top of every page tells whoever the plan waits for (option B). A plan change after the send / verify voids it. Up to TWO admins may verify (2026-12-01): one is enough, a second can still add their name, shown "A / B" (card, banner, Excel).
 - **Runs on one machine run one after the other** (the user: Run 1 is finished before Run 2). Proposed, NOT built (waiting for "Sige"): the run with the newest box (Total Produced) or scan is "Running", earlier ones "Finished", later ones "Next", on /board, the Dashboard and the Scanner; the Scanner goes straight to that run.
 - **Scanner run list = a checklist** (option C, after a Dashboard-card layout B was found confusing): one line per run, a green dot and "3 sacks · 75.0 kg" once a sack is scanned on it (running; more scans only add sacks), else "Not started". The Run 2 material lock is still NOT built: open question who opens Run 2's material (the MH presses "Run 1 finished", or it opens when Total Produced reaches the plan).
 - **Not registered ≠ always 4M**: a part not registered for the machine gets 4M picked by default, but the planner may choose another status.
@@ -99,6 +107,7 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 - **The Lab takes no stock while the Scanner is off** (`StockService::issue` answers `off`); tile 10 Scanner run-through is refused.
 - **`scan_logs` stays** (the user first said delete it, then "wag nalang"): its history and the last scans are still read.
 - **PLANNED BY** = every editor of a line, option B (horizontal: a gray row LINE 1..4, the names under each "A / B", top-left); migration 039.
+- **The Masterlist sets a part's material in molding_resin.part_resins** (the user: "Do what's best"; changing a material needs the super admin or a sub admin): the Material is picked from molding_resin.masterlist; the super admin and sub admins add parts and change materials at once; anyone else's NEW part + mold ("Send request") and material CHANGE wait in Settings → Approvals (`masterlist_requests`, migration 041); an added part is linked in part_resins so the Plan lists it. New materials are never added to molding_resin.masterlist (its id is the sack QR number). The app now writes part_resins: the server's DB user needs INSERT + UPDATE on it.
 ## What the planner's Excel looks like
 
 - One sheet per day inside a monthly workbook ("MOLDING INFORMATION <MONTH> <YEAR>"). That workbook also has a `PLANNER LIST` sheet (master data: column B part name, column C part code, column G material, other columns unknown), a `Sheet5` and a `CANNOT USE MOLD` sheet. `Book1.xlsx` is a copy of one day's sheet, named "11.11 DUMMY" and dated 2026-11-11 (an example, not real data).
@@ -180,12 +189,12 @@ The user creates the tables in phpMyAdmin; the assistant only supplies the SQL. 
 30. **The material in the machine** (2026-12-02, DECIDED by the user): it stays until another sack is loaded, across runs, shifts and days; EVERY run with no scan of its own shows it and is checked against it ("Basta kung ano material ang ma scan sa machine yun na yun"); the run now = the run of the newest box, like the Scanner. The same material scanned again only adds sacks, kg and a newer time: the Scanner's Sacks counts the sacks of that material across shifts and starts over when another material is loaded (see board.md, scanner.md). Open: should Settings → Alerts / Alert history list such a carried mismatch too (today only the board, its popup and the bell)? Open (2026-12-02): runs started out of plan order: should the run running now be the one whose Total Produced appeared LAST (time of its first box) instead of the last in plan order? Asked, not answered.
 31. **The red circle on the printed plan** (2026-12-03): the planner draws a red ring around some runs (photo: ROLLER B6 on 2S5A). Built as the Plan's "Circle" button (Marks group with ★ Critical, option B; migration 038), drawn in the Excel and the Sheet preview only. OPEN: what does the circle mean, and should the Dashboard / board show it?
 32. **Over Kg and Over produced alerts** (2026-12-03): switched OFF by the user ("tanggalin muna"); the code stays (see `docs/features/board.md` "Removed for now"). OPEN: bring them back later, changed or as they were?
-33. **4M Approve and the Masterlist** (2026-12-03): Settings -> Approvals "Approve" only sets `part_approvals.status`; it does not add the machine to `planner_masterlist.machines`, and it covers every mold of the part on that machine, in every later shift (the user confirmed: "Approve lang sa machine nayun pero hindi register"). OPEN: should Approve also write the machine into the masterlist row of the part + mold (one list, per mold)?
+33. **4M Approve and the Masterlist** (2026-12-03): Settings -> Approvals "Approve" only sets `part_approvals.status`; it does not add the machine to `planner_masterlist.machines`, and it covers every mold of the part on that machine, in every later shift (the user confirmed: "Approve lang sa machine nayun pero hindi register"). ANSWERED (the user, 2026-12-04): no. Approval is ONLY for 4M; the Masterlist has no approval: pick the part code there, type the machine it will run on by hand, Save, and it is registered. Approve never writes the Masterlist.
 34. **PLANNED BY names on older sheets** (2026-12-03): the Excel table beside 4M reads `plan_line_edits`, kept 7 days. ANSWERED 2026-12-04: every editor of a line is kept and listed with " /" (migration 039). STILL OPEN: keep longer than 7 days (e.g. 90)?
 35. **Settings → Scan history, Alerts and Machine log with the Scanner off** (2026-12-04): they read `scan_logs` only, so they get no new rows; the TC22 loads are not in them. OPEN: move them to the LOAD rows of `molding_movements`, or hide them?
 36. **The same sack on two machines** (2026-12-04): TC22 loaded sack 2600388 on 10AS18iA and then on 11AS18iA (and 2600386 twice on 9AS18iA). Both machines show it. OPEN: which one is real, and should the board warn?
 37. **"Issued by" on the Excel** (2026-12-04, asked by the user): it is the person who downloads or opens the Sheet preview, with that time. OPEN: keep it, or use the planners (PLANNED BY)?
-38. **The rest of the Scanner** (2026-12-04): the Scanner page, the "Scan without a plan" switch, Admin of → Scanner, the scanner role and the "No stock" alert are unused while it is off. OPEN: delete them for good once the Scanner surely will not come back?
+38. **The rest of the Scanner** (2026-12-04): ANSWERED 2026-12-04: the user deleted the Scanner page and its code ("Oo, burahin"; "Wag yung account, yung scanner lang talaga kasi na page"). Kept: the scanner role and accounts, Admin of → Scanner, Settings Scan history / Machine log / Alerts and old scans. Gone: `/scanner` + its JSON routes, `ScannerController`, `scanner.js`, the Scanner methods of `ScanService`, `StockService::issue` (the app writes nothing to molding_resin now), Lab tile 10, the `scanner_on` / `scan_without_plan` keys. Last spec: `docs/archive/scanner-2026-12-04.md`.
 
 ## Part machine approvals (read 2026-11-19, SELECT and SHOW only, at the user's request)
 

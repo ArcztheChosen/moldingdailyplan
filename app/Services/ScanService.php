@@ -7,9 +7,6 @@ final class ScanService
 {
     public const HISTORY_PAGE = 50;
 
-    /** The shift the Scanner scans for: null = the shift running now; a past one picked on the Scanner (the user, 2026-11-19). */
-    public static ?array $scanShift = null;
-
     /** The three result groups of Scan history (option A, 2026-11-19), in the board's words. */
     public const HISTORY_GROUPS = [
         'same'      => "s.result = 'ok' AND (s.part_result IS NULL OR s.part_result = 'ok') AND (s.mold_result IS NULL OR s.mold_result = 'ok')",
@@ -241,6 +238,11 @@ final class ScanService
         }
         $scanned = self::scannedParts($date === '' ? null : [$date]);
         $loaded = $db->prepare("SELECT 1 FROM scan_logs WHERE machine_id = ? AND result IN ('ok', 'no_plan') AND material_id IS NOT NULL AND scanned_at <= ? LIMIT 1");
+        try { // the TC22 scanner's LOAD rows count as loaded too, like the board's machineMaterials (2026-12-04)
+            $tc22 = $db->prepare('SELECT 1 FROM ' . StockService::table('molding_movements') . " WHERE action = 'LOAD' AND machine_code = ? AND created_at <= ? LIMIT 1");
+        } catch (PDOException) {
+            $tc22 = null;
+        }
         $alerts = [];
         foreach ($runs as $run) {
             $box = $packed[$run['plan_date'] . '|' . $run['shift'] . '|' . strtoupper((string) $run['machine']) . '|' . self::normPart((string) $run['part_code'])] ?? null;
@@ -249,8 +251,8 @@ final class ScanService
                 continue; // no box, a part not registered for the machine (hidden on the board too), or scanned
             }
             $loaded->execute([$run['machine_id'], $box['first']]);
-            if ($loaded->fetchColumn() !== false) {
-                continue; // material was already in the machine at the first box: not "No material scanned" (the user, 2026-12-02)
+            if ($loaded->fetchColumn() !== false || ($tc22 !== null && $tc22->execute([$run['machine'], $box['first']]) && $tc22->fetchColumn() !== false)) {
+                continue; // material was already in the machine at the first box (our scan or a TC22 LOAD): not "No material scanned" (the user, 2026-12-02)
             }
             $alerts[] = ['kind' => 'noscan', 'line' => $run['line'], 'machine' => $run['machine'], 'scanned_at' => $box['first'], 'shift' => $run['shift'],
                 'time' => date('H:i', strtotime($box['first'])), 'plan_code' => $run['part_code'], 'produced' => $box['pcs']];
@@ -415,27 +417,6 @@ final class ScanService
         return array_values($runs);
     }
 
-    /**
-     * The scans of ONE machine in the scan shift (the Scanner's History modal: only the machine being scanned now, every
-     * MH; the user, 2026-12-02), newest first: time, result, sack number, kg, form (V / M / R), material name, who. Reads only.
-     * @return list<array{time:string,result:string,sack:?string,kg:?float,form:?string,material:?string,by:string}>
-     */
-    public static function machineScans(int $machineId, int $limit = 100): array
-    {
-        $shift = self::$scanShift ?? Shift::current();
-        $stmt = Database::connection()->prepare(
-            'SELECT s.scanned_at, s.result, s.sack_no, s.kg, s.form, u.full_name AS user, r.partcode AS material FROM scan_logs s'
-            . ' JOIN users u ON u.id = s.user_id LEFT JOIN ' . self::resinTable() . ' r ON r.id = s.material_id'
-            . ' WHERE s.machine_id = ? AND s.date_scanned = ? AND s.shift = ? ORDER BY s.id DESC LIMIT ' . max(1, min(500, $limit))
-        );
-        $stmt->execute([$machineId, $shift['date'], $shift['key']]);
-
-        return array_map(fn (array $r) => [
-            'time' => date('H:i', strtotime((string) $r['scanned_at'])), 'result' => (string) $r['result'], 'by' => (string) $r['user'],
-            'sack' => $r['sack_no'], 'kg' => $r['kg'] === null ? null : (float) $r['kg'], 'form' => $r['form'], 'material' => $r['material'],
-        ], $stmt->fetchAll());
-    }
-
     /** The resin master (molding_resin.masterlist; id = the number on the sack QR), read directly and never copied. */
     public static function resinTable(): string
     {
@@ -485,7 +466,7 @@ final class ScanService
         return "`$schema`.`molding_masterlist`";
     }
 
-    private static function norm(string $text): string
+    public static function norm(string $text): string
     {
         return preg_replace('/\s+/', ' ', mb_strtoupper(trim($text)));
     }
@@ -620,58 +601,6 @@ final class ScanService
         $stmt->execute([$date, $shift]);
 
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
-    }
-
-    /** @return list<array> the runs to scan for the machine in this shift (status-only runs left out); scanned = the run is done */
-    public static function plannedMaterials(int $machineId): array
-    {
-        $shift = self::$scanShift ?? Shift::current();
-        $planned = self::asPlanned(self::plan($shift['date'], $shift['key'], false)[$machineId] ?? []) /* runs waiting for approval may be scanned too (the user, 2026-11-26) */;
-        if ($planned === []) {
-            return [];
-        }
-        $done = self::doneRuns($shift['date'], $shift['key']);
-        $touched = self::scannedRuns($shift['date'], $shift['key']);
-
-        // scanned = done (the same part and material); touched = the run has a saved scan at all (same, not the same or
-        // not checked): the order moves on once a run is touched (the user, 2026-11-19)
-        return array_map(fn (array $p) => $p + ['scanned' => in_array($p['run'], $done, true), 'touched' => in_array($p['run'], $touched, true)], $planned);
-    }
-
-    /**
-     * Every run of the machine as the Scanner shows it, in plan order: no part code and no resin ids (the user types
-     * the part code, so it is not shown). A status-only run (NO PRODUCTION) is listed with nothing = true.
-     * @return list<array{run:int,name:string,target:?string,resin:?string,nothing:bool,done:bool,sacks:?array{n:int,kg:float}}>
-     */
-    public static function runs(int $machineId): array
-    {
-        $shift = self::$scanShift ?? Shift::current();
-        $done = self::doneRuns($shift['date'], $shift['key']);
-        $touched = self::scannedRuns($shift['date'], $shift['key']);
-        $items = self::plan($shift['date'], $shift['key'], false)[$machineId] ?? []; // also runs waiting for approval (2026-11-26)
-        $planned = array_column(self::asPlanned($items), null, 'run');
-        if ($planned === []) {
-            return []; // no plan, or only statuses: nothing to scan
-        }
-        // Is each run's part approved for the machine? A planned part that is not cannot be chosen in the dropdown.
-        $machineCode = (string) Database::connection()->query('SELECT code FROM ' . self::machinesTable() . ' WHERE id = ' . $machineId)->fetchColumn();
-        $approved = array_map(fn (array $p) => self::normPart($p['code']), self::approvedParts($machineCode));
-        // The same reading as the Dashboard: the run of a wrong last scan shows Wrong, with what is wrong.
-        [$why, $last] = self::lastWrong(array_values($planned), self::lastScans($shift['date'], $shift['key'], $machineId)[$machineId] ?? null, $done);
-        $sacks = self::sacks($shift['date'], $shift['key']); // the run list shows each run's sacks (option C, the user 2026-11-26)
-
-        return array_map(fn (array $i) => isset($planned[$i['id']]) ? [
-            'sacks' => ($ok = array_filter($sacks[$i['id']] ?? [], fn ($s) => $s['same'])) ? ['n' => count($ok), 'kg' => array_sum(array_column($ok, 'kg'))] : null, // loaded sacks only, not "Do not load" (2026-12-02)
-            'why' => $why !== null && $last['run'] === $i['id'] && !in_array($i['id'], $done, true) ? $why : null,
-            'run' => $i['id'],
-            'name' => $i['part_name'] ?? $planned[$i['id']]['name'],
-            'target' => $i['target'],
-            'resin' => $planned[$i['id']]['id'] === null ? $planned[$i['id']]['name'] : $planned[$i['id']]['id'] . ' · ' . $planned[$i['id']]['name'],
-            'nothing' => false,
-            'done' => in_array($i['id'], $done, true),
-            'touched' => in_array($i['id'], $touched, true),
-            'approved' => in_array(self::normPart((string) $i['part_code']), $approved, true),
-        ] : ['why' => null, 'run' => $i['id'], 'name' => $i['production']['name'] ?? 'No part', 'target' => null, 'resin' => null, 'nothing' => true, 'done' => false, 'touched' => false], $items);
     }
 
     /**
@@ -942,25 +871,6 @@ final class ScanService
     }
 
     /**
-     * The last box packed on a machine in the scan's shift (box_scans, read only): what really runs on it. null = no box yet,
-     * or box_scans not on this server. Machine names differ in case only, so they are compared upper case.
-     * @return array{part:string,mold:string}|null
-     */
-    public static function lastBox(string $machineCode): ?array
-    {
-        $shift = self::$scanShift ?? Shift::current();
-        try {
-            $stmt = Database::connection()->prepare('SELECT partcode, mold_number FROM ' . str_replace('`molding_masterlist`', '`box_scans`', self::partsTable()) . ' WHERE shift_date = ? AND shift_type = ? AND UPPER(machine_id) = ? ORDER BY scanned_at DESC, id DESC LIMIT 1');
-            $stmt->execute([$shift['date'], $shift['key'], strtoupper($machineCode)]);
-            $r = $stmt->fetch();
-        } catch (PDOException) {
-            return null;
-        }
-
-        return $r === false ? null : ['part' => (string) $r['partcode'], 'mold' => (string) (int) $r['mold_number']];
-    }
-
-    /**
      * Full names of box_scans.scanned_by ids, from production_monitoring.users (the user, 2026-12-02).
      * @param list<?string> $ids
      * @return array<string, string> user_id => full_name
@@ -1183,24 +1093,6 @@ final class ScanService
         ], $rows);
     }
 
-    /**
-     * scan_logs.part_registered of the scan just saved: 1 = the typed part is registered for the machine at this moment,
-     * 0 = not (the user's request, 2026-11-19: visible in the database itself). Before migration 016 the column does not
-     * exist and this is skipped, so scanning keeps working.
-     */
-    private static function markRegistered(int $scanId, array $machine, string $partCode, ?string $mold = null): void
-    {
-        if ($partCode === '') {
-            return; // no part code: stays NULL
-        }
-        try {
-            Database::connection()->prepare('UPDATE scan_logs SET part_registered = ? WHERE id = ?')
-                ->execute([self::isApproved($machine['code'], $partCode, $mold) ? 1 : 0, $scanId]);
-        } catch (PDOException) {
-            // migration 016 not run yet
-        }
-    }
-
     /** A saved scan (or a planned run) of a part not registered for the machine goes to Settings -> Approvals. */
     public static function requestApproval(array $machine, string $partCode, int $userId, ?string $mold = null): void
     {
@@ -1265,15 +1157,6 @@ final class ScanService
         return strtoupper((string) preg_replace('/[^0-9A-Za-z]/', '', (string) preg_replace('/\s*#.*$/', '', $code)));
     }
 
-    /** plan_items ids with any saved scan in this shift (invalid QR codes left out). */
-    private static function scannedRuns(string $date, string $shift): array
-    {
-        $stmt = Database::connection()->prepare("SELECT DISTINCT plan_item_id FROM scan_logs WHERE date_scanned = ? AND shift = ? AND plan_item_id IS NOT NULL AND result <> 'invalid'");
-        $stmt->execute([$date, $shift]);
-
-        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
-    }
-
     /** A scanned mold as it is shown: "#3"; null for 0 (no mold shows nothing, the user 2026-11-24) or none saved. */
     public static function moldLabel(?string $mold): ?string
     {
@@ -1318,145 +1201,5 @@ final class ScanService
         }
 
         return ['id' => (int) $parts[0], 'kg' => $parts[1], 'type' => $parts[2], 'serial' => $parts[3]];
-    }
-
-    /**
-     * Compares the scanned resin id with the materials planned for the machine today, logs the scan, and returns
-     * result = ok | wrong | unknown_resin | invalid. A machine can have several planned materials
-     * (two parts, or a blend): the resin is OK when its id is any one of them. Returns null, and logs nothing,
-     * when the machine has no plan today: scanning is not allowed without a plan.
-     * @param array{id:int,code:string} $machine
-     */
-    public static function checkResin(array $machine, string $qr, int $userId): ?array
-    {
-        $db = Database::connection();
-        $planned = self::plannedMaterials((int) $machine['id']);
-        $unplanned = $planned === [];
-        if ($unplanned && !AppSettings::on('scan_without_plan')) {
-            return null; // no plan, no scan: nothing is logged (the default; Settings → General "Scan without a plan", 2026-12-04)
-        }
-        $resin = self::parseResinQr($qr);
-        $name = null;
-        // The QR's sack number, kg and form, saved on the scan (migration 033, the user 2026-12-02)
-        $sackFields = $resin === null ? [null, null, null] : [mb_substr($resin['serial'], 0, 20), round((float) $resin['kg'], 2), strtoupper(substr($resin['type'], 0, 1))];
-
-        if ($resin !== null) {
-            $stmt = $db->prepare('SELECT partcode FROM ' . self::resinTable() . ' WHERE id = ?');
-            $stmt->execute([$resin['id']]);
-            $found = $stmt->fetch();
-            $name = $found === false ? null : (string) $found['partcode'];
-        }
-        // A sack is loaded once: a sack_no already loaded (Same as plan or saved without a plan, any machine) is refused and
-        // nothing is saved (the user, 2026-12-02: "kahit magkaparehas ng sack_no dapat bawal yun"). A "Do not load" scan
-        // does not count, so that sack can still be loaded on the right machine.
-        if ($resin !== null && $sackFields[0] !== '' && ($loaded = self::loadedSack($sackFields[0])) !== null) {
-            return ['result' => 'duplicate', 'resin' => $resin + ['name' => $name], 'duplicate' => $loaded, 'machine_sacks' => self::machineSackCount((int) $machine['id'])];
-        }
-        if ($unplanned) { // the switch is on: saved as "No plan", not checked against anything; no stock is taken (only a Same as plan sack is)
-            $result = $resin === null ? 'invalid' : ($name === null ? 'unknown_resin' : 'no_plan');
-            $shift = self::$scanShift ?? Shift::current();
-            $db->prepare('INSERT INTO scan_logs (user_id, machine_id, material_id, result, qr_code, sack_no, kg, form, date_scanned, shift) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-                ->execute([$userId, $machine['id'], $name === null ? null : $resin['id'], $result, $qr, ...$sackFields, $shift['date'], $shift['key']]);
-
-            return [
-                'result' => $result,
-                'progress' => ['done' => 0, 'total' => 0],
-                'resin' => $resin === null ? null : $resin + ['name' => $name],
-                'planned' => [],
-                'stock' => null,
-                'scan_id' => (int) $db->lastInsertId(),
-                'machine_sacks' => self::machineSackCount((int) $machine['id']),
-            ];
-        }
-
-        // The run of the sack (the user, 2026-12-02, 4AS18iA): the LAST run in plan order whose part has Total Produced this
-        // shift (a next run with boxes means it took over); no box yet = the first run. The Dashboard uses the same rule (runNow).
-        $shift = self::$scanShift ?? Shift::current();
-        $run = self::runNow($planned, self::produced($shift['date'], $shift['key'])[strtoupper((string) $machine['code'])] ?? []);
-        $box = self::lastBox($machine['code']);
-        $boxRuns = $box !== null && self::normPart((string) $run['part_code']) === self::normPart($box['part']) ? [$run] : []; // the box's mold only when the last box is this run's part
-
-        // Part and mold are saved from that run (the box's mold when there is one) and count as ok: a good sack makes the run done
-        $partCode = (string) ($run['part_code'] ?? '');
-        $mold = $boxRuns !== [] ? $box['mold'] : (($run['mold'] ?? '') === '' ? '0' : (string) $run['mold']);
-        $part = $partCode === '' ? null : 'ok';
-        $moldResult = self::moldResult($run, $mold); // the box's mold vs the run's Mold # (0 = none): wrong = Mold mismatch, kept for Alerts (the user, 2026-12-02)
-        $plannedIds = array_merge(...array_column($planned, 'ids'));
-        $allowed = $run['ids'];
-        $result = match (true) {
-            $resin === null => 'invalid',
-            $name === null => 'unknown_resin',
-            in_array($resin['id'], $allowed, true) => 'ok',
-            default => 'wrong',
-        };
-
-        $shift = self::$scanShift ?? Shift::current();
-        $db->prepare('INSERT INTO scan_logs (user_id, machine_id, plan_item_id, material_id, result, qr_code, sack_no, kg, form, date_scanned, shift, planned_ids, part_code, part_result, mold, mold_result) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$userId, $machine['id'], $run['run'] ?? null, $name === null ? null : $resin['id'], $result, $qr, ...$sackFields, $shift['date'], $shift['key'], $plannedIds === [] ? null : implode(',', $plannedIds), $partCode === '' ? null : $partCode, $part, $mold === '' ? null : $mold, $moldResult]);
-        $scanId = (int) $db->lastInsertId();
-
-        self::markRegistered($scanId, $machine, $partCode, $run['mold'] ?? null); // the plan's part + Mold #: the Plan already sent it to Approvals
-        // Same as plan = loaded: OUT of the molding_resin stock as BLEND_OUT; a "Do not load" sack is never taken out (2026-12-02)
-        $stock = $result === 'ok' ? StockService::issue($machine, $resin, $scanId) : null;
-        $after =self::plannedMaterials((int) $machine['id']); // again, now with this scan counted
-
-        return [
-            'result'  => $result,
-            'progress' => ['done' => count(array_filter($after, fn (array $p) => $p['scanned'])), 'total' => count($after)],
-            'resin'   => $resin === null ? null : $resin + ['name' => $name],
-            'part_result' => $part,
-            'mold_result' => $moldResult,
-            'mold_plan' => ($run['mold'] ?? '') === '' ? '0' : $run['mold'], // no Mold # in the plan = 0
-            'run'     => $run['run'], // the run this scan was for: the run to scan now
-            'part'    => $partCode, // as saved, taken from the run
-            'mold'    => $mold,
-            // The resin that would have been right: the one of that run.
-            'needs'   => $run['id'] === null ? $run['name'] : $run['id'] . ' · ' . $run['name'],
-            'planned' => self::runs((int) $machine['id']),
-            'stock'   => $stock, // null (not loaded) or {status: issued | already | failed, kg, balance}
-            'scan_id' => $scanId, // the scan_logs row (the Lab's Scanner run-through lists it for Clear all)
-            'machine_sacks' => self::machineSackCount((int) $machine['id']),
-        ];
-    }
-
-    /**
-     * How many sacks of the material now in the machine were loaded (Same as plan, or saved without a plan) and their kg,
-     * for the Scanner's result (the user, 2026-12-02: "kung ilang sack na na sscan"; the same material scanned again only
-     * adds sacks and kg, across shifts; another material starts the count over).
-     * @return array{n: int, kg: float}
-     */
-    /** @return array{machine: string, at: string}|null where and when this sack_no was loaded, null = never */
-    private static function loadedSack(string $sackNo): ?array
-    {
-        $stmt = Database::connection()->prepare("SELECT m.code, s.scanned_at FROM scan_logs s JOIN " . self::machinesTable() . " m ON m.id = s.machine_id WHERE s.sack_no = ? AND s.result IN ('ok', 'no_plan') ORDER BY s.id DESC LIMIT 1");
-        $stmt->execute([$sackNo]);
-        $row = $stmt->fetch();
-
-        return $row === false ? null : ['machine' => (string) $row['code'], 'at' => date('M j, H:i', strtotime((string) $row['scanned_at']))];
-    }
-
-    private static function machineSackCount(int $machineId): array
-    {
-        // shortcut: the newest 500 loaded sacks are read; a longer unbroken run of one material shows 500 at most.
-        $stmt = Database::connection()->prepare("SELECT material_id, qr_code, sack_no FROM scan_logs WHERE machine_id = ? AND result IN ('ok', 'no_plan') AND material_id IS NOT NULL ORDER BY id DESC LIMIT 500");
-        $stmt->execute([$machineId]);
-        $n = 0;
-        $kg = 0.0;
-        $material = null;
-        $seen = [];
-        foreach ($stmt->fetchAll() as $r) {
-            $material ??= $r['material_id'];
-            if ($r['material_id'] !== $material) {
-                break; // the sack before was another material: the count starts after it
-            }
-            if ($r['sack_no'] !== null && isset($seen[$r['sack_no']])) {
-                continue; // one sack once: scans saved twice before the duplicate block (2026-12-02)
-            }
-            $seen[(string) $r['sack_no']] = true;
-            $n++;
-            $kg += (float) (self::parseResinQr((string) $r['qr_code'])['kg'] ?? 0);
-        }
-
-        return ['n' => $n, 'kg' => $kg];
     }
 }

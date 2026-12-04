@@ -1,0 +1,208 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Plan -> Masterlist requests and the part's material in molding_resin.part_resins (part code -> resin id) (the user,
+ * 2026-12-04). The super admin and sub admins add and change at once. Anyone else: a NEW part + mold is a request
+ * (kind add: "fill up muna, then a button that sends the request"), and so is CHANGING the material of a part already
+ * linked (kind material); both wait in masterlist_requests (migration 041) for Settings -> Approvals. An approved add
+ * links its material when the part is not in part_resins yet, so it is on the Plan. New materials are never added to molding_resin.masterlist: its id is the
+ * number on the sack QR. The only writes outside our database besides Lab Clear all (TestData::clearStock).
+ */
+final class MasterlistRequests
+{
+    private static function partResins(): string
+    {
+        return str_replace('`masterlist`', '`part_resins`', ScanService::resinTable());
+    }
+
+    /** The Material dropdown: label => resin id, by name. A name that two ids share gets " · id N" (look-alike ids are different materials). */
+    public static function options(): array
+    {
+        $look = ScanService::resinLookups();
+        $out = [];
+        foreach ($look['byId'] as $id => $name) {
+            $out[count($look['byName'][ScanService::norm($name)] ?? []) > 1 ? "$name · id $id" : $name] = $id;
+        }
+        uksort($out, 'strnatcasecmp');
+
+        return $out;
+    }
+
+    /** A typed or picked material -> its resin id; null when it is not one material of molding_resin.masterlist. */
+    public static function resolve(string $text): ?int
+    {
+        $look = ScanService::resinLookups();
+        if (preg_match('/·\s*id\s*(\d+)\s*$/u', $text, $m)) {
+            return isset($look['byId'][(int) $m[1]]) ? (int) $m[1] : null;
+        }
+        $ids = $look['byName'][ScanService::norm($text)] ?? [];
+
+        return count($ids) === 1 ? $ids[0] : null;
+    }
+
+    public static function name(int $resinId): string
+    {
+        return ScanService::resinLookups()['byId'][$resinId] ?? "id $resinId";
+    }
+
+    /** The part's rows in part_resins: list of [id, resin_id]. shortcut: reads every row (581) and matches in PHP, as part codes are kept with and without dashes. */
+    public static function rowsOf(string $partKey): array
+    {
+        $rows = [];
+        foreach (Database::connection()->query('SELECT id, partcode, resin_id FROM ' . self::partResins()) as $r) {
+            if (ScanService::normPart((string) $r['partcode']) === $partKey) {
+                $rows[] = ['id' => (int) $r['id'], 'resin' => (int) $r['resin_id']];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** A new part's link (inside the caller's transaction). */
+    public static function insert(string $partCode, int $resinId): void
+    {
+        Database::connection()->prepare('INSERT INTO ' . self::partResins() . ' (partcode, resin_id) VALUES (?, ?)')->execute([$partCode, $resinId]);
+    }
+
+    /** Writes a change: part_resins old -> new, and the Material text of every mold of the part. @return bool false when the part no longer has the old material */
+    public static function apply(string $partKey, int $old, int $new): bool
+    {
+        $ids = array_column(array_filter(self::rowsOf($partKey), fn (array $r) => $r['resin'] === $old), 'id');
+        if ($ids === []) {
+            return false;
+        }
+        $db = Database::connection();
+        $db->prepare('UPDATE ' . self::partResins() . ' SET resin_id = ? WHERE id IN (' . implode(',', array_map('intval', $ids)) . ')')->execute([$new]);
+        $db->prepare('UPDATE planner_masterlist SET material = ? WHERE part_key = ?')->execute([self::name($new), $partKey]);
+
+        return true;
+    }
+
+    /** A planner's material change waits for the super admin or a sub admin; a newer one for the same part replaces the one still waiting. */
+    public static function request(string $partKey, string $partCode, ?string $partName, int $old, int $new, int $userId): void
+    {
+        $db = Database::connection();
+        $stmt = $db->prepare("SELECT id FROM masterlist_requests WHERE kind = 'material' AND part_key = ? AND status = 'pending' LIMIT 1");
+        $stmt->execute([$partKey]);
+        $id = $stmt->fetchColumn();
+        if ($id !== false) {
+            $db->prepare('UPDATE masterlist_requests SET part_code = ?, part_name = ?, old_resin_id = ?, new_resin_id = ?, requested_by = ?, requested_at = CURRENT_TIMESTAMP WHERE id = ?')
+                ->execute([$partCode, $partName, $old, $new, $userId, $id]);
+        } else {
+            $db->prepare("INSERT INTO masterlist_requests (kind, part_key, part_code, part_name, old_resin_id, new_resin_id, requested_by) VALUES ('material', ?, ?, ?, ?, ?, ?)")
+                ->execute([$partKey, $partCode, $partName, $old, $new, $userId]);
+        }
+    }
+
+    /** A planner's new part + mold (the user, 2026-12-04: fill it in, then Send request). @return bool false when the same part + mold already waits */
+    public static function requestAdd(string $partKey, string $partCode, ?string $partName, int $mold, string $extra, array $typed, ?int $resinId, int $userId): bool
+    {
+        $db = Database::connection();
+        $stmt = $db->prepare("SELECT 1 FROM masterlist_requests WHERE kind = 'add' AND status = 'pending' AND part_key = ? AND mold = ? AND extra = ?");
+        $stmt->execute([$partKey, $mold, $extra]);
+        if ($stmt->fetchColumn() !== false) {
+            return false;
+        }
+        $db->prepare("INSERT INTO masterlist_requests (kind, part_key, part_code, part_name, mold, extra, data, new_resin_id, requested_by) VALUES ('add', ?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute([$partKey, $partCode, $partName, $mold, $extra, json_encode($typed, JSON_UNESCAPED_UNICODE), $resinId, $userId]);
+
+        return true;
+    }
+
+    /**
+     * Approve or reject one waiting request (super admin / sub admin). Approve 'material' writes part_resins old -> new;
+     * approve 'add' saves the typed row as the approver (Masterlist::save checks it again: a part + mold added meanwhile,
+     * or a material gone from the list, is refused and the request stays waiting).
+     * @return string|null a Settings message key, or the save's error text, when nothing changed
+     */
+    public static function decide(int $id, string $status, int $userId): ?string
+    {
+        $db = Database::connection();
+        $stmt = $db->prepare("SELECT * FROM masterlist_requests WHERE id = ? AND status = 'pending'");
+        $stmt->execute([$id]);
+        $c = $stmt->fetch();
+        if ($c === false) {
+            return 'material_decided';
+        }
+        if ($status === 'approved' && $c['kind'] === 'add') {
+            // shortcut: the row is saved (its own transaction), then the request is marked; a failure in between leaves it waiting, and a second Approve is refused as "already in the masterlist"
+            $error = Masterlist::save(null, (array) json_decode((string) $c['data'], true), $userId);
+            if ($error !== null) {
+                return $error;
+            }
+            $db->prepare('UPDATE masterlist_requests SET status = ?, decided_by = ?, decided_at = CURRENT_TIMESTAMP WHERE id = ?')->execute([$status, $userId, $id]);
+
+            return null;
+        }
+        $db->beginTransaction();
+        try {
+            if ($status === 'approved' && !self::apply((string) $c['part_key'], (int) $c['old_resin_id'], (int) $c['new_resin_id'])) {
+                $db->rollBack();
+                return 'material_gone'; // the part no longer has the old material
+            }
+            $db->prepare('UPDATE masterlist_requests SET status = ?, decided_by = ?, decided_at = CURRENT_TIMESTAMP WHERE id = ?')->execute([$status, $userId, $id]);
+            $db->commit();
+        } catch (PDOException $e) {
+            $db->rollBack();
+            throw $e;
+        }
+
+        return null;
+    }
+
+    /** Settings -> Approvals: the waiting requests and the last 20 decided, with names. [] when migration 041 is not run. */
+    public static function forSettings(): array
+    {
+        try {
+            $rows = Database::connection()->query(
+                "SELECT c.*, u.full_name AS requested_name, d.full_name AS decided_name FROM masterlist_requests c
+                 LEFT JOIN users u ON u.id = c.requested_by LEFT JOIN users d ON d.id = c.decided_by
+                 ORDER BY c.status = 'pending' DESC, COALESCE(c.decided_at, c.requested_at) DESC LIMIT 60"
+            )->fetchAll();
+        } catch (PDOException) {
+            return [];
+        }
+        $decided = 0;
+
+        return array_values(array_filter($rows, fn (array $r) => $r['status'] === 'pending' || ++$decided <= 20));
+    }
+
+    public static function pendingCount(): int
+    {
+        try {
+            return (int) Database::connection()->query("SELECT COUNT(*) FROM masterlist_requests WHERE status = 'pending'")->fetchColumn();
+        } catch (PDOException) {
+            return 0;
+        }
+    }
+
+    /** The material changes still waiting, by part key (the Masterlist marks those rows). */
+    public static function pendingByPart(): array
+    {
+        try {
+            $out = [];
+            foreach (Database::connection()->query("SELECT part_key, new_resin_id FROM masterlist_requests WHERE kind = 'material' AND status = 'pending'") as $r) {
+                $out[(string) $r['part_key']] = self::name((int) $r['new_resin_id']);
+            }
+
+            return $out;
+        } catch (PDOException) {
+            return [];
+        }
+    }
+
+    /** The new parts still waiting (shown grayed at the top of the Masterlist, not editable). */
+    public static function pendingAdds(): array
+    {
+        try {
+            return Database::connection()->query(
+                "SELECT c.part_code, c.part_name, c.mold, c.extra, c.data, c.requested_at, u.full_name AS requested_name FROM masterlist_requests c
+                 LEFT JOIN users u ON u.id = c.requested_by WHERE c.kind = 'add' AND c.status = 'pending' ORDER BY c.requested_at"
+            )->fetchAll();
+        } catch (PDOException) {
+            return [];
+        }
+    }
+}

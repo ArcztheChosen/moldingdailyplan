@@ -32,7 +32,7 @@ $checks = [
     'dash when none'            => str_contains($html, '>—<'),
     'one name'                  => str_contains($html, '>Juan Dela Cruz<'),
     'three names, one line'     => str_contains($html, '>Maria Santos / Juan Dela Cruz / Ana Reyes<'),
-    'top of the cell'           => str_contains($html, 'vertical-align:top'),
+    'LINE 1 centered'           => preg_match('/<td class="(s\d+)">LINE 1</', $html, $c) === 1 && preg_match('/\.' . $c[1] . '\{[^}]*text-align:center/', $html) === 1, // the user 2026-12-04: "Pa Center" (was top-left)
     'xlsx made'                 => str_starts_with($xlsx, "PK"),
 ];
 foreach ($checks as $name => $ok) {

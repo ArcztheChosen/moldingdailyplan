@@ -3,16 +3,9 @@
 declare(strict_types=1);
 
 /**
- * The material stock of molding_resin (the resin system's own tables, same server). A sack that is Same as plan on the
- * Scanner is loaded into the machine, so it goes OUT of stock as BLEND_OUT (the user, 2026-12-02; the resin system's own
- * TC22 scanner wrote ISSUED). Every balance, Same as plan only, never twice for one sack (the user, 2026-12-02):
- *   stock_transactions  OUT / BLEND_OUT row: resin_id, form, kg, sack_no from the QR (NULL when the sack is not in sacks:
- *                       fk_stock_sack, 2026-12-03); balance_after, machine_id,
- *                       reference = machine code, note "Loaded into machine (scanned machine 1S3B + sack 2600015) [Molding Daily Plan]"
- *   masterlist          virgin_kg / mixed_kg / recycled_kg minus the kg
- *   sacks               remaining_kg minus the kg (only when the sack is registered there)
- *   sack_movements      a BLEND_OUT row (same condition: it needs the sacks row)
- * The scan itself is already saved in scan_logs; a failure here never loses it.
+ * The material stock of molding_resin (the resin system's own tables, same server), READ ONLY since 2026-12-04: the TC22
+ * scanner keeps the stock, and our Scanner (which took a loaded sack OUT as BLEND_OUT) was deleted by the user. This class
+ * reads the molding area for the Production stock pages (molding_movements).
  */
 final class StockService
 {
@@ -20,80 +13,100 @@ final class StockService
     private const FORMS = ['V' => 'virgin_kg', 'M' => 'mixed_kg', 'R' => 'recycled_kg'];
 
     /**
-     * Takes one loaded sack out of stock and links the stock row to the scan.
-     * @param array{id:int,code:string} $machine
-     * @param array{id:int,kg:string,type:string,serial:string} $sack parsed QR (ScanService::parseResinQr)
-     * @return array{status:string, kg?:float, balance?:float, before?:float, form?:string, low?:bool} status: issued | already | failed | off;
-     *         low = the system had less of that form than the sack (balance below 0): loaded and deducted anyway, with a warning (option A, the user 2026-12-04)
+     * Production stock (option A3, the user 2026-12-04): the material in the molding area now. molding_movements keeps a running
+     * balance_after per resin_id + form (TRANSFER_IN from Logistics, MIX_OUT / MIX_IN, LOAD into a machine), so the newest row of
+     * each pair is its kg. Read only. Materials at 0 kg in every form are left out.
+     * @return list<array{id:int,name:string,type:string,V:float,R:float,M:float,total:float}> by name
      */
-    public static function issue(array $machine, array $sack, int $scanId): array
+    public static function pools(): array
     {
-        if (!AppSettings::on('scanner_on')) {
-            return ['status' => 'off']; // Scanner off (2026-12-04): the TC22 scanner keeps the stock, so nothing here (Lab scans too) takes any
+        $mv = self::table('molding_movements');
+        $rows = Database::connection()->query(
+            "SELECT v.resin_id, v.form, v.balance_after, r.partcode AS name, r.type FROM $mv v
+             JOIN (SELECT MAX(id) AS id FROM $mv GROUP BY resin_id, form) x ON x.id = v.id
+             LEFT JOIN " . self::table('masterlist') . ' r ON r.id = v.resin_id'
+        )->fetchAll();
+        $out = [];
+        foreach ($rows as $r) {
+            $id = (int) $r['resin_id'];
+            $out[$id] ??= ['id' => $id, 'name' => (string) ($r['name'] ?? 'Material ' . $id), 'type' => (string) ($r['type'] ?? ''), 'V' => 0.0, 'R' => 0.0, 'M' => 0.0];
+            $form = strtoupper((string) $r['form']);
+            if (isset(self::FORMS[$form])) {
+                $out[$id][$form] += (float) $r['balance_after'];
+            }
         }
-        $form = strtoupper(substr($sack['type'], 0, 1));
-        $column = self::FORMS[$form] ?? null;
-        $kg = round((float) $sack['kg'], 2);
-        if ($column === null || $kg <= 0 || strlen($sack['serial']) > 7) { // stock_transactions.sack_no is CHAR(7)
-            return ['status' => 'failed'];
+        foreach ($out as &$p) {
+            $p['total'] = round($p['V'] + $p['R'] + $p['M'], 2);
         }
-        $db = Database::connection();
-        $own = !$db->inTransaction(); // a test may hold the transaction and roll it back
-        try {
-            if ($own) {
-                $db->beginTransaction();
-            }
-            // Already loaded: a load row for this sack (ours = BLEND_OUT WITH a machine_id; the TC22 scanner's = ISSUED) with no
-            // RETURNED after it, or a registered sack with nothing left. A blend's own BLEND_OUT has no machine and does not count.
-            $stmt = $db->prepare("SELECT MAX(CASE WHEN action = 'ISSUED' OR (action = 'BLEND_OUT' AND machine_id IS NOT NULL) THEN id END) AS issued, MAX(CASE WHEN action = 'RETURNED' THEN id END) AS returned FROM " . self::table('stock_transactions') . ' WHERE sack_no = ?');
-            $stmt->execute([$sack['serial']]);
-            $last = $stmt->fetch();
-            $stmt = $db->prepare('SELECT remaining_kg FROM ' . self::table('sacks') . ' WHERE sack_no = ? FOR UPDATE');
-            $stmt->execute([$sack['serial']]);
-            $left = $stmt->fetchColumn();
-            if (($last['issued'] !== null && (int) $last['returned'] < (int) $last['issued']) || ($left !== false && (float) $left <= 0)) {
-                if ($own) {
-                    $db->rollBack();
-                }
+        unset($p);
+        $out = array_values(array_filter($out, fn (array $p) => $p['V'] != 0.0 || $p['R'] != 0.0 || $p['M'] != 0.0));
+        usort($out, fn (array $a, array $b) => strcasecmp($a['name'], $b['name']));
 
-                return ['status' => 'already'];
-            }
+        return $out;
+    }
 
-            $stmt = $db->prepare("SELECT $column FROM " . self::table('masterlist') . ' WHERE id = ? FOR UPDATE'); // $column comes from FORMS, never input
-            $stmt->execute([$sack['id']]);
-            $balance = $stmt->fetchColumn();
-            if ($balance === false) {
-                throw new RuntimeException('Material not in the masterlist.');
-            }
-            $after = round((float) $balance - $kg, 2); // may go below 0 when the stock was not counted in: shown as is, never blocks loading
-            $db->prepare("UPDATE " . self::table('masterlist') . " SET $column = ? WHERE id = ?")->execute([$after, $sack['id']]);
-
-            $note = "Loaded into machine (scanned machine {$machine['code']} + sack {$sack['serial']}) [Molding Daily Plan]";
-            $db->prepare('INSERT INTO ' . self::table('stock_transactions') . " (resin_id, form, direction, action, kg, balance_after, sack_no, machine_id, reference, note) VALUES (?, ?, 'OUT', 'BLEND_OUT', ?, ?, ?, ?, ?, ?)")
-                // sack_no only for a sack registered in sacks: fk_stock_sack refuses any other (the user 2026-12-03);
-                // the serial is still in the note, and ScanService::loadedSack (scan_logs) stops a second load of it
-                ->execute([$sack['id'], $form, $kg, $after, $left === false ? null : $sack['serial'], $machine['id'], $machine['code'], $note]);
-            $txId = (int) $db->lastInsertId();
-
-            if ($left !== false) { // sack_movements needs the sacks row (foreign key)
-                $db->prepare('UPDATE ' . self::table('sacks') . ' SET remaining_kg = GREATEST(remaining_kg - ?, 0) WHERE sack_no = ?')->execute([$kg, $sack['serial']]);
-                $db->prepare('INSERT INTO ' . self::table('sack_movements') . " (sack_no, movement_type, kg, reference, note) VALUES (?, 'BLEND_OUT', ?, ?, ?)")
-                    ->execute([$sack['serial'], $kg, $machine['code'], $note]);
-            }
-            $db->prepare('UPDATE scan_logs SET stock_tx_id = ? WHERE id = ?')->execute([$txId, $scanId]);
-            if ($own) {
-                $db->commit();
-            }
-
-            return ['status' => 'issued', 'kg' => $kg, 'balance' => $after, 'before' => round((float) $balance, 2), 'form' => $form, 'low' => $after < 0];
-        } catch (PDOException | RuntimeException $e) {
-            if ($own && $db->inTransaction()) {
-                $db->rollBack();
-            }
-            error_log('Stock BLEND_OUT failed for scan ' . $scanId . ': ' . $e->getMessage()); // e.g. no INSERT/UPDATE grant on molding_resin
-
-            return ['status' => 'failed'];
+    /**
+     * The molding area's movements of a shift, newest first (the Production stock side panel, 2026-12-04). Read only.
+     * @return list<array{at:string,action:string,name:string,form:string,kg:float,sack:?string,machine:?string,by:?string,note:string}>
+     */
+    public static function movements(array $shift): array
+    {
+        [$start, $end] = Shift::bounds($shift);
+        $stmt = Database::connection()->prepare(
+            'SELECT v.resin_id, v.created_at, v.action, v.form, v.kg, v.sack_no, v.machine_code, v.employee_name, v.note, r.partcode AS name
+             FROM ' . self::table('molding_movements') . ' v LEFT JOIN ' . self::table('masterlist') . ' r ON r.id = v.resin_id
+             WHERE v.created_at >= ? AND v.created_at < ? ORDER BY v.id DESC'
+        );
+        $stmt->execute([$start, $end]);
+        $out = [];
+        foreach ($stmt as $r) {
+            $out[] = [
+                'at' => (string) $r['created_at'], 'action' => (string) $r['action'], 'name' => (string) ($r['name'] ?? 'Material ' . $r['resin_id']),
+                'form' => (string) $r['form'], 'kg' => (float) $r['kg'], 'sack' => $r['sack_no'] === null ? null : (string) $r['sack_no'],
+                'machine' => $r['machine_code'] === null ? null : (string) $r['machine_code'], 'by' => $r['employee_name'] === null ? null : (string) $r['employee_name'],
+                'note' => (string) ($r['note'] ?? ''),
+            ];
         }
+
+        return $out;
+    }
+
+    /**
+     * Stock → Loaded (option C3, the user 2026-12-04): every TC22 LOAD of a shift, newest first, with the machine's line.
+     * twice = the sack has another LOAD in the shift: 'machines' (on another machine too) or 'again' (the same machine again). Read only.
+     * @return list<array{at:string,line:string,machine:string,name:string,form:string,kg:float,sack:?string,by:?string,twice:?string}>
+     */
+    public static function loads(array $shift): array
+    {
+        [$start, $end] = Shift::bounds($shift);
+        $stmt = Database::connection()->prepare(
+            'SELECT v.resin_id, v.created_at, v.form, v.kg, v.sack_no, v.machine_code, v.employee_name, r.partcode AS name, l.name AS line
+             FROM ' . self::table('molding_movements') . ' v LEFT JOIN ' . self::table('masterlist') . ' r ON r.id = v.resin_id
+             LEFT JOIN ' . ScanService::machinesTable() . ' m ON m.code = v.machine_code COLLATE utf8mb4_unicode_ci
+             LEFT JOIN production_lines l ON l.id = m.line_id
+             WHERE v.action = \'LOAD\' AND v.created_at >= ? AND v.created_at < ? ORDER BY v.id DESC'
+        );
+        $stmt->execute([$start, $end]);
+        $rows = $stmt->fetchAll();
+        $bySack = []; // sack_no => [MACHINE => loads]
+        foreach ($rows as $r) {
+            if ($r['sack_no'] !== null) {
+                $m = strtoupper((string) $r['machine_code']); // production codes may differ in case (lesson 2026-11-24)
+                $bySack[$r['sack_no']][$m] = ($bySack[$r['sack_no']][$m] ?? 0) + 1;
+            }
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            $seen = $r['sack_no'] === null ? [] : $bySack[$r['sack_no']];
+            $out[] = [
+                'at' => (string) $r['created_at'], 'line' => (string) ($r['line'] ?? '—'), 'machine' => (string) ($r['machine_code'] ?? '—'),
+                'name' => (string) ($r['name'] ?? 'Material ' . $r['resin_id']), 'form' => (string) $r['form'], 'kg' => (float) $r['kg'],
+                'sack' => $r['sack_no'] === null ? null : (string) $r['sack_no'], 'by' => $r['employee_name'] === null ? null : (string) $r['employee_name'],
+                'twice' => count($seen) > 1 ? 'machines' : (array_sum($seen) > 1 ? 'again' : null),
+            ];
+        }
+
+        return $out;
     }
 
     /** A table of the resin database (the schema of ScanService::resinTable). */

@@ -650,10 +650,21 @@ async function loadBell() {
   if (fresh.length || again) {
     setBell(true); // a new alert (or one still not fixed): the list opens by itself
     ringBell(bell);
+    closeBellLater();
     try { localStorage.setItem(BELL_KEY, newest); localStorage.setItem(BELL_AGAIN_KEY, String(Date.now())); } catch { /* opens again after a reload, still works */ }
   }
 }
-bell?.addEventListener('click', () => setBell(bellMenu.hidden));
+// A list the bell opened by itself closes after 30 s, but not while the mouse or the keyboard focus is in it (the user 2026-12-04).
+let bellTimer;
+function closeBellLater() {
+  clearTimeout(bellTimer);
+  bellTimer = setTimeout(function tryClose() {
+    if (bellMenu.hidden) return;
+    if (bellMenu.matches(':hover, :focus-within')) { bellTimer = setTimeout(tryClose, 5000); return; }
+    setBell(false);
+  }, 30000);
+}
+bell?.addEventListener('click', () => { clearTimeout(bellTimer); setBell(bellMenu.hidden); }); // opened by hand: stays open
 document.addEventListener('click', (e) => { if (bell && !bellMenu.hidden && !bell.parentElement.contains(e.target)) setBell(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bell && !bellMenu.hidden) { setBell(false); bell.focus(); } });
 loadBell();

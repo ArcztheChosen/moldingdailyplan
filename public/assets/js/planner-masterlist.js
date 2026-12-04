@@ -4,6 +4,7 @@ const rows = [...document.querySelectorAll('#ml_rows tr')];
 const form = document.querySelector('#ml_form');
 const title = document.querySelector('#ml_title');
 const save = document.querySelector('#ml_save');
+const addLabel = form.dataset.addLabel || 'Add to masterlist'; // a planner sends a request, the super / sub admin adds at once (2026-12-04)
 const fields = ['id', 'part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'machines'];
 const words = new Map(rows.map((tr) => [tr, tr.textContent.toLowerCase().replace(/-/g, '') + ' ' + tr.dataset.row.toLowerCase() + (tr.dataset.gap !== undefined ? ' missing' : '')])); // "missing" finds the red rows
 
@@ -21,7 +22,7 @@ function fill(row, heading) {
   for (const f of fields) form.elements[f].value = row[f] ?? '';
   title.textContent = heading;
   save.disabled = false;
-  save.textContent = row.id ? 'Save' : 'Add to masterlist';
+  save.textContent = row.id ? 'Save' : addLabel;
 }
 
 function pick(tr) {
@@ -119,13 +120,13 @@ document.querySelector('#ml_add').addEventListener('click', () => {
 form.addEventListener('input', () => {
   if (!save.disabled) return;
   save.disabled = false;
-  save.textContent = 'Add to masterlist';
+  save.textContent = addLabel;
   title.textContent = 'New part + mold';
 });
 document.querySelector('#ml_cancel').addEventListener('click', () => {
   rows.forEach((r) => r.removeAttribute('aria-selected'));
   form.reset();
-  title.textContent = 'Pick a row to edit';
+  title.textContent = 'Pick a row to edit, or fill in to add a new part';
   save.disabled = true;
 });
 

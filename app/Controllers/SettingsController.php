@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Settings: for the super admin (an admin whose employee ID is set in .env) and, LIMITED, for a sub admin: an admin the
- * super admin chose with the "Sub admin" switch in Users (the user, 2026-11-19; other admins get 403): no General tab, and in Users only planner and scanner users (no admin can be made,
+ * super admin chose with the "Sub admin" switch in Users (the user, 2026-11-19; other admins get 403): no General tab, and in Users only non-admin users (no admin can be made,
  * changed or turned off by a sub admin); Scan history and Approvals as the super admin. Tabs (option B, 2026-11-17):
  * General (switches), Users, Scan history (read only), Approvals. Every change is a plain form post.
  */
@@ -21,6 +21,10 @@ final class SettingsController
         'csrf'    => ['error', 'The page expired. Try again.'],
         'decided' => ['success', 'Saved.'],
         'none_picked' => ['error', 'Pick at least one request first.'],
+        'material_gone' => ['error', 'That part no longer has the old material in molding_resin.part_resins, so nothing changed. Reject the request.'],
+        'material_decided' => ['error', 'That change was decided already.'],
+        'no_material_table' => ['error', 'Could not save. Run database/migrations/041_masterlist_requests.sql first, then try again.'],
+        'add_failed' => ['error', 'Not added.'],
         'no_table' => ['error', 'Could not save. Run database/migrations/015_part_approvals.sql first, then try again.'],
         'denied'  => ['error', 'Only the super admin can do that.'],
         'test_made' => ['success', 'Test data made.'],
@@ -34,6 +38,10 @@ final class SettingsController
         $tabs = self::tabs();
         $tab = in_array($_GET['tab'] ?? '', $tabs, true) ? $_GET['tab'] : $tabs[0];
         [$alertType, $alertMessage] = self::MESSAGES[$_GET['msg'] ?? ''] ?? ['', ''];
+        if (($_GET['msg'] ?? '') === 'add_failed' && isset($_SESSION['settings_error'])) { // the refused add's own text (2026-12-04)
+            $alertMessage = 'Not added: ' . $_SESSION['settings_error'];
+            unset($_SESSION['settings_error']);
+        }
 
         $data = [
             'tab'          => $tab,
@@ -44,13 +52,11 @@ final class SettingsController
             'super'        => Auth::isSuperAdmin(), // false = a sub admin: admin users are locked in the Users tab
             'subAdmins'    => AppSettings::subAdmins(),
             'adminSides'   => AppSettings::adminSides(), // "Admin of" (2026-12-01; also who verifies, replacing Can verify)
-            'pendingCount' => PartApprovals::pendingCount(), // the badge on the Approvals tab
+            'pendingCount' => PartApprovals::pendingCount() + (Auth::isSuperAdmin() || Auth::isSubAdmin() ? MasterlistRequests::pendingCount() : 0), // the badge on the Approvals tab (+ material changes, 2026-12-04)
         ];
         if ($tab === 'general') {
             $data['cardView'] = AppSettings::on('board_card_view');
             $data['planSignoff'] = PlanSignoff::on();
-            $data['scanWithoutPlan'] = AppSettings::on('scan_without_plan');
-            $data['scannerOn'] = AppSettings::on('scanner_on');
             $data['alertSound'] = AppSettings::alertSound()['key'];
             $data['alertAgain'] = AppSettings::on('alert_again');
             $data['alertAgainMin'] = (int) AppSettings::get('alert_again_min');
@@ -59,6 +65,7 @@ final class SettingsController
             $data['show'] = in_array($_GET['show'] ?? '', ['pending', 'approved', 'rejected'], true) ? $_GET['show'] : 'pending';
             $data['q'] = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 60);
             $data += PartApprovals::forSettings($data['show'], $data['q']);
+            $data['masterlistRequests'] = Auth::isSuperAdmin() || Auth::isSubAdmin() ? MasterlistRequests::forSettings() : []; // 2026-12-04
         } elseif ($tab === 'users') {
             $data['users'] = User::all();
         } elseif ($tab === 'machines') {
@@ -77,7 +84,7 @@ final class SettingsController
         }
 
         $app = require __DIR__ . '/../Config/app.php';
-        render('pages/settings', ['title' => 'Settings | ' . $app['name'], 'noindex' => true] + $data, 'app');
+        render('pages/settings', ['title' => 'Settings | ' . $app['name'], 'noindex' => true, 'wide' => true] + $data, 'app');
     }
 
     /** General: the switches (an unchecked checkbox sends nothing, so it means off). */
@@ -91,7 +98,7 @@ final class SettingsController
             if (in_array((int) ($_POST['alert_again_min'] ?? 0), AppSettings::ALERT_AGAIN_MINUTES, true)) { // only 15, 30 or 60
                 AppSettings::set('alert_again_min', (string) (int) $_POST['alert_again_min'], (int) Auth::user()['id']);
             }
-            foreach (['board_card_view', 'plan_signoff', 'alert_again', 'scan_without_plan', 'scanner_on'] as $name) { // every switch of the form; unchecked sends nothing = off
+            foreach (['board_card_view', 'plan_signoff', 'alert_again'] as $name) { // Scan without a plan + Scanner removed from Settings (the user 2026-12-04): both stay off // every switch of the form; unchecked sends nothing = off
                 AppSettings::set($name, isset($_POST[$name]) ? '1' : '0', (int) Auth::user()['id']);
             }
             $sounds = require __DIR__ . '/../Config/alert_sounds.php';
@@ -111,7 +118,7 @@ final class SettingsController
             self::back('approvals', 'denied'); // the Users tab is the super admin's and the sub admins'
         }
         if (!Auth::isSuperAdmin() && ($_POST['role'] ?? '') === 'admin') {
-            self::back('users', 'denied'); // a sub admin adds planner and scanner users only
+            self::back('users', 'denied'); // a sub admin adds non-admin users only
         }
         $error = User::add(trim((string) ($_POST['employee_id'] ?? '')), trim((string) ($_POST['full_name'] ?? '')), (string) ($_POST['role'] ?? ''));
         self::back('users', $error ?? 'added');
@@ -130,7 +137,7 @@ final class SettingsController
         if (!Auth::isSuperAdmin()) { // a sub admin cannot touch an admin, nor make one
             $stmt = Database::connection()->prepare('SELECT role FROM users WHERE id = ?');
             $stmt->execute([$id]);
-            if (!in_array($stmt->fetchColumn(), ['planner', 'scanner'], true) || ($_POST['role'] ?? '') === 'admin') {
+            if (in_array($stmt->fetchColumn(), [false, 'admin'], true) || ($_POST['role'] ?? '') === 'admin') {
                 self::back('users', 'denied');
             }
         }
@@ -151,7 +158,7 @@ final class SettingsController
     }
 
     /**
-     * "Admin of" of one user (option B, the user 2026-12-01; super admin only): planner or scanner; anything else, a sub
+     * "Admin of" of one user (option B, the user 2026-12-01; super admin only): planner or viewer; anything else, a sub
      * admin or another role = All (taken off the list). It also decides who verifies the plan (PlanSignoff::can).
      */
     private static function saveSide(int $id, string $side): void
@@ -184,6 +191,29 @@ final class SettingsController
         }
         $show = in_array($_POST['show'] ?? '', ['pending', 'approved', 'rejected'], true) ? $_POST['show'] : 'pending';
         redirect('settings?tab=approvals&show=' . $show . '&msg=decided'); // back to the list it was decided from
+    }
+
+    /** Approvals: a planner's material change from the Masterlist (2026-12-04); super admin and sub admins only. Approve writes molding_resin.part_resins. */
+    public static function decideMasterlist(): void
+    {
+        self::guardPost('approvals');
+        if (!Auth::isSuperAdmin() && !Auth::isSubAdmin()) {
+            self::back('approvals', 'denied');
+        }
+        [$id, $status] = array_pad(explode('|', (string) ($_POST['pick'] ?? ''), 2), 2, '');
+        if (!in_array($status, ['approved', 'rejected'], true) || (int) $id <= 0) {
+            self::back('approvals', 'none_picked');
+        }
+        try {
+            $msg = MasterlistRequests::decide((int) $id, $status, (int) Auth::user()['id']);
+        } catch (PDOException) {
+            self::back('approvals', 'no_material_table');
+        }
+        if ($msg !== null && !isset(self::MESSAGES[$msg])) { // an add the save refused: its own text (e.g. already in the masterlist)
+            $_SESSION['settings_error'] = $msg;
+            $msg = 'add_failed';
+        }
+        self::back('approvals', $msg ?? 'decided');
     }
 
     /** Test data: makes a test plan + scans for the picked lines and shift (super admin only; in the normal tables, ids kept in storage/test-data.json). */
@@ -312,14 +342,19 @@ final class SettingsController
             self::back($tab, 'csrf');
         }
         if (!in_array($tab, self::tabs(), true)) {
-            self::back(self::tabs()[0] ?? 'approvals', 'denied'); // a tab this admin does not have, e.g. Approvals for an Admin of Scanner (2026-12-01)
+            self::back(self::tabs()[0] ?? 'approvals', 'denied'); // a tab this admin does not have, e.g. the Machine log for an Admin of Planner
         }
     }
 
-    /** Every admin (the user, 2026-11-19: every admin approves); which tabs depends on the admin, see tabs(). */
+    /** Every admin with at least one tab (see tabs()); an Admin of Viewer gets 403. */
     private static function guard(): void
     {
         Auth::requireRole('admin');
+        if (self::tabs() === []) { // an Admin of Viewer has no Settings tab (2026-12-04)
+            http_response_code(403);
+            render('errors/403', ['title' => 'Access denied', 'noindex' => true]);
+            exit;
+        }
     }
 
     /** @return list<string> the tabs this admin sees, the first one is the default */
@@ -328,8 +363,8 @@ final class SettingsController
         return match (true) {
             Auth::isSuperAdmin() => self::TABS,
             Auth::isSubAdmin()   => array_values(array_diff(self::TABS, ['general', 'test'])),
-            // any other admin: approves parts (2026-11-19) and reads the Machine log (2026-11-20), each only on its side (2026-12-01)
-            default              => array_keys(array_filter(['approvals' => Auth::inArea('planner'), 'machines' => Auth::inArea('scanner')])),
+            // any other admin: approves parts (2026-11-19) and reads the Machine log (2026-11-20); Admin of Planner: Approvals only, Admin of Viewer: no tab (2026-12-04)
+            default              => array_keys(array_filter(['approvals' => Auth::inArea('planner'), 'machines' => Auth::inArea('machines')])),
         };
     }
 }

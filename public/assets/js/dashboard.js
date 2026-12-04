@@ -976,6 +976,7 @@ function renderAlerts() {
     menu.hidden = false;
     ringBell(alertBell);
     alertBell.setAttribute('aria-expanded', 'true');
+    closeBellLater(menu);
     const now = Date.now();
     const times = Object.fromEntries(list.map((a) => [a.key, fresh.has(a.key) ? now : seen[a.key]]));
     try { localStorage.setItem('plan_board_bell_keys', JSON.stringify(times)); } catch { /* opens again after a reload, still works */ }
@@ -1003,7 +1004,19 @@ function renderAlerts() {
     });
   }
 }
+// A list the bell opened by itself closes after 30 s, but not while the mouse or the keyboard focus is in it (the user 2026-12-04).
+let bellTimer;
+function closeBellLater(menu) {
+  clearTimeout(bellTimer);
+  bellTimer = setTimeout(function tryClose() {
+    if (menu.hidden) return;
+    if (menu.matches(':hover, :focus-within')) { bellTimer = setTimeout(tryClose, 5000); return; }
+    menu.hidden = true;
+    alertBell.setAttribute('aria-expanded', 'false');
+  }, 30000);
+}
 alertBell?.addEventListener('click', () => {
+  clearTimeout(bellTimer); // opened by hand: stays open
   const menu = document.querySelector('#alert_menu');
   menu.hidden = !menu.hidden;
   alertBell.setAttribute('aria-expanded', String(!menu.hidden));

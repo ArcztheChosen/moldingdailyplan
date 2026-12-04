@@ -65,4 +65,12 @@ final class Shift
 
         return ['date' => $date, 'key' => $key, 'label' => $label, 'title' => date('l, F j', strtotime($date)) . ' · ' . $label];
     }
+
+    /** [start, end) datetimes of a shift: Day 07:00–19:00, Night 19:00–07:00 of the next date. */
+    public static function bounds(array $shift): array
+    {
+        return $shift['key'] === self::DAY
+            ? [$shift['date'] . ' 07:00:00', $shift['date'] . ' 19:00:00']
+            : [$shift['date'] . ' 19:00:00', date('Y-m-d', strtotime($shift['date'] . ' +1 day')) . ' 07:00:00'];
+    }
 }

@@ -45,13 +45,8 @@ final class TestData
 
     private static function save(array $data): void
     {
-        $data['stock'] = array_merge($data['stock'] ?? [], self::$stockMade); // the stock rows this request's Lab scans made
-        self::$stockMade = [];
         file_put_contents(self::file(), json_encode($data, JSON_PRETTY_PRINT), LOCK_EX);
     }
-
-    /** @var list<int> stock_transactions ids made by Lab scans in this request, listed by save() for Clear all */
-    private static array $stockMade = [];
 
     /** A Lab sack number: 7 characters like the real ones (stock_transactions.sack_no is CHAR(7)), "L" + run id + sack no. */
     private static function labSack(int $runId, int $n): string
@@ -60,24 +55,16 @@ final class TestData
     }
 
     /**
-     * After a Lab scan, the same as the Scanner (the user, 2026-12-02: "lagyan mo din para sa LAB ko"): the QR's sack number,
-     * kg and form on the scan, and a Same as plan sack OUT of the molding_resin stock as BLEND_OUT (StockService::issue).
-     * Lab sack numbers are never in molding_resin.sacks, so only stock_transactions + the masterlist balance change;
-     * Clear all deletes the stock rows and gives the kg back.
+     * After a Lab scan: the QR's sack number, kg and form on the scan (2026-12-02). Lab scans take no stock since 2026-12-04
+     * (the Scanner and its stock OUT were deleted); Clear all still gives back stock rows that older Lab scans made.
      */
-    private static function afterScan(int $scanId, array $machine, string $qr, bool $loaded): void
+    private static function afterScan(int $scanId, string $qr): void
     {
         $sack = ScanService::parseResinQr($qr);
         if ($sack === null) {
             return;
         }
-        $db = Database::connection();
-        $db->prepare('UPDATE scan_logs SET sack_no = ?, kg = ?, form = ? WHERE id = ?')->execute([$sack['serial'], round((float) $sack['kg'], 2), strtoupper(substr($sack['type'], 0, 1)), $scanId]);
-        if ($loaded && StockService::issue($machine, $sack, $scanId)['status'] === 'issued') {
-            $stmt = $db->prepare('SELECT stock_tx_id FROM scan_logs WHERE id = ?');
-            $stmt->execute([$scanId]);
-            self::$stockMade[] = (int) $stmt->fetchColumn();
-        }
+        Database::connection()->prepare('UPDATE scan_logs SET sack_no = ?, kg = ?, form = ? WHERE id = ?')->execute([$sack['serial'], round((float) $sack['kg'], 2), strtoupper(substr($sack['type'], 0, 1)), $scanId]);
     }
 
     /**
@@ -222,7 +209,7 @@ final class TestData
             ->execute([$userId, $machine['id'], $runId, $material, $result, $qr = $material . '|25.00|V|' . self::labSack($runId, 0), $shift['date'], $shift['key'], implode(',', $run['resin_ids']), $partCode, $partWrong ? 'wrong' : 'ok']);
 
         $id = (int) $db->lastInsertId();
-        self::afterScan($id, $machine, $qr, $result === 'ok');
+        self::afterScan($id, $qr);
 
         return $id;
     }
@@ -298,18 +285,11 @@ final class TestData
 
     /** The Lab's extra tests (option C, the user 2026-11-24): one machine each, for what was added on 2026-11-24. */
     public const EXTRA = [
-        'wrong_mold' => ['Wrong mold', 'A run planned with mold #3 and a scan with mold #2: Mold mismatch on the board and the alert.', 'Plan #3, scan #2'],
-        'no_mold'    => ['No mold (0)', 'A run with no Mold # and a scan with mold 0: Same as plan, nothing shown for the mold.', 'Blank plan, scan 0'],
-        'many_sacks' => ['Many sacks', 'A run with 5 good sacks: the Sacks row, the list in the modal, the Scanner straight to the material.', '5 sacks V V M V R'],
         'sack_types' => ['Sack types', 'A run with the good sacks you pick: how many Virgin, Mixed and Recycled (0 to 5 each), in that order: the badges and the modal list.', 'Pick how many V, M, R'],
-        'over_max'   => ['Over produced', 'A run with a range Target below the boxes already packed on that machine: amber bar and chip (the alert is off since 2026-12-03).', 'Target below the boxes'],
         // the user, 2026-11-25: a real run on a machine with boxes packed this shift and no scan (box_scans is never written)
         'no_scan'    => ['No scan', 'A run with 1,200 test pcs packed (a Lab box, not in box_scans) and no scan: the "No material scanned" chip and alert (horn + voice; only on a machine with NO material loaded before).', 'Test box, no scan'],
-        // 2026-12-01 (the user: "do what's best"): a 4M request for the Approvals table, and finding #1 of the Scanner test (a different sack counted in Sacks / kg)
-        'not_registered' => ['Not registered (4M)', 'A run of a real part registered for ANOTHER machine: 4M, a request waiting in Settings → Approvals, "Waiting for approval" on the Plan, left out of the Excel. Clear all removes the request too.', 'Request in Approvals'],
-        'not_loaded'     => ['Different sack', 'A run with 2 good sacks and 1 sack of another material (the Scanner said "Do not load this sack"): the Sacks row should count 2 sacks, 50 kg.', '2 good + 1 different'],
-        // 2026-12-02 (the user's option B): the other tiles write their scans directly; this one goes through the real Scanner code
-        'scanner'        => ['Scanner run-through', 'A test run, then 4 scans through the REAL Scanner code (ScanService::checkResin + the stock): a good sack, the same sack again, a sack of another material, a bad QR. Each line says PASS or FAIL. The 2 s wait is in the phone page, not tested here.', 'One click, fixed script'],
+        // 2026-12-01 (the user: "do what's best"): a 4M request for the Approvals table. Removed 2026-12-04 with the Scanner: Wrong mold, No mold (0), Different sack; then Over produced and Many sacks (the user)
+        'not_registered' => ['Not registered (4M)', 'A run of a real part registered for ANOTHER machine: 4M, it needs approval to run on this machine (a request waiting in Settings → Approvals, "Waiting for approval" on the Plan, left out of the Excel). Clear all removes the request too.', 'Request in Approvals'],
     ];
 
     /**
@@ -319,89 +299,23 @@ final class TestData
     public static function extra(string $kind, array $shift, int $userId, array $sacks = []): array
     {
         $sacks = ['V' => self::sackCount($sacks['V'] ?? 1), 'M' => self::sackCount($sacks['M'] ?? 1), 'R' => self::sackCount($sacks['R'] ?? 1)]; // Sack types: how many of each (option B, the user 2026-11-25)
-        $result = $kind === 'scanner' && !AppSettings::on('scanner_on') // nothing is made: it tests the Scanner, which is off (2026-12-04)
-            ? ['ok' => false, 'text' => 'The Scanner is off (Settings → General), so the Scanner run-through was not run. Nothing was made.']
-            : self::makeExtra($kind, $shift, $userId, $sacks);
-        $out = array_merge([[$result['text'], $result['ok'] ? 'ok' : 'bad']], $result['lines'] ?? []); // lines: the Scanner run-through's steps
+        $result = self::makeExtra($kind, $shift, $userId, $sacks);
+        $out = [[$result['text'], $result['ok'] ? 'ok' : 'bad']];
         if ($result['ok'] && isset(self::EXPECT[$kind])) {
             $out[] = self::EXPECT[$kind];
         }
         $data = self::load();
-        self::addLog($data, 'lab run ' . ($kind === 'over_max' ? 'over-produced' : str_replace('_', '-', $kind)) . ' --shift "' . $shift['title'] . '"' . ($kind === 'sack_types' ? " --virgin {$sacks['V']} --mixed {$sacks['M']} --recycled {$sacks['R']}" : ''), $out);
+        self::addLog($data, 'lab run ' . str_replace('_', '-', $kind) . ' --shift "' . $shift['title'] . '"' . ($kind === 'sack_types' ? " --virgin {$sacks['V']} --mixed {$sacks['M']} --recycled {$sacks['R']}" : ''), $out);
         self::save($data);
 
         return $result;
     }
 
-    /**
-     * Tile Scanner run-through (the user, 2026-12-02, option B): 4 scans of the test run through the REAL Scanner code
-     * (ScanService::checkResin, so the run pick, the box, the stock and "already" are the Scanner's own), each checked
-     * against what the Scanner must answer. The scans and stock rows are listed, so Clear all removes them.
-     * @return array{ok:bool, text:string, lines:list<array{0:string,1:string}>}
-     */
-    private static function scannerRun(int $runId, array $machine, array $shift, int $userId): array
-    {
-        $run = null;
-        foreach (ScanService::plan($shift['date'], $shift['key'], false)[(int) $machine['id']] ?? [] as $item) {
-            if ($item['id'] === $runId) {
-                $run = $item;
-            }
-        }
-        $good = $run['resin_ids'][0] ?? null;
-        $other = $run === null ? null : self::otherResin($run['resin_ids']);
-        if ($good === null || $other === null) {
-            return ['ok' => false, 'text' => 'The test run on ' . $machine['code'] . ' has no material to scan.', 'lines' => []];
-        }
-        ScanService::$scanShift = $shift; // the Lab chip's shift, like a picked shift on the Scanner
-        $sack = self::labSack($runId, 1);
-        // [what, QR, the Scanner's answer it must give, the stock it must give]
-        $steps = [
-            ['good sack', "$good|25.00|V|$sack", 'ok', 'issued'],
-            ['same sack again', "$good|25.00|V|$sack", 'duplicate', null], // refused, nothing saved (2026-12-02)
-            ['sack of another material', "$other|25.00|V|" . self::labSack($runId, 2), 'wrong', null],
-            ['bad QR', 'NOT A MATERIAL QR', 'invalid', null],
-        ];
-        $words = ['ok' => 'Same as plan', 'wrong' => 'Different from plan · Do not load', 'invalid' => 'Not a material QR', 'unknown_resin' => 'Unknown material', 'duplicate' => 'Sack already scanned · nothing saved'];
-        $stockWords = ['issued' => 'stock BLEND_OUT 25 kg', 'already' => 'Already issued, no stock', 'failed' => 'stock NOT recorded'];
-        $lines = [];
-        $passed = 0;
-        foreach ($steps as $i => [$what, $qr, $wantResult, $wantStock]) {
-            $r = ScanService::checkResin($machine, $qr, $userId);
-            if ($r === null || (!isset($r['scan_id']) && ($r['result'] ?? '') !== 'duplicate')) {
-                $lines[] = [($i + 1) . " $what: no scan saved · FAIL", 'bad'];
-                continue;
-            }
-            if (isset($r['scan_id'])) { // a refused duplicate saves nothing
-                $data = self::load();
-                $data['scan_logs'][] = $r['scan_id'];
-                self::save($data);
-            }
-            $stock = $r['stock']['status'] ?? null;
-            if ($stock === 'issued') {
-                $stmt = Database::connection()->prepare('SELECT stock_tx_id FROM scan_logs WHERE id = ?');
-                $stmt->execute([$r['scan_id']]);
-                self::$stockMade[] = (int) $stmt->fetchColumn();
-                self::save(self::load());
-            }
-            $pass = $r['result'] === $wantResult && $stock === $wantStock;
-            $passed += (int) $pass;
-            $lines[] = [($i + 1) . " $what: " . ($words[$r['result']] ?? $r['result']) . ($stock !== null ? ' · ' . ($stockWords[$stock] ?? $stock) : '') . ($pass ? ' · PASS' : ' · FAIL'), $pass ? ($wantResult === 'ok' ? 'ok' : 'warn') : 'bad'];
-        }
-
-        return ['ok' => $passed === count($steps), 'text' => "Scanner run-through on {$machine['code']} ({$machine['line']}): 1 run, " . count($steps) . " scans through the real Scanner, $passed of " . count($steps) . ' PASS.', 'lines' => $lines];
-    }
-
     /** What each extra test should show on /board, the console's last line: [text, tone]. */
     private const EXPECT = [
-        'wrong_mold' => ['expect on /board: Mold mismatch alert', 'bad'],
-        'no_mold'    => ['expect on /board: Same as plan, no mold shown', 'ok'],
-        'many_sacks' => ['expect on /board: Sacks row, every sack in the modal', ''],
         'sack_types' => ['expect on /board: the picked type badges, every sack in the modal', ''],
-        'over_max'   => ['expect on /board: amber Total Produced bar (the Over produced alert is off since 2026-12-03)', 'warn'],
         'no_scan'    => ['expect on /board: No material scanned alert (amber, horn + voice) if the machine never had material', 'warn'],
         'not_registered' => ['expect: 1 waiting in Settings → Approvals; the run grayed on the Plan, not in the Excel', 'warn'],
-        'not_loaded'     => ['expect on /board: Different from plan alert; Sacks 2 sacks · 50 kg (not 3 · 75)', 'bad'],
-        'scanner'        => ['expect: Scanner History of that machine and Settings → Scan history show 3 scans (the same sack again is refused, nothing saved); Clear all gives the stock back', ''],
     ];
 
     /** A picked number of sacks of one type: 0 to 5. */
@@ -419,17 +333,17 @@ final class TestData
         if ($kind === 'sack_types' && array_sum($sacks) === 0) {
             return ['ok' => false, 'text' => 'Pick at least one sack.'];
         }
-        $boxes = $kind === 'over_max'; // needs boxes already packed this shift; no_scan makes its own test box (the user, 2026-11-25: no waiting)
-        $free = $boxes ? self::machineWithBoxes($shift) : self::freeMachine($shift);
+        $free = self::freeMachine($shift); // no_scan makes its own test box (the user, 2026-11-25: no waiting)
         if ($free === null) {
-            return ['ok' => false, 'text' => $boxes ? 'No free machine has boxes packed in this shift (box_scans), so ' . self::EXTRA[$kind][0] . ' cannot be made. Try again once boxes are packed.' : 'No free machine with a registered part whose material is linked.'];
+            return ['ok' => false, 'text' => 'No free machine with a registered part whose material is linked.'];
         }
-        [$machine, $part, $pcs] = $free + [2 => 0];
+        [$machine, $part] = $free;
+        $pcs = 0;
         if ($kind === 'not_registered' && ($part = self::unregisteredPart($machine)) === null) {
             return ['ok' => false, 'text' => 'No part was found that is not registered for ' . $machine['code'] . ' and has no request yet.'];
         }
-        $mold = ['wrong_mold' => '3', 'no_mold' => null][$kind] ?? '1';
-        $target = $kind === 'over_max' ? max(1, intdiv($pcs - 1, 2)) . ' / ' . max(1, $pcs - 1) : '10 000 / CONT';
+        $mold = '1'; // every Lab run has Mold #1 (the mold tiles went with the Scanner, 2026-12-04)
+        $target = '10 000 / CONT';
         $status = $kind === 'not_registered' ? null : 'continuous_running'; // null = 4M, like the planner leaving it
         if (PlannerService::addItem($shift['date'], $shift['key'], $machine, (string) $part['code'], $target, '25/50', $status, $mold, null) !== null) {
             return ['ok' => false, 'text' => 'The test run could not be added on ' . $machine['code'] . '.'];
@@ -458,21 +372,14 @@ final class TestData
             }
         }
         self::save($data);
-        if ($kind === 'scanner') {
-            return self::scannerRun($runId, $machine, $shift, $userId);
-        }
-        // the sacks of the test: [scanned mold, kg, type letter]
+        // the sacks of the test: [scanned mold, kg, type letter], all the run's own material
         $sacks = match ($kind) {
-            'wrong_mold' => [['2', '25.00', 'V']],
-            'no_mold'    => [['0', '25.00', 'V']],
-            'many_sacks' => [['1', '25.00', 'V'], ['1', '25.00', 'V'], ['1', '19.40', 'M'], ['1', '25.00', 'V'], ['1', '10.00', 'R']],
             'sack_types' => array_merge(array_fill(0, $sacks['V'], ['1', '25.00', 'V']), array_fill(0, $sacks['M'], ['1', '19.40', 'M']), array_fill(0, $sacks['R'], ['1', '10.00', 'R'])), // Virgin, then Mixed, then Recycled
-            'not_loaded' => [['1', '25.00', 'V'], ['1', '25.00', 'V'], ['1', '25.00', 'V', true]], // the last sack: another material
-            default      => [], // over_max, no_scan and not_registered: no scan
+            default      => [], // no_scan and not_registered: no scan
         };
         $made = 0;
         foreach ($sacks as $n => [$scanMold, $kg, $type]) {
-            if (($id = self::labScan($runId, $machine, $shift, $userId, $part, $mold, $scanMold, $kg, $type, $n + 1, $sacks[$n][3] ?? false)) !== null) {
+            if (($id = self::labScan($runId, $machine, $shift, $userId, $part, $mold, $scanMold, $kg, $type, $n + 1)) !== null) {
                 $data = self::load();
                 $data['scan_logs'][] = $id;
                 self::save($data);
@@ -480,11 +387,11 @@ final class TestData
             }
         }
 
-        return ['ok' => true, 'text' => self::EXTRA[$kind][0] . ' made on ' . $machine['code'] . ' (' . $machine['line'] . '): 1 run' . ($made ? ", $made " . ($made === 1 ? 'scan' : 'scans') : '') . ($kind === 'over_max' ? ", Target $target against $pcs pcs packed" : '') . ($kind === 'no_scan' ? ", a test box of $pcs pcs, no scan" : '') . '.'];
+        return ['ok' => true, 'text' => self::EXTRA[$kind][0] . ' made on ' . $machine['code'] . ' (' . $machine['line'] . '): 1 run' . ($made ? ", $made " . ($made === 1 ? 'scan' : 'scans') : '') . ($kind === 'no_scan' ? ", a test box of $pcs pcs, no scan" : '') . '.'];
     }
 
     /** A good test sack of a Lab run (the run's own material and part), with the given mold, kg and type. @return int|null scan id */
-    private static function labScan(int $runId, array $machine, array $shift, int $userId, array $part, ?string $planMold, string $mold, string $kg, string $type, int $n, bool $different = false): ?int
+    private static function labScan(int $runId, array $machine, array $shift, int $userId, array $part, ?string $planMold, string $mold, string $kg, string $type, int $n): ?int
     {
         $run = null;
         foreach (ScanService::plan($shift['date'], $shift['key'], false)[(int) $machine['id']] ?? [] as $item) {
@@ -496,16 +403,16 @@ final class TestData
             return null;
         }
         $moldOk = ScanService::normMold($mold) === (ScanService::normMold($planMold) === '' ? '0' : ScanService::normMold($planMold));
-        $material = $different ? self::otherResin($run['resin_ids']) : $run['resin_ids'][0]; // Different sack: a real resin not in the plan
+        $material = $run['resin_ids'][0];
         if ($material === null) {
             return null;
         }
         $db = Database::connection();
         $db->prepare('INSERT INTO scan_logs (user_id, machine_id, plan_item_id, material_id, result, qr_code, date_scanned, shift, planned_ids, part_code, part_result, mold, mold_result, part_registered) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)')
-            ->execute([$userId, $machine['id'], $runId, $material, $different ? 'wrong' : 'ok', $qr = "$material|$kg|$type|" . self::labSack($runId, $n), $shift['date'], $shift['key'], implode(',', $run['resin_ids']), PlannerService::sheetCode((string) $part['code'], null), $moldOk ? 'ok' : 'wrong', $mold, $moldOk ? 'ok' : 'wrong']);
+            ->execute([$userId, $machine['id'], $runId, $material, 'ok', $qr = "$material|$kg|$type|" . self::labSack($runId, $n), $shift['date'], $shift['key'], implode(',', $run['resin_ids']), PlannerService::sheetCode((string) $part['code'], null), $moldOk ? 'ok' : 'wrong', $mold, $moldOk ? 'ok' : 'wrong']);
 
         $id = (int) $db->lastInsertId();
-        self::afterScan($id, $machine, $qr, !$different);
+        self::afterScan($id, $qr);
 
         return $id;
     }
@@ -537,31 +444,6 @@ final class TestData
             $material->execute([$part['id']]);
             if (ScanService::resolveResin(trim((string) $material->fetchColumn()), $look, $part['code']) !== []) { // its sack can be checked
                 return [['id' => (int) $m['id'], 'code' => (string) $m['code'], 'line' => (string) $m['line']], $part];
-            }
-        }
-
-        return null;
-    }
-
-    /** A free machine (no plan in the shift) with boxes packed in it (box_scans) for a masterlist part: [machine, part, pieces]. */
-    private static function machineWithBoxes(array $shift): ?array
-    {
-        $db = Database::connection();
-        try {
-            $stmt = $db->prepare('SELECT machine_id, partcode, SUM(quantity) AS pcs FROM ' . str_replace('`molding_masterlist`', '`box_scans`', ScanService::partsTable()) . ' WHERE shift_date = ? AND shift_type = ? GROUP BY machine_id, partcode HAVING pcs > 1 ORDER BY pcs DESC');
-            $stmt->execute([$shift['date'], $shift['key']]);
-        } catch (PDOException) {
-            return null; // box_scans is not on this server
-        }
-        $machine = $db->prepare('SELECT m.id, m.code, l.name AS line FROM ' . ScanService::machinesTable() . ' m JOIN production_lines l ON l.id = m.line_id WHERE UPPER(m.code) = ? AND m.is_active = 1 AND NOT EXISTS (SELECT 1 FROM plan_items p WHERE p.machine_id = m.id AND p.plan_date = ? AND p.shift = ?' . self::notTest() . ')');
-        $partStmt = $db->prepare('SELECT id, partcode FROM ' . ScanService::partsTable() . ' WHERE partcode = ? LIMIT 1');
-        foreach ($stmt->fetchAll() as $b) {
-            $machine->execute([strtoupper((string) $b['machine_id']), $shift['date'], $shift['key']]);
-            $m = $machine->fetch();
-            $partStmt->execute([(string) $b['partcode']]);
-            $p = $partStmt->fetch();
-            if ($m !== false && $p !== false && ScanService::isApproved((string) $m['code'], (string) $p['partcode'])) { // registered, or the board hides the run (bug 2026-11-24)
-                return [['id' => (int) $m['id'], 'code' => (string) $m['code'], 'line' => (string) $m['line']], ['id' => (int) $p['id'], 'code' => (string) $p['partcode']], (int) $b['pcs']];
             }
         }
 

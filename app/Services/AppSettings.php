@@ -12,7 +12,7 @@ final class AppSettings
         // hold about 50 ids, a column on users is the upgrade if more are ever needed
         'sub_admins' => '',
         'alert_sound' => 'horn', // the /board alert sound, a key of Config/alert_sounds.php (the user, 2026-11-23)
-        // the side of each plain admin, "3:planner,7:scanner"; not listed = All (option B, the user 2026-12-01). It also
+        // the side of each plain admin, "3:planner,7:viewer"; not listed = All (option B, the user 2026-12-01). It also
         // decides who verifies the plan (Planner only), replacing the "Can verify" list ('verifiers', 2026-11-25)
         'admin_sides' => '',
         'receivers' => '',
@@ -20,11 +20,6 @@ final class AppSettings
         // a closed red alert comes back while the machine is still different from plan (option B, the user 2026-12-01)
         'alert_again' => '1',
         'alert_again_min' => '30', // 15, 30 or 60
-        // the MH may scan material on a machine with no plan: the No plan alert (modal + horn) still shows, then the sack is saved
-        // as "No plan", not checked (the user 2026-12-04: OFF unless turned on; removed 2026-12-03, back as a switch)
-        'scan_without_plan' => '0',
-        // off = the Scanner page, its JSON routes and its menu links are closed; old scans stay (the user 2026-12-04: "hindi na need")
-        'scanner_on' => '1',
     ];
 
     public const ALERT_AGAIN_MINUTES = [15, 30, 60];
@@ -66,9 +61,9 @@ final class AppSettings
         return array_values(array_filter(array_map('intval', explode(',', self::get('sub_admins')))));
     }
 
-    public const ADMIN_SIDES = ['planner', 'scanner']; // not listed = All
+    public const ADMIN_SIDES = ['planner', 'viewer']; // not listed = All; 'viewer' replaced 'scanner' (2026-12-04), an old 'scanner' entry reads as All
 
-    /** @return array<int,string> user id => 'planner' | 'scanner' (admins on All are not listed) */
+    /** @return array<int,string> user id => 'planner' | 'viewer' (admins on All are not listed) */
     public static function adminSides(): array
     {
         $out = [];

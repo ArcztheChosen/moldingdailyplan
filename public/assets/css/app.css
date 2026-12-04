@@ -338,136 +338,10 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .stat-note { font-size: 0.75rem; color: var(--muted-foreground); }
 .empty-state { padding: 2rem 0; text-align: center; font-size: 0.875rem; color: var(--muted-foreground); }
 
-/* ---------- Scanner page: two steps; the resin step stays locked until the machine is scanned ---------- */
-.scan-flow { display: grid; gap: 1rem; max-width: 40rem; margin: 0 auto; }
-.step-card { display: grid; gap: 0.75rem; padding: 1rem; border: 1.5px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
-.step-card[data-state="active"] { border-color: var(--brand); }
-.step-card[data-state="locked"] { background: var(--muted); opacity: 0.6; }
-.step-card[data-state="done"] { border-color: color-mix(in srgb, var(--success) 40%, transparent); background: color-mix(in srgb, var(--success) 6%, var(--card)); }
-.step-card[data-result="warning"] { border-color: color-mix(in srgb, var(--warning) 40%, transparent); background: color-mix(in srgb, var(--warning) 6%, var(--card)); }
-.step-card[data-result="error"] { border-color: color-mix(in srgb, var(--danger) 40%, transparent); background: color-mix(in srgb, var(--danger) 6%, var(--card)); }
-.step-head { display: flex; align-items: center; gap: 0.5rem; }
-.step-num {
-  display: flex; flex: none; align-items: center; justify-content: center;
-  width: 1.5rem; height: 1.5rem; border-radius: 9999px;
-  background: var(--primary); color: var(--primary-foreground); font-size: 0.8125rem; font-weight: 600;
-}
-.step-card[data-state="locked"] .step-num { background: var(--muted-foreground); }
-.step-card[data-state="done"] .step-num { background: var(--success); }
-.step-card[data-result="warning"] .step-num { background: var(--warning); }
-.step-card[data-result="error"] .step-num { background: var(--danger); }
-.step-title { font-size: 1rem; font-weight: 600; }
-.step-form { display: grid; gap: 0.5rem; }
-.step-main { font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
-.step-locked-note { font-size: 0.8125rem; color: var(--muted-foreground); }
-.step-summary { display: grid; justify-items: start; gap: 0.25rem; }
-.step-card[data-state="locked"] .step-form,
-.step-card[data-state="done"] .step-form { display: none; }
-.step-card:not([data-state="locked"]) .step-locked-note { display: none; }
-.step-card:not([data-state="done"]) .step-summary { display: none; }
-/* Scanner, layout A (the user's choice, 2026-11-19): only the step to do now shows, big; done steps are chips; the runs are
-   a queue (NOW / NEXT / DONE); every answer is one result card (alert option B) with a big mark and plan vs scanned. */
-.scan-flow .step-card[data-state="done"] { display: none; } /* the Zebra design (2026-12-02): a locked step shows as a short row with a lock */
-.scan-flow .step-card { gap: 0.5rem; padding: 1.25rem; border-width: 2px; }
-.scan-flow .step-title { font-size: 1.25rem; }
 .plan-shift { margin-top: 0.375rem; }
-.machine-shift { text-align: center; margin-top: 0.25rem; }
 .shift-pick.plan-shift .input { height: 2rem; padding: 0 0.625rem; font-size: 0.8125rem; font-weight: 500; } /* the size of the Notes and Excel buttons (the user, 2026-11-19) */
-.shift-pick.scan-shift .input { height: 2.5rem; padding: 0 0.75rem; font-size: 1rem; } /* bigger on the Scanner (the user, 2026-11-19) */
-.scan-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.scan-chips:empty, .run-queue:empty { display: none; }
-.scan-chip { padding: 0.25rem 0.625rem; border: 1px solid var(--border); border-radius: 0.375rem; font-size: 0.875rem; font-weight: 600; }
-.scan-chip.is-ok { border-color: color-mix(in srgb, var(--success) 40%, transparent); color: var(--success); }
-.scan-chip.is-x { border-color: color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); }
-/* The Zebra design (the user, 2026-12-02): shift dropdown + History on one row, numbered steps (active = TRC blue), the
-   locked step 2 as one short row with a lock, the scanned machine as a done row with Change, History as a bottom sheet. */
-.scan-head { display: grid; gap: 0.5rem; }
-.scan-bar { display: flex; align-items: center; gap: 0.5rem; }
-.scan-bar .scan-shift { flex: 1; min-width: 0; flex-wrap: nowrap; }
-.scan-bar .scan-shift .input { flex: 1; width: auto; min-width: 0; }
-.menu-btn { position: relative; flex: none; width: 2.5rem; padding: 0; justify-content: center; } /* the Scanner's ☰ (no header, option A, 2026-12-04) */
-.menu-btn svg { width: 1.25rem; height: 1.25rem; }
-.menu-dot { position: absolute; right: 0.25rem; top: 0.25rem; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: #16a34a; }
-.menu-dot.is-offline { background: #dc2626; }
-.side-sheet { margin: 0; padding: 0; width: min(80vw, 18rem); max-width: none; height: 100dvh; max-height: none; border: 0; border-right: 1px solid var(--border); background: var(--background, #fff); color: inherit; }
-.side-sheet::backdrop { background: rgb(0 0 0 / 0.3); }
-.side-sheet-body { display: flex; flex-direction: column; gap: 0.25rem; height: 100%; padding: 1rem 0.75rem; }
-.side-sheet .arc-menu-link { min-height: 2.75rem; font-size: 1rem; } /* big enough for a finger on the Zebra */
-.side-sheet form { margin-top: auto; }
-.side-sheet #connection-pill.is-offline { color: #dc2626; }
-.scan-history-btn { height: 2.5rem; gap: 0.375rem; flex: none; }
-.scan-history-btn svg { width: 1.125rem; height: 1.125rem; }
-.scan-done { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-card); }
-.scan-done:has(.scan-chips:empty) { display: none; }
-.scan-done .scan-chips { flex: 1; }
-.scan-done .scan-chip { border: 0; padding: 0; font-size: 1rem; }
-.scan-flow .step-head { width: 100%; }
-.scan-flow .step-card[data-state="active"] .step-num { background: var(--brand); }
-.scan-flow .step-card[data-state="locked"] { display: flex; align-items: center; padding: 0.875rem 1rem; border-width: 1px; }
-.scan-flow .step-card[data-state="locked"] > :not(.step-head) { display: none; }
-.scan-flow .step-card[data-state="locked"] .step-title { font-size: 1rem; font-weight: 500; }
-.step-lock { width: 1.125rem; height: 1.125rem; margin-left: auto; color: var(--muted-foreground); }
-.step-card:not([data-state="locked"]) .step-lock { display: none; }
-.scan-sheet { width: 100%; max-width: 32rem; max-height: 80vh; margin: auto auto 0; padding: 1rem; border: 0; border-radius: 1rem 1rem 0 0; background: var(--card); color: var(--foreground); overflow-y: auto; }
-.scan-sheet::backdrop { background: rgb(0 0 0 / 0.45); }
-.scan-sheet-head { display: flex; align-items: center; gap: 0.5rem; }
-.scan-sheet-title { font-size: 1.125rem; font-weight: 600; }
-.scan-sheet-head .btn { margin-left: auto; width: 2.5rem; height: 2.5rem; padding: 0; }
-.scan-sheet-head svg { width: 1.25rem; height: 1.25rem; }
-.noplan-modal { width: min(22rem, calc(100% - 2rem)); margin: auto; padding: 1.5rem 1.25rem 1.25rem; border: 0; border-top: 6px solid var(--danger); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); text-align: center; } /* a machine with no plan (option A, 2026-12-03) */
-.noplan-modal::backdrop { background: rgb(0 0 0 / 0.5); }
-.noplan-icon { width: 3rem; height: 3rem; margin: 0 auto 0.75rem; border-radius: 50%; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); font-size: 1.75rem; font-weight: 700; line-height: 3rem; }
-.noplan-title { color: var(--danger); font-size: 1.25rem; font-weight: 700; }
-.noplan-text { margin-top: 0.5rem; font-size: 0.9375rem; }
-.noplan-ok { width: 100%; margin-top: 1.25rem; }
-.scan-history { list-style: none; margin: 0.5rem 0 0; padding: 0; }
-.scan-history-row { display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
-.scan-history-row:last-child { border-bottom: 0; }
-.scan-history-mark { flex: none; width: 1.25rem; font-weight: 700; text-align: center; color: var(--muted-foreground); }
-.scan-history-row.is-ok .scan-history-mark { color: var(--success); }
-.scan-history-row.is-x .scan-history-mark { color: var(--danger); }
-.scan-history-body { flex: 1; display: grid; gap: 0.125rem; min-width: 0; }
-.scan-history-sub, .scan-history-time, .scan-history-empty { color: var(--muted-foreground); font-size: 0.8125rem; }
-.scan-history-empty { padding: 1rem 0; }
-.run-queue { display: grid; gap: 0.375rem; }
-/* a checklist, one line per run (option C, 2026-11-26): green dot = running (a sack scanned on it) */
-.queue-run { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0.875rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--card); color: var(--muted-foreground); font-size: 0.875rem; }
-.queue-dot { width: 0.5rem; height: 0.5rem; flex: none; border-radius: 50%; background: var(--border); }
-.queue-num { font-weight: 600; white-space: nowrap; }
-.queue-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.queue-sub { white-space: nowrap; font-size: 0.8125rem; }
-.queue-run[data-state="running"] { color: var(--foreground); }
-.queue-run[data-state="running"] .queue-dot { background: var(--success); }
-.queue-run[data-state="running"] .queue-sub { padding: 0.125rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); font-weight: 600; }
-.queue-run[data-state="none"] { border-style: dashed; }
-@media (max-width: 30rem) { /* a phone (Zebra, 360px): the name gets the row, the sacks go under it (the user, 2026-12-02) */
-  .queue-run { flex-wrap: wrap; row-gap: 0.25rem; }
-  .queue-name { flex: 1 1 calc(100% - 5rem); }
-  .queue-sub { margin-left: 1.125rem; }
-}
-.scan-result { --tone: var(--muted-foreground); display: grid; justify-items: center; gap: 0.25rem; padding: 1.25rem; border: 2px solid color-mix(in srgb, var(--tone) 45%, transparent); border-radius: var(--radius-card); background: var(--card); text-align: center; }
-.scan-result[data-type="ok"] { --tone: var(--success); }
-.scan-result[data-type="bad"] { --tone: var(--danger); }
-.scan-result[data-type="warn"] { --tone: var(--warning); }
-.result-mark { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: color-mix(in srgb, var(--tone) 12%, var(--card)); color: var(--tone); font-size: 2rem; font-weight: 700; line-height: 1; }
-.result-title { font-size: 1.375rem; font-weight: 700; color: var(--tone); }
-.result-sub { color: var(--foreground); font-size: 1rem; }
-.result-cmp { display: grid; grid-template-columns: auto 1fr auto; gap: 0.375rem 0.75rem; width: 100%; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border); text-align: left; }
-.result-cmp[hidden] { display: none; }
-.result-label { color: var(--muted-foreground); font-size: 0.875rem; }
-.result-value { font-weight: 600; overflow-wrap: anywhere; }
-.result-value.is-bad { color: var(--danger); }
-.result-stock { display: grid; gap: 0.125rem; margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm, 0.375rem); background: color-mix(in srgb, var(--warning) 10%, transparent); color: var(--warning); font-size: 0.875rem; line-height: 1.35; } /* Not enough stock (option A, 2026-12-04) */
-.result-stock[hidden] { display: none; }
-.result-value.is-good { color: var(--success); font-weight: 600; } /* the Scanner's Sacks count, green (the user, 2026-12-02) */
-.result-mark-sm { font-size: 1.125rem; font-weight: 700; }
-.result-mark-sm.is-ok { color: var(--success); }
-.result-mark-sm.is-x { color: var(--danger); }
-.scan-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem; }
-
-/* Scanner board: every machine of a line in a row, colored by its last scan today. */
+/* The board: every machine of a line in a row. */
 .board { margin-top: 0.5rem; }
-.board-title { font-size: 1.125rem; font-weight: 600; }
 .board-line + .board-line { margin-top: 1.5rem; }
 /* Line tabs (Dashboard and Plan): one tab per line with a badge. */
 /* Folder-style tabs (the user's picture): a bordered tab with rounded top corners, gray when closed, white with blue text when
@@ -740,13 +614,16 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 a.line-tab { text-decoration: none; }
 .line-tab[aria-current="page"] { border-bottom-color: var(--background); background: var(--background); color: var(--brand); }
 /* Settings > Users: an add form, then one row (its own form) per user */
-.user-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; gap: 0.75rem; padding: 1rem; margin: 1rem 0; }
+.user-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; gap: 0.75rem; padding: 1rem; margin: 1rem 0; max-width: 60rem; } /* like the General rows: not the full page width (the user, 2026-12-04) */
 .user-add > div { display: grid; gap: 0.25rem; }
-.user-list { padding: 0.25rem 1rem; margin-bottom: 0.5rem; }
+.user-list { padding: 0 1rem 0.25rem; margin-bottom: 0.5rem; max-width: 60rem; max-height: min(65vh, 34rem); overflow-y: auto; scrollbar-width: thin; } /* scrolls inside the card (the user, 2026-12-04) */
+.user-list .user-head { position: sticky; top: 0; z-index: 1; padding-top: 0.75rem; background: var(--card); } /* the column names stay on top while it scrolls */
 .user-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 9rem auto; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
 .user-row:last-child { border-bottom: 0; }
-.user-list.with-sub .user-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 9rem auto 4.5rem 13rem; } /* + Sub admin, Admin of (super admin only; was Can verify until 2026-12-01) */
-.seg-pick.seg-sm span { padding: 0.25rem 0.625rem; font-size: 0.75rem; }
+.user-row[hidden] { display: none; }
+.user-filter { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; } /* Users -> Show one role (2026-12-04) */
+.user-filter .input { width: auto; height: 2rem; font-size: 0.8125rem; }
+.user-list.with-sub .user-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 9rem auto 4.5rem 9rem; } /* + Sub admin, Admin of (super admin only; was Can verify until 2026-12-01) */
 .user-row .input { height: 2rem; font-size: 0.8125rem; }
 .user-row.is-off > span:first-of-type { color: var(--muted-foreground); text-decoration: line-through; }
 @media (max-width: 639px) {
@@ -887,6 +764,8 @@ a.line-tab { text-decoration: none; }
 .edit-run { display: grid; gap: 0.25rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
 .modal-label { margin: 0 0 0.375rem; font-weight: 600; }
 .status-chip { display: inline-block; padding: 0.125rem 0.625rem; border: 1px solid rgb(0 0 0 / 0.25); border-radius: 9999px; background: var(--muted); color: #111; font-size: 0.6875rem; font-weight: 600; }
+.status-chip.is-new { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); color: var(--brand); } /* Masterlist request: a new part (2026-12-04) */
+.ml-table tr.is-request { color: var(--muted-foreground); background: color-mix(in srgb, var(--warning) 5%, transparent); } /* a new part waiting for approval: shown, not editable */
 .mcard-band { margin: -0.5rem -0.75rem 0.5rem; padding: 0.3125rem 0.75rem; border-bottom: 1px solid var(--border); color: #111; font-size: 0.75rem; font-weight: 600; text-align: center; }
 .mcard-star { color: #ff0000; font-size: 2.25em; line-height: 0; vertical-align: -0.25em; } /* line-height 0: a bigger star does not make the band taller */ /* the planner's red star for CRITICAL */
 .mcard-statuscell { margin-bottom: 0.25rem; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 0.25rem; color: #111; font-size: 0.75rem; font-weight: 600; text-align: center; }
@@ -1041,29 +920,34 @@ a.line-tab { text-decoration: none; }
 .settings-head p { margin: 0.125rem 0 0; }
 .settings-head-tools { display: flex; align-items: center; gap: 0.75rem; }
 .settings-saved { color: var(--success); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
-.settings-search { position: relative; }
-.settings-search .input { width: 16rem; height: 2.25rem; }
-.settings-found { position: absolute; top: calc(100% + 0.25rem); right: 0; z-index: 30; display: flex; flex-direction: column; width: 18rem; max-height: 18rem; overflow-y: auto; padding: 0.25rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); box-shadow: 0 10px 28px rgb(0 0 0 / 0.12); }
-.settings-found[hidden] { display: none; }
-.settings-found a { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.625rem; border-radius: 0.375rem; color: var(--foreground); font-size: 0.875rem; text-decoration: none; }
-.settings-found a span { color: var(--muted-foreground); font-size: 0.75rem; }
-.settings-found a:hover, .settings-found a:focus-visible { background: var(--muted); outline: none; }
-.settings-none { margin: 0; padding: 0.5rem 0.625rem; }
-.settings-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
-.settings-tabs a { display: inline-flex; align-items: center; gap: 0.25rem; margin-bottom: -1px; padding: 0.5rem 0; border-bottom: 2px solid transparent; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 500; text-decoration: none; }
-.settings-tabs a:hover { color: var(--foreground); }
-.settings-tabs a[aria-current="page"] { border-bottom-color: var(--foreground); color: var(--foreground); }
-.settings-tabs a:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); border-radius: 0.25rem; }
+/* Teams Settings look (option A, the user 2026-12-04): the category list on the left, the tab on the right; chips on a phone */
+.settings-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.settings-nav { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.125rem; padding-right: 1rem; border-right: 1px solid var(--border); }
+.settings-nav a { display: flex; align-items: center; gap: 0.625rem; min-height: 2.25rem; padding: 0 0.75rem; border-radius: var(--radius-control); color: var(--foreground); font-size: 0.875rem; font-weight: 500; text-decoration: none; }
+.settings-nav svg { width: 1.125rem; height: 1.125rem; flex: none; color: var(--muted-foreground); }
+.settings-nav a:hover { background: var(--muted); }
+.settings-nav a[aria-current="page"] { background: color-mix(in srgb, var(--brand) 10%, transparent); color: var(--brand); font-weight: 600; }
+.settings-nav a[aria-current="page"] svg { color: var(--brand); }
+.settings-nav a:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
+.settings-nav .tab-count { margin-left: auto; }
+.settings-pane { min-width: 0; }
 .settings-title { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .settings-sub { margin: 0.125rem 0 0.5rem; }
-.settings-rows { max-width: 60rem; }
-.set-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0.5rem 2rem; padding: 1.125rem 0; border-top: 1px solid var(--border); scroll-margin-top: 1rem; }
+.settings-rows { max-width: 60rem; } /* the page is full width, the rows are not: the switch stays near its name (the user, 2026-12-04) */
+.set-group { margin: 1.25rem 0 0.5rem; color: var(--muted-foreground); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 2rem; padding: 0.875rem 0; border-bottom: 1px solid var(--border); scroll-margin-top: 1rem; }
 .set-row:target { background: color-mix(in srgb, var(--brand) 6%, transparent); }
+.set-card { padding: 0 1.25rem; } /* a General group in a card (the user, 2026-12-04): the rows inside, the last without a line */
+.set-card .set-row:last-child { border-bottom: 0; }
 .set-label b { display: block; font-size: 0.875rem; font-weight: 600; }
-.set-label span { color: var(--muted-foreground); font-size: 0.8125rem; }
-.set-control { display: flex; flex-direction: column; align-items: flex-start; gap: 0.375rem; }
-.set-switch { display: inline-flex; align-items: center; gap: 0.625rem; font-size: 0.875rem; cursor: pointer; }
-@media (max-width: 639px) { .set-row { grid-template-columns: 1fr; } .settings-search .input, .settings-found { width: 100%; } .settings-head-tools, .settings-search { width: 100%; } }
+.set-label span { display: block; margin-top: 0.125rem; color: var(--muted-foreground); font-size: 0.8125rem; }
+.set-control { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.75rem; }
+@media (max-width: 767px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .settings-nav { position: static; flex-direction: row; gap: 0.375rem; padding: 0 0 0.75rem; overflow-x: auto; scrollbar-width: none; border-right: 0; border-bottom: 1px solid var(--border); }
+  .settings-nav a { flex: none; border: 1px solid var(--border); }
+}
+@media (max-width: 639px) { .set-row { grid-template-columns: 1fr; } .set-control { justify-content: flex-start; } }
 .setting-row > .sound-pick, .set-control .sound-pick { display: inline-flex; align-items: center; gap: 0.5rem; flex: none; } /* beats `.setting-row > span` (a grid) */
 .sound-pick .input { width: auto; }
 /* Alert again 15 / 30 / 1 hour (option B, the user 2026-12-01): radio buttons drawn as one segmented control */
@@ -1417,6 +1301,7 @@ button.teams-item { width: 100%; border: 0; background: none; font: inherit; tex
 .ml-chip { padding: 0 0.375rem; border: 1px solid var(--border); border-radius: 4px; font-size: 0.75rem; }
 .ml-chip.is-unknown { border-color: var(--warning); color: color-mix(in srgb, var(--warning) 70%, #000); }
 .ml-chip.is-more { color: var(--muted-foreground); }
+.ml-chip.is-waiting { border-color: var(--warning); color: color-mix(in srgb, var(--warning) 70%, #000); white-space: nowrap; } /* a material change waiting for approval (2026-12-04) */
 .ml-none { padding: 1rem; }
 .ml-edit { position: sticky; top: 1rem; display: grid; gap: 0.75rem; padding: 1rem; border-top: 2px solid var(--brand); }
 .ml-edit-title { font-size: 0.9375rem; font-weight: 600; }
@@ -1437,17 +1322,6 @@ button.teams-item { width: 100%; border: 0; background: none; font: inherit; tex
   .ml-table td { white-space: normal; }
 }
 
-/* Keyboard button on a scan field (Scanner): the field has inputmode="none" so a Zebra phone shows no keyboard on a scan;
-   this brings it back for typing (the user, 2026-12-01) */
-.kbd-btn {
-  position: absolute; top: 0.5rem; right: 0.5rem; width: 2.5rem; height: 2.5rem;
-  display: grid; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent;
-  color: var(--muted-foreground); cursor: pointer;
-}
-.kbd-btn svg { width: 1.25rem; height: 1.25rem; }
-.kbd-btn:hover, .kbd-btn[aria-pressed="true"] { background: var(--muted); color: var(--brand); }
-.kbd-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
-.input-group:has(.kbd-btn) > .input { padding-right: 3.5rem; }
 /* No box yet in box_scans (option A, the user 2026-12-01): an hourglass in the ✓ / ✗ column, the same size as the marks */
 .run-mark.is-wait { color: var(--brand); } /* TRC blue: running, waiting, not a problem (option B, the user 2026-12-01) */
 .run-mark.is-wait svg { display: block; width: 0.8em; height: 1em; } /* as wide as the ✓ glyph, so the columns line up */
@@ -1465,3 +1339,33 @@ button.teams-item { width: 100%; border: 0; background: none; font: inherit; tex
 .mplan-cols .mrun-col:first-child { padding-left: 0; }
 .mplan-cols .mrun-col.is-waiting { opacity: 0.45; filter: grayscale(1); }
 .run-note-none { color: var(--muted-foreground); font-size: 0.875rem; } /* nothing differs: the note stays, so every Running part has the same rows */
+
+/* Production stock (option A3, the user 2026-12-04): rail | stock panel | movements panel, Teams look */
+.stock-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 1099px) { .stock-body { grid-template-columns: 1fr; } }
+.stock-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+@media (max-width: 639px) { .stock-kpis { grid-template-columns: 1fr; } }
+.stock-kpi { display: flex; align-items: center; gap: 0.75rem; padding: 0.875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-card); }
+.stock-kpi p { margin: 0; }
+.stock-kpi-icon { flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.5rem; background: var(--muted); }
+.stock-kpi-icon svg { width: 1.25rem; height: 1.25rem; }
+.stock-kpi-kg { font-size: 1.375rem; font-weight: 600; line-height: 1.3; }
+.stock-search { margin-bottom: 1rem; }
+.stock-title { margin: 0 0 0.5rem; font-size: 1rem; font-weight: 600; }
+.stock-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.stock-shift { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.stock-shift input { flex: 1; min-width: 0; }
+.stock-shift select { width: 6rem; }
+.stock-feed { list-style: none; margin: 0.75rem 0 0; padding: 0; max-height: calc(100vh - 16rem); overflow: auto; scrollbar-width: none; } /* no visible bar, like the other Teams panels */
+.stock-feed li { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.stock-feed li:last-child { border-bottom: 0; }
+/* Stock -> Loaded (option C3, 2026-12-04): four Stock-style cards (option A), Line dropdown + search, a sack used twice in amber */
+.stock-kpis.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 899px) { .stock-kpis.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stock-kpi.is-warn { border-color: var(--warning); }
+.stock-kpi.is-warn .stock-kpi-icon { background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.stock-kpi.is-warn .stock-kpi-icon, .stock-kpi.is-warn .stock-kpi-kg, .stock-kpi.is-warn p { color: var(--warning); }
+.load-tools { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.load-tools select { width: 9rem; flex: none; }
+.load-tools input { flex: 1; min-width: 0; }
+.stock-table td.is-twice { color: var(--warning); font-weight: 600; }
