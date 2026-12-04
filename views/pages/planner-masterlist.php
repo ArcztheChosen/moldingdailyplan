@@ -1,0 +1,84 @@
+<?php // Plan -> Masterlist (option A, the user 2026-12-01): every part + mold of the planner's masterlist in one table, a search, and an edit panel at the side. ?>
+<?php
+[$error, $typed, $note, $done] = ($flash ?? []) + [null, null, null, null]; // $note: saved but a Mats number is missing (2026-12-01); $done: "Deleted …" (2026-12-03)
+$known = array_flip($machines);
+$num = fn ($v) => $v === null ? '' : rtrim(rtrim((string) $v, '0'), '.'); // 9.7180 -> 9.718
+$noMachine = count(array_filter($rows, fn (array $r) => $r['machines'] === ''));
+$gaps = count(array_filter($rows, fn (array $r) => $r['cavity'] === null || $r['pw'] === null || $r['rw'] === null)); // red: Mats cannot be computed (the user 2026-12-01: "red mo ang mga kulang")
+?>
+<div class="teams-page">
+<?php $railActive = 'masterlist'; require __DIR__ . '/../partials/plan-rail.php'; ?>
+<div class="teams-main">
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Masterlist</h1>
+    <p class="text-sm text-muted"><?= count($rows) ?> part + mold<?php if ($gaps): ?> · <button class="ml-gap-count" type="button" id="ml_gaps" title="Show only these"><?= $gaps ?> missing Cavity / PW / RW</button><?php endif; ?><?= $noMachine ? ' · ' . $noMachine . ' with no machine' : '' ?> · Cavity, PW and RW give the Plan's Mats</p>
+  </div>
+  <div class="ml-tools">
+    <input class="input ml-search" type="search" id="ml_search" value="<?= e((string) ($_GET['q'] ?? '')) ?>" placeholder="Search part, name, material or machine" aria-label="Search the masterlist">
+  </div>
+</div>
+
+<?php
+[$alertType, $alertMessage] = match (true) {
+    $typed !== null => [$error ? 'error' : ($note ? 'warning' : 'success'), $error ?? $note ?? $done ?? 'Saved.'],
+    !$rows          => ['warning', 'The masterlist is empty. Run database/migrations/027_planner_masterlist.sql in phpMyAdmin first.'],
+    default         => ['', ''],
+};
+require __DIR__ . '/../components/alert.php';
+?>
+
+<div class="ml-body">
+  <div class="card ml-list">
+    <table class="history-table ml-table">
+      <thead><tr><th>Part Code</th><th>Mold</th><th>Part Name</th><th>Material</th><th>Cav.</th><th title="Part Weight, grams per piece">PW (g)</th><th title="Runner Weight, grams per shot">RW (g)</th><th>Machines</th></tr></thead>
+      <tbody id="ml_rows">
+<?php foreach ($rows as $r): $list = $r['machines'] === '' ? [] : explode(', ', $r['machines']); $gap = $r['cavity'] === null || $r['pw'] === null || $r['rw'] === null; ?>
+        <tr tabindex="0"<?= $gap ? " class=\"is-gap\" data-gap" : "" ?> data-row="<?= e(json_encode(['id' => (int) $r['id'], 'part_code' => $r['part_code'], 'mold' => (string) $r['mold'], 'extra' => $r['extra'], 'part_name' => $r['part_name'], 'material' => (string) $r['material'], 'cavity' => (string) $r['cavity'], 'pw' => $num($r['pw']), 'rw' => $num($r['rw']), 'machines' => $r['machines']])) ?>">
+          <td data-label="Part Code"><?= e($r['part_code']) ?><?= $r['extra'] !== '' ? ' <span class="text-muted">' . e($r['extra']) . '</span>' : '' ?></td>
+          <td data-label="Mold">#<?= (int) $r['mold'] ?></td>
+          <td data-label="Part Name"><?= e($r['part_name']) ?></td>
+          <td data-label="Material"<?= $r['material'] === null ? ' class="ml-gap"' : '' ?>><?= $r['material'] === null ? '—' : e($r['material']) ?></td>
+          <td data-label="Cav."<?= $r['cavity'] === null ? ' class="ml-gap"' : '' ?>><?= $r['cavity'] === null ? '—' : (int) $r['cavity'] ?></td>
+          <td data-label="PW"<?= $r['pw'] === null ? ' class="ml-gap"' : '' ?>><?= $r['pw'] === null ? '—' : e($num($r['pw'])) ?></td>
+          <td data-label="RW"<?= $r['rw'] === null ? ' class="ml-gap"' : '' ?>><?= $r['rw'] === null ? '—' : e($num($r['rw'])) ?></td>
+          <td data-label="Machines"<?= $list ? '' : ' class="ml-gap"' ?>><span class="ml-machines"><?php foreach (array_slice($list, 0, 3) as $m): ?><span class="ml-chip<?= isset($known[strtoupper($m)]) ? '' : ' is-unknown' ?>"<?= isset($known[strtoupper($m)]) ? '' : ' title="Not a machine of this system"' ?>><?= e($m) ?></span><?php endforeach; ?><?php if (count($list) > 3): ?><span class="ml-chip is-more" title="<?= e(implode(', ', array_slice($list, 3))) ?>">+<?= count($list) - 3 ?></span><?php endif; ?><?php if (!$list): ?>none<?php endif; ?></span></td>
+        </tr>
+<?php endforeach; ?>
+      </tbody>
+    </table>
+    <p class="text-sm text-muted ml-none" id="ml_none" hidden>Nothing matches. <button class="btn btn-sm btn-outline" type="button" id="ml_add">Add it as a new part</button></p><?php // search only, no Add part button (the user 2026-12-01): a new part starts from a search that finds nothing ?>
+  </div>
+  <div class="notes-split" id="ml_split" role="separator" aria-orientation="vertical" aria-label="Resize the edit panel (arrow keys)" aria-valuemin="256" tabindex="0"></div><?php // drag to widen the edit panel (the user 2026-12-01), like the Notes page ?>
+
+  <form class="card ml-edit" method="post" action="<?= e(url('planner/masterlist')) ?>" id="ml_form"<?= $typed && $error ? ' data-typed="' . e(json_encode($typed)) . '"' : '' ?>>
+    <?= csrf_field() ?>
+    <input type="hidden" name="id" id="ml_id">
+    <h2 class="ml-edit-title" id="ml_title">Pick a row to edit</h2>
+    <div class="ml-grid">
+      <label class="ml-field ml-wide"><span class="label">Part Code</span><input class="input" name="part_code" required maxlength="40" autocomplete="off"></label>
+      <label class="ml-field"><span class="label">Mold #</span><input class="input" name="mold" inputmode="numeric" maxlength="5" placeholder="0 = none"></label>
+      <label class="ml-field ml-two"><span class="label">Elastomer / Shaft</span><input class="input" name="extra" maxlength="20"></label>
+      <label class="ml-field ml-wide"><span class="label">Part Name</span><input class="input" name="part_name" maxlength="150"></label>
+      <label class="ml-field ml-wide"><span class="label">Material</span><input class="input" name="material" maxlength="150"></label>
+      <label class="ml-field"><span class="label">Cavity</span><input class="input" name="cavity" inputmode="numeric"></label>
+      <label class="ml-field"><span class="label" title="Part Weight: grams of one piece">PW · g per piece</span><input class="input" name="pw" inputmode="decimal"></label>
+      <label class="ml-field"><span class="label" title="Runner Weight: grams of the runner of one shot (shared by every cavity)">RW · g per shot</span><input class="input" name="rw" inputmode="decimal"></label>
+      <label class="ml-field ml-wide"><span class="label">Machines</span><textarea class="input ml-machines-input" name="machines" rows="3" maxlength="600" placeholder="1NEX6, 2NEX6, 2S5A"></textarea></label>
+    </div>
+    <p class="text-xs text-muted">Machines are saved as typed, comma separated. A machine listed here is Registered for this part + mold on the Plan and the Scanner.</p>
+    <div class="ml-actions"><button class="btn btn-sm" type="submit" id="ml_save" disabled>Save</button><button class="btn btn-sm btn-outline" type="button" id="ml_cancel">Cancel</button></div>
+  </form>
+</div>
+
+<dialog class="ml-confirm" id="ml_delete" aria-labelledby="ml_delete_title" aria-describedby="ml_delete_text"><?php // slide a row left, Delete, then this (option A, the user 2026-12-03) ?>
+  <form method="post" action="<?= e(url('planner/masterlist/delete')) ?>">
+    <?= csrf_field() ?>
+    <input type="hidden" name="id" id="ml_delete_id">
+    <h2 class="ml-confirm-title" id="ml_delete_title">Delete this row?</h2>
+    <p class="text-sm text-muted" id="ml_delete_text"></p>
+    <div class="ml-confirm-actions"><button class="btn btn-sm btn-outline" type="button" id="ml_delete_cancel">Cancel</button><button class="btn btn-sm btn-destructive" type="submit">Delete</button></div>
+  </form>
+</dialog>
+</div>
+</div>

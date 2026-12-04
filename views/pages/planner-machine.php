@@ -1,0 +1,101 @@
+<?php
+// The Plan page (one page since 2026-11-28, option A, the user): the Teams rail | the lines (Line 1..7, the active-row
+// look of a Teams list) | the open line's machines as tiles | the picked machine: its runs and "Add a run".
+// Requires: $shift. Optional: $code (a machine to open, from /planner?code= or the old /planner/machine?code=).
+$now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::badge($shift);
+?>
+<div class="plan-top"><?php // option A (the user 2026-11-28): Plan + the last edit under it on the left; the shift pill and picker on the right ?>
+  <div class="plan-top-title">
+    <h1 class="page-title">Plan</h1>
+    <p class="plan-activity text-xs text-muted" id="plan_activity" hidden></p>
+  </div>
+  <div class="plan-top-tools">
+<?php if ($other): ?>
+    <span class="badge badge-warning"><?= e($badge) ?></span>
+<?php else: ?>
+    <span class="live live-pill text-xs">Today · editable</span>
+<?php endif; ?>
+    <form class="shift-pick plan-shift" method="get" action="<?= e(url('planner')) ?>" data-autosubmit><?php // a date (today or earlier: read only) and Day or Night; the session keeps it (the user, 2026-11-19) ?>
+      <span class="pick-seg"><input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required><select class="input" name="shift" aria-label="Shift"><option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
+      <noscript><button class="btn btn-outline btn-sm" type="submit">Show</button></noscript>
+    </form>
+  </div>
+</div>
+<?php if (($test = TestData::bannerText($shift)) !== null): // Settings -> Lab test data (2026-11-23) ?>
+<p class="test-banner" role="status"><b><?= e($test) ?></b><span>Clear it in Settings → Lab.</span></p>
+<?php endif; ?>
+
+<section id="machine"
+         data-code="<?= e($code ?? '') ?>"
+         data-token="<?= e(Auth::csrfToken()) ?>"
+         data-plan-url="<?= e(url('planner')) ?>"
+         data-url="<?= e(url('planner/data')) ?>"
+         data-parts-url="<?= e(url('planner/parts')) ?>"
+         data-item-url="<?= e(url('planner/item')) ?>"
+         data-update-url="<?= e(url('planner/item/update')) ?>"
+         data-remove-url="<?= e(url('planner/item/remove')) ?>"
+         data-order-url="<?= e(url('planner/item/order')) ?>"
+         data-presence-url="<?= e(url('planner/presence')) ?>"
+         class="teams">
+  <?php $railActive = 'plan'; require __DIR__ . '/../partials/plan-rail.php'; ?>
+  <aside class="teams-list" aria-label="Lines">
+    <p class="teams-list-head"><span>Lines</span><span class="text-xs text-muted"><?= e($shift['label'] ?? $shift['title']) ?></span></p>
+    <ul id="line_list"></ul>
+  </aside>
+  <div class="teams-mid"><?php // the line's tiles, and under them the picked machine's runs (the user 2026-11-28: "nasa baba ng Line") ?>
+  <div class="teams-main">
+    <p class="teams-main-head"><b id="line_title">Line</b> <span class="text-sm text-muted" id="line_sum"></span></p>
+    <p class="text-sm text-muted" id="machine_message" role="status">Loading…</p>
+    <div class="plan-tiles" id="machine_tiles"></div>
+  </div>
+  <section class="teams-side teams-runs" aria-labelledby="machine_title">
+    <h2 class="machine-title" id="machine_title">Pick a machine</h2>
+    <p class="text-sm text-muted" id="machine_hint">Click a machine above to see its runs; add one on the right.</p>
+    <div id="machine_items" class="modal-items"></div>
+  </section>
+  </div>
+
+  <div class="teams-right"><?php // Add a run, its own panel (the user 2026-11-28: "dapat hiwalay") ?>
+  <aside class="teams-side teams-add" id="add_panel"><?php // always there; says what to do before a machine is picked (the user 2026-11-28: "bakit nawawala") ?>
+    <p class="text-sm text-muted" id="add_hint">Add a run: pick a machine first.</p>
+  <form id="machine_form" class="modal-form" autocomplete="off" hidden>
+    <h2 class="text-sm modal-label" id="form_title">Add a run</h2>
+    <label class="text-sm" for="part_q">Part (code or name)</label>
+    <input class="input" id="part_q" type="search" placeholder="Type or pick a part: 1580906-00 or LENS STOP">
+    <p class="text-xs text-muted">No part running? Leave this empty and pick only a status, for example NO PRODUCTION.</p>
+    <div id="part_results" class="part-results" hidden></div>
+    <dl class="part-chosen" id="part_chosen" hidden></dl>
+    <div class="modal-row2">
+      <div>
+        <label class="text-sm" for="mold">Mold #</label>
+        <input class="input" id="mold" type="number" min="0" step="1" placeholder="3" inputmode="numeric"><?php // a number box with up / down like the Lab (the user, 2026-11-26); 0 = no mold ?>
+      </div>
+      <div>
+        <label class="text-sm" for="target">Target</label>
+        <input class="input" id="target" maxlength="100" placeholder="23 000 / CONT" autocapitalize="characters">
+      </div>
+      <div>
+        <label class="text-sm" for="kls">Mats (kls)</label>
+        <input class="input" id="kls" maxlength="50" placeholder="50 KGS">
+      </div>
+    </div>
+    <p class="mats-calc text-xs text-muted" id="kls_calc" hidden></p><?php // the Mats formula, worked out (planner-machine.js autoMats) ?>
+    <div class="status-row"><?php // the priority sits beside the status (the user, 2026-11-20) ?>
+      <div>
+        <label class="text-sm" for="status">Status of this run</label>
+        <select class="input status-select" id="status"></select>
+      </div>
+      <div>
+        <label class="text-sm" for="priority">Priority</label>
+        <select class="input" id="priority"><option value="">None</option><?php for ($p = 1; $p <= 7; $p++): ?><option value="<?= $p ?>"><?= $p ?></option><?php endfor; ?></select>
+      </div>
+      <div class="crit-cell mark-group" role="group" aria-label="Marks"><button class="btn btn-outline crit-btn" type="button" id="critical" aria-pressed="false">Critical</button><button class="btn btn-outline crit-btn circle-btn" type="button" id="circled" aria-pressed="false">Circle</button></div><?php // Marks (option B, the user 2026-12-03): ★ Critical (any status, 2026-11-25) + Circle (the red ring on the sheet); drawn by criticalButton / circleButton ?>
+    </div>
+    <p class="text-sm plan-error" id="plan_error" role="alert" hidden></p>
+    <div class="machine-actions">
+      <button class="btn" type="submit">Save</button>
+    </div>
+  </form>
+  </aside>
+  </div>
+</section>

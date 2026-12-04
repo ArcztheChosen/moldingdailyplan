@@ -1,0 +1,31 @@
+<?php
+// Layout for the public read-only board (no login): logo and name only, no user, no menu.
+// Requires: $page, $title, $description, $noindex, $app. Optional: $script
+?>
+<!doctype html>
+<html lang="en">
+<head>
+<?php require __DIR__ . '/../partials/head.php'; ?>
+</head>
+<body class="app-body app-wide">
+  <header class="arc-header">
+    <div class="arc-header-top">
+      <img class="arc-header-logo" src="<?= e(asset('images/trc-logo.png')) ?>" width="40" height="26" alt="TRC logo">
+      <div class="arc-header-title">
+        <div class="arc-header-name"><?= e($app['name']) ?></div>
+        <p class="arc-header-sub">Machine board</p>
+      </div>
+      <a class="arc-btn arc-back" href="<?= e(url()) ?>">Back to login</a>
+    </div>
+  </header>
+  <main class="container">
+    <div class="page-content">
+<?php require __DIR__ . '/../' . $page . '.php'; ?>
+    </div>
+    <footer class="app-footer"><?= e($app['brand'] . ' ' . $app['name'] . ' · Developed by ' . $app['credit']) ?></footer>
+  </main>
+<?php if ($script): ?>
+  <script type="module" src="<?= e(asset('js/' . $script . '.js')) ?>"></script>
+<?php endif; ?>
+</body>
+</html>

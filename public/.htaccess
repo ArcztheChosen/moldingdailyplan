@@ -1,0 +1,12 @@
+# This file replaces the root .htaccess rules inside public/ (avoids a rewrite loop).
+RewriteEngine On
+
+# Front controller: anything that is not a real file or folder goes to index.php.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]
+
+# Never serve hidden files (.env, .git, ...), even if one ends up in public/.
+<FilesMatch "^\.(?!htaccess$)">
+  Require all denied
+</FilesMatch>

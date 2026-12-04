@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+// "METHOD /path" => [Controller, method]
+return [
+    'GET /'          => [AuthController::class, 'showLogin'],
+    'POST /'         => [AuthController::class, 'login'],
+    'GET /dashboard'       => [DashboardController::class, 'index'],
+    'GET /dashboard/board' => [DashboardController::class, 'board'],
+    'GET /settings'        => [SettingsController::class, 'index'], // super admin only
+    'POST /settings'       => [SettingsController::class, 'save'],
+    'POST /settings/users/add'    => [SettingsController::class, 'addUser'],
+    'POST /settings/approvals/decide' => [SettingsController::class, 'decideApproval'],
+    'POST /settings/users/update' => [SettingsController::class, 'updateUser'],
+    'GET /board'         => [DashboardController::class, 'publicIndex'], // public, read only (the TV)
+    'GET /board/data'      => [DashboardController::class, 'publicBoard'],
+    'GET /scanner'          => [ScannerController::class, 'index'],
+    'POST /scanner/machine' => [ScannerController::class, 'machine'],
+    'POST /scanner/resin'   => [ScannerController::class, 'resin'],
+    'POST /scanner/history' => [ScannerController::class, 'history'], // the scanned machine's scans this shift (History modal, 2026-12-02)
+    'GET /planner'              => [PlannerController::class, 'index'],
+    'GET /planner/machine'      => [PlannerController::class, 'machine'],
+    'GET /planner/notes'        => [PlannerController::class, 'notes'],
+    'POST /planner/note'        => [PlannerController::class, 'saveNote'],
+    'POST /planner/note/remove' => [PlannerController::class, 'removeNote'],
+    'POST /planner/item/update' => [PlannerController::class, 'updateItem'],
+    'GET /planner/excel'    => [PlannerController::class, 'excel'],
+    'GET /planner/preview'      => [PlannerController::class, 'preview'], // Sheet preview of the Excel (2026-11-25)
+    'GET /planner/masterlist'   => [PlannerController::class, 'masterlist'], // the planner's masterlist (2026-12-01)
+    'POST /planner/masterlist'  => [PlannerController::class, 'saveMasterlist'],
+    'POST /planner/masterlist/delete' => [PlannerController::class, 'deleteMasterlist'], // slide + confirm (2026-12-03)
+    'GET /planner/sheet'        => [PlannerController::class, 'sheet'], // the same sheet alone, for the Notes page's preview (2026-11-28)
+    'POST /planner/signoff'     => [PlannerController::class, 'signoff'], // Verify plan / Receive on the Sheet preview (2026-11-25)
+    'GET /planner/data'         => [PlannerController::class, 'data'],
+    'GET /planner/parts'        => [PlannerController::class, 'parts'],
+    'POST /planner/item'        => [PlannerController::class, 'addItem'],
+    'POST /planner/item/remove' => [PlannerController::class, 'removeItem'],
+    'POST /planner/item/order'  => [PlannerController::class, 'orderItems'], // drag a machine's runs (2026-12-02)
+    'POST /planner/item/status' => [PlannerController::class, 'itemStatus'],
+    'POST /planner/presence'    => [PlannerController::class, 'presence'],
+    'POST /settings/test/create' => [SettingsController::class, 'createTest'],
+    'POST /settings/test/remove' => [SettingsController::class, 'removeTest'],
+    'POST /settings/test/extra'  => [SettingsController::class, 'extraTest'], // Lab extra tests (2026-11-24)
+    'POST /logout'   => [AuthController::class, 'logout'],
+];

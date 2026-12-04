@@ -1,0 +1,4 @@
+# Forward every request to public/, so /moldingdailyplan/ goes straight to the app
+# and app/, docs/, database/, etc. cannot be opened in the browser.
+RewriteEngine On
+RewriteRule ^(.*)$ public/$1 [L]

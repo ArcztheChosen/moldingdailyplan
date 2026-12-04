@@ -1,0 +1,445 @@
+<?php
+
+declare(strict_types=1);
+
+/** The planner's page: enter the plan for a day, machine by machine. */
+final class PlannerController
+{
+    private const ROLES = ['admin', 'planner'];
+
+    public static function index(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
+        self::pickShift();
+        PlannerActivity::cleanUp(); // old last edits and presence go also on days nobody edits (the user, 2026-11-23)
+
+        // One Plan page since 2026-11-28 (the user): lines | machine tiles | the picked machine (?code= opens one)
+        $code = is_string($_GET['code'] ?? null) ? mb_substr(trim($_GET['code']), 0, 30) : '';
+        $app = require __DIR__ . '/../Config/app.php';
+        render('pages/planner-machine', [
+            'title'   => 'Plan | ' . $app['name'],
+            'noindex' => true,
+            'script'  => 'planner-machine',
+            'bell'    => true, // the alerts bell, its list opens by itself on a new alert (option A, the user 2026-12-01)
+            'heading' => $app['planner_name'], // the header says Molding Daily Plan on the Plan pages (the user, 2026-11-20)
+            'shift'   => self::shift(),
+            'code'    => ScanService::findMachine($code) === null ? '' : $code,
+            'wide'    => true,
+        ], 'app');
+    }
+
+    /** The notes page (/planner/notes): the yellow "FOR PACKING ..." notes of the sheet, shared by every planner (plan_notes). */
+    public static function notes(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
+
+        $app = require __DIR__ . '/../Config/app.php';
+        render('pages/planner-notes', [
+            'title'   => 'Notes | ' . $app['name'],
+            'noindex' => true,
+            'script'  => 'planner-notes',
+            'wide'    => true, // the Teams rail beside the notes (2026-11-28)
+            'heading' => $app['planner_name'],
+            'shift'   => self::shift(),
+        ], 'app');
+    }
+
+    /** GET /planner/masterlist: the planner's masterlist (option A, the user 2026-12-01): a table + an edit panel; rail item under Preview. */
+    public static function masterlist(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
+
+        $app = require __DIR__ . '/../Config/app.php';
+        $flash = $_SESSION['masterlist_flash'] ?? null; // [error|null, the typed row] from the last save
+        unset($_SESSION['masterlist_flash']);
+        render('pages/planner-masterlist', [
+            'title'    => 'Masterlist | ' . $app['name'],
+            'noindex'  => true,
+            'script'   => 'planner-masterlist',
+            'wide'     => true,
+            'heading'  => $app['planner_name'],
+            'rows'     => Masterlist::all(),
+            'machines' => Masterlist::machineCodes(),
+            'flash'    => $flash,
+        ], 'app');
+    }
+
+    /** POST /planner/masterlist (form, CSRF): adds (no id) or saves one row, then back to the page with that row open. */
+    public static function saveMasterlist(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
+        if (!Auth::verifyCsrf($_POST['_token'] ?? null)) {
+            redirect('planner/masterlist');
+        }
+        $id = (int) ($_POST['id'] ?? 0) ?: null;
+        $error = Masterlist::save($id, $_POST, (int) Auth::user()['id']);
+        // saved, but Mats needs all three numbers (2026-12-01: PW and RW were saved with no Cavity and Mats stayed off)
+        $missing = array_keys(array_filter(['Cavity' => 'cavity', 'PW' => 'pw', 'RW' => 'rw'], fn (string $k) => trim((string) ($_POST[$k] ?? '')) === ''));
+        $note = $error === null && $missing !== [] && count($missing) < 3
+            ? 'Saved, but ' . implode(' and ', $missing) . ' is empty, so the Plan cannot compute Mats for this mold yet.' : null;
+        $_SESSION['masterlist_flash'] = [$error, array_intersect_key($_POST, array_flip(['id', 'part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'machines'])), $note];
+        redirect('planner/masterlist?q=' . rawurlencode(trim((string) ($_POST['part_code'] ?? ''))));
+    }
+
+    /** POST /planner/masterlist/delete: one part + mold row, after the slide + confirm (option A, the user 2026-12-03). */
+    public static function deleteMasterlist(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
+        if (!Auth::verifyCsrf($_POST['_token'] ?? null)) {
+            redirect('planner/masterlist');
+        }
+        $gone = Masterlist::delete((int) ($_POST['id'] ?? 0));
+        // [error, typed, note, done]: typed [] so the page shows the result, done = the success text
+        $_SESSION['masterlist_flash'] = $gone === null ? ['That row is not in the masterlist any more.', [], null, null] : [null, [], null, 'Deleted ' . $gone['label'] . '.'];
+        redirect('planner/masterlist?q=' . rawurlencode($gone['part_code'] ?? ''));
+    }
+
+    /** The old machine page address (/planner/machine?code=3S3B): now the Plan page with that machine open (2026-11-28). */
+    public static function machine(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
+
+        $code = is_string($_GET['code'] ?? null) ? mb_substr(trim($_GET['code']), 0, 30) : '';
+        if (ScanService::findMachine($code) === null) {
+            http_response_code(404);
+            render('errors/404', ['title' => 'Page not found', 'noindex' => true]);
+            return;
+        }
+        $app = require __DIR__ . '/../Config/app.php';
+        render('pages/planner-machine', [
+            'title'   => 'Plan | ' . $app['name'],
+            'noindex' => true,
+            'script'  => 'planner-machine',
+            'bell'    => true, // the alerts bell, its list opens by itself on a new alert (option A, the user 2026-12-01)
+            'heading' => $app['planner_name'],
+            'shift'   => self::shift(),
+            'code'    => $code,
+            'wide'    => true,
+        ], 'app');
+    }
+
+    /**
+     * What the Excel and its preview are made of. "Issued by" is the planner who downloads (or looks), "Time issued" is
+     * now; Verified by and Received by stay empty (signed on paper). The notes (yellow "FOR PACKING ..." boxes) are the
+     * shift's shared notes, so every planner gets the same sheet.
+     */
+    private static function sheetData(array $shift): array
+    {
+        $notes = array_map(fn (array $n) => ['text' => $n['text'], 'line' => $n['line']], PlannerService::notes($shift['date'], $shift['key']));
+
+        return PlannerService::printSheet($shift['date'], $shift['key']) + ['issued_by' => (string) (Auth::user()['full_name'] ?? ''), 'issued_at' => date('g:i A'), 'notes' => $notes]
+            + PlanSignoff::names($shift); // Verified by / Received by, only while they still count (2026-11-25)
+    }
+
+    /** The Sheet preview (/planner/preview, option A, the user 2026-11-25): the picked shift's Excel, every line, drawn as HTML by the same layout as the download. */
+    public static function preview(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner'); // signers are admins, so the Plan roles cover them
+
+        self::pickShift(); // its own date + shift picker (the user, 2026-11-25); the same remembered shift as the Plan
+        $shift = self::shift();
+        $app = require __DIR__ . '/../Config/app.php';
+        render('pages/planner-preview', [
+            'title'   => 'Sheet preview | ' . $app['name'],
+            'noindex' => true,
+            'script'  => 'planner-preview',
+            'heading' => $app['planner_name'],
+            'shift'   => $shift,
+            'wide'    => true,
+            'sheet'   => PlanExcel::html(self::sheetData($shift)), // built HTML; every text in it is escaped by PlanExcel
+            'signoff' => !PlanSignoff::on() ? null : PlanSignoff::forShift($shift) + ['can_verify' => PlanSignoff::can('verified', (int) Auth::user()['id']), 'can_receive' => PlanSignoff::can('received', (int) Auth::user()['id']), 'admins' => PlanSignoff::admins(), 'me' => (int) Auth::user()['id']],
+        ], 'app');
+    }
+
+    /**
+     * GET /planner/sheet: only the Sheet preview's HTML (PlanExcel::html, every text escaped there) for the picked shift,
+     * shown beside the notes on the Notes page (the user 2026-11-28: "preview siya ng excel katulad nung preview").
+     */
+    public static function sheet(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo PlanExcel::html(self::sheetData(self::shift()));
+    }
+
+    /** Today's plan as an Excel file that looks like the planner's own sheet; it is printed from Excel. */
+    /**
+     * POST /planner/signoff (form, CSRF): Verify plan / Receive on the Sheet preview's Sign-off card (option C, the user
+     * 2026-11-25) for the shift shown there; PlanSignoff checks who may sign. Back to the preview with ?signed=ok|<error>.
+     */
+    public static function signoff(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner'); // signers are admins, so the Plan roles cover them
+        if (!Auth::verifyCsrf($_POST['_token'] ?? null)) {
+            redirect('planner/preview?signed=csrf');
+        }
+        $shift = self::shift();
+        if (($_POST['shift'] ?? '') !== $shift['date'] . ' ' . $shift['key']) {
+            redirect('planner/preview?signed=stale'); // the remembered shift changed in another tab: sign only what the page showed
+        }
+        $kind = (string) ($_POST['kind'] ?? '');
+        if ($kind === 'request' || $kind === 'cancel') { // Send for verify / Cancel send (the user, 2026-11-26)
+            $error = PlanSignoff::request($shift, (int) Auth::user()['id'], $kind === 'request');
+            redirect('planner/preview?signed=' . ($error ?? ($kind === 'request' ? 'sent' : 'cancelled')));
+        }
+        $error = PlanSignoff::sign($kind, $shift, (int) Auth::user()['id']);
+        redirect('planner/preview?signed=' . ($error ?? 'ok'));
+    }
+
+    public static function excel(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
+
+        $shift = self::shift();
+        $file = PlanExcel::build(self::sheetData($shift));
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="Conversion ' . $shift['date'] . ' ' . $shift['label'] . '.xlsx"'); // "Conversion 2026-11-17 Day shift.xlsx" (the user's request, 2026-11-17)
+        header('Content-Length: ' . strlen($file));
+        header('Cache-Control: no-store');
+        echo $file;
+        exit;
+    }
+
+    public static function data(): void
+    {
+        self::guardApi(false);
+        $shift = self::shift();
+        json_response(['ok' => true, 'day' => $shift['title'], 'read_only' => self::readOnly($shift), 'notes' => PlannerService::notes($shift['date'], $shift['key'])]
+            + PlannerService::day($shift['date'], $shift['key']) + PlannerActivity::forShift($shift, (int) Auth::user()['id']));
+    }
+
+    /** The heartbeat of an open Plan page ({line}) or machine page ({machine}); answers who is on each line now and the last edits. */
+    public static function presence(): void
+    {
+        self::guardApi(true);
+        $body = self::body();
+        $shift = self::shift();
+        $machine = is_string($body['machine'] ?? null) ? mb_substr(trim($body['machine']), 0, 30) : null;
+        $line = is_string($body['line'] ?? null) ? mb_substr(trim($body['line']), 0, 60) : null;
+        PlannerActivity::here((int) Auth::user()['id'], $shift, $line, $machine ?: null);
+        json_response(['ok' => true] + PlannerActivity::forShift($shift, (int) Auth::user()['id']));
+    }
+
+    /** Adds (no id) or changes a note of the shift: its text and the line it sits beside (none = not placed). */
+    public static function saveNote(): void
+    {
+        self::guardApi(true);
+        self::guardWritable(); // an earlier date is read only
+        $body = self::body();
+        $id = ($body['id'] ?? null) === null ? null : filter_var($body['id'], FILTER_VALIDATE_INT);
+        $line = ($body['line'] ?? null) === null ? null : filter_var($body['line'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 255]]); // 0 = under the last line, beside the legend (2026-12-01)
+        $text = self::text($body, 'text', 200);
+        if ($id === false || $line === false || $text === null) {
+            json_response(['ok' => false, 'error' => 'invalid'], 422);
+        }
+
+        $shift = self::shift();
+        [$saved, $error] = PlannerService::saveNote($shift['date'], $shift['key'], $id, $text, $line, (int) Auth::user()['id']);
+        json_response($error === null ? ['ok' => true, 'id' => $saved] : ['ok' => false, 'error' => $error], $error === null ? 200 : ($error === 'not_found' ? 404 : 422));
+    }
+
+    public static function removeNote(): void
+    {
+        self::guardApi(true);
+        self::guardWritable(); // an earlier date is read only
+        $id = filter_var(self::body()['id'] ?? null, FILTER_VALIDATE_INT);
+        if ($id === false) {
+            json_response(['ok' => false, 'error' => 'invalid'], 422);
+        }
+        $shift = self::shift();
+        PlannerService::removeNote($shift['date'], $shift['key'], $id);
+        json_response(['ok' => true]);
+    }
+
+    public static function parts(): void
+    {
+        self::guardApi(false);
+        json_response(['ok' => true, 'parts' => PlannerService::searchParts(mb_substr((string) ($_GET['q'] ?? ''), 0, 60), mb_substr((string) ($_GET['machine'] ?? ''), 0, 30))]);
+    }
+
+    public static function addItem(): void
+    {
+        self::guardApi(true);
+        self::guardWritable(); // an earlier date is read only
+        $body = self::body();
+        $machine = ScanService::findMachine(is_string($body['machine'] ?? null) ? mb_substr(trim($body['machine']), 0, 30) : '');
+        $partCode = is_string($body['part_code'] ?? null) && trim($body['part_code']) !== '' ? mb_substr(trim($body['part_code']), 0, 40) : null; // none: a status-only run
+        // part_id = a page opened before 2026-12-01 still sending the old id: refused, never saved as a run with no part
+        if ($machine === null || isset($body['part_id']) || (($body['part_code'] ?? null) !== null && !is_string($body['part_code']))) {
+            json_response(['ok' => false, 'error' => 'invalid'], 422);
+        }
+
+        $shift = self::shift();
+        $error = PlannerService::addItem($shift['date'], $shift['key'], $machine, $partCode, self::text($body, 'target', 100), self::text($body, 'kls', 50), self::text($body, 'status', 40), self::text($body, 'mold', 10), self::int($body, 'priority'), ($body['critical'] ?? false) === true, ($body['circled'] ?? false) === true); // ★ Critical (2026-11-25), Circle (2026-12-03)
+        if ($error === null) {
+            PlannerActivity::edited((int) $machine['id'], 'add', (int) Auth::user()['id'], $shift);
+        }
+        json_response($error === null ? ['ok' => true] : ['ok' => false, 'error' => $error], $error === null ? 200 : 422);
+    }
+
+    /** Sets the status of one run (plan item); an empty status clears it. */
+    public static function itemStatus(): void
+    {
+        self::guardApi(true);
+        $body = self::body();
+        $id = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
+        if ($id === false) {
+            json_response(['ok' => false, 'error' => 'invalid'], 422);
+        }
+        self::guardWritable($id); // a run of an earlier date is read only
+
+        $error = PlannerService::setItemStatus($id, self::text($body, 'status', 40));
+        json_response($error === null ? ['ok' => true] : ['ok' => false, 'error' => $error], $error === null ? 200 : 422);
+    }
+
+    /** Changes the set number, target, mats and status of one run. */
+    public static function updateItem(): void
+    {
+        self::guardApi(true);
+        $body = self::body();
+        $id = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
+        if ($id === false) {
+            json_response(['ok' => false, 'error' => 'invalid'], 422);
+        }
+        self::guardWritable($id); // a run of an earlier date is read only
+
+        $error = PlannerService::updateItem($id, self::text($body, 'mold', 10), self::text($body, 'target', 100), self::text($body, 'kls', 50), self::text($body, 'status', 40), self::int($body, 'priority'), ($body['critical'] ?? false) === true, ($body['circled'] ?? false) === true);
+        if ($error === null && ($run = PlannerActivity::runOf($id)) !== null) {
+            PlannerActivity::edited($run['machine'], 'edit', (int) Auth::user()['id'], Shift::of($run['date'], $run['shift']));
+        }
+        json_response($error === null ? ['ok' => true] : ['ok' => false, 'error' => $error], $error === null ? 200 : 422);
+    }
+
+    public static function removeItem(): void
+    {
+        self::guardApi(true);
+        $id = filter_var(self::body()['id'] ?? null, FILTER_VALIDATE_INT);
+        if ($id === false) {
+            json_response(['ok' => false, 'error' => 'invalid'], 422);
+        }
+        self::guardWritable($id); // a run of an earlier date is read only
+        $run = PlannerActivity::runOf($id); // read before it is gone
+        PlannerService::removeItem($id);
+        if ($run !== null) {
+            PlannerActivity::edited($run['machine'], 'remove', (int) Auth::user()['id'], Shift::of($run['date'], $run['shift']));
+        }
+        json_response(['ok' => true]);
+    }
+
+    /** The order of a machine's runs, dragged on the Plan page (the user, 2026-12-02, option A): ids in the new order. */
+    public static function orderItems(): void
+    {
+        self::guardApi(true);
+        $ids = self::body()['ids'] ?? null;
+        if (!is_array($ids) || $ids === [] || count($ids) > 50 || array_filter($ids, fn ($id) => filter_var($id, FILTER_VALIDATE_INT) === false) !== []) {
+            json_response(['ok' => false, 'error' => 'invalid'], 422);
+        }
+        self::guardWritable((int) $ids[0]); // an earlier date is read only
+        $run = PlannerActivity::runOf((int) $ids[0]);
+        if (!PlannerService::reorderItems($ids)) {
+            json_response(['ok' => false, 'error' => 'changed'], 409); // not all runs of one machine: the page reloads them
+        }
+        if ($run !== null) {
+            PlannerActivity::edited($run['machine'], 'edit', (int) Auth::user()['id'], Shift::of($run['date'], $run['shift']));
+        }
+        json_response(['ok' => true]);
+    }
+
+    /**
+     * The shift the Plan pages work on: the shift running now, the other shift of the same date (the user, 2026-11-19:
+     * the Night shift is planned early), the NEXT shift even on the next date (the user, 2026-11-26: the Day shift is
+     * planned during the Night shift, before 07:00), any shift up to 4 days ahead (Shift::lastPlanDate, the user 2026-12-04:
+     * they plan ahead, Monday 7 -> up to 11), or a shift of an EARLIER date (the user, 2026-11-19: to see a past plan and
+     * download its Excel; read only). Picked with the date and the Day/Night dropdown of the Plan page (?date=&shift=)
+     * and kept in the session until another is picked. Every Plan page, the notes and the Excel use it.
+     */
+    public static function shift(): array
+    {
+        $now = Shift::current();
+        $picked = $_SESSION['plan_shift'] ?? null;
+
+        return is_string($picked) && preg_match('/^(\d{4}-\d{2}-\d{2}) (day|night)$/', $picked, $m) && ($m[1] <= Shift::lastPlanDate() || Shift::of($m[1], $m[2]) === Shift::next())
+            ? Shift::of($m[1], $m[2])
+            : $now;
+    }
+
+    /** A shift of an earlier date is read only: it can be seen and downloaded, not changed. */
+    public static function readOnly(array $shift): bool
+    {
+        return $shift['date'] < Shift::current()['date'];
+    }
+
+    /** The badge beside a picked shift that is not the one running now (Plan, Notes, Sheet preview); null for the shift now. */
+    public static function badge(array $shift): ?string
+    {
+        return match (true) {
+            $shift === Shift::current() => null,
+            self::readOnly($shift) => 'Past shift · read only',
+            $shift === Shift::next() => 'Next shift',
+            $shift['date'] > Shift::current()['date'] => 'Planned ahead · ' . date('M j', strtotime($shift['date'])) . ' ' . ($shift['key'] === Shift::DAY ? 'Day' : 'Night'), // the user 2026-12-04
+            default => 'Past shift', // the earlier shift of today
+        };
+    }
+
+    /** ?date=YYYY-MM-DD&shift=day|night on the Plan page: remember it for this login (the date and the dropdown send it). */
+    private static function pickShift(): void
+    {
+        $key = $_GET['shift'] ?? null;
+        if ($key !== Shift::DAY && $key !== Shift::NIGHT) {
+            return;
+        }
+        $shift = Shift::pick((string) ($_GET['date'] ?? Shift::current()['date']), $key, null, Shift::PLAN_AHEAD_DAYS); // up to 4 days ahead (2026-12-04)
+        $_SESSION['plan_shift'] = $shift['date'] . ' ' . $shift['key'];
+    }
+
+    /** Stops a change of a read-only (earlier date) shift: 409 read_only, nothing written. */
+    private static function guardWritable(?int $itemId = null): void
+    {
+        if ($itemId === null) {
+            $locked = self::readOnly(self::shift());
+        } else { // a run is changed by its id: its own date decides
+            $stmt = Database::connection()->prepare('SELECT plan_date FROM plan_items WHERE id = ?');
+            $stmt->execute([$itemId]);
+            $date = $stmt->fetchColumn();
+            $locked = $date !== false && (string) $date < Shift::current()['date'];
+        }
+        if ($locked) {
+            json_response(['ok' => false, 'error' => 'read_only'], 409);
+        }
+    }
+
+    /** A trimmed text field of the JSON body cut to $max characters, or null when empty. */
+    /** A whole number from the JSON body ("3" or 3), or null. */
+    private static function int(array $body, string $key): ?int
+    {
+        $v = filter_var($body[$key] ?? null, FILTER_VALIDATE_INT);
+
+        return $v === false ? null : $v;
+    }
+
+    private static function text(array $body, string $key, int $max): ?string
+    {
+        $value = is_string($body[$key] ?? null) ? mb_substr(trim($body[$key]), 0, $max) : '';
+
+        return $value === '' ? null : $value;
+    }
+
+    /** Role check for every JSON route; POST routes also check the CSRF header. */
+    private static function guardApi(bool $post): void
+    {
+        if (!Auth::check() || !in_array(Auth::user()['role'], self::ROLES, true) || !Auth::inArea('planner')) { // an Admin of Scanner: no Plan (2026-12-01)
+            json_response(['ok' => false, 'error' => 'forbidden'], 403);
+        }
+        if ($post && !Auth::verifyCsrf($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+            json_response(['ok' => false, 'error' => 'csrf'], 400);
+        }
+    }
+
+    private static function body(): array
+    {
+        $body = json_decode((string) file_get_contents('php://input'), true);
+
+        return is_array($body) ? $body : [];
+    }
+}
