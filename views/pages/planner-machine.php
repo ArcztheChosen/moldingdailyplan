@@ -50,6 +50,7 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
          data-remove-url="<?= e(url('planner/item/remove')) ?>"
          data-order-url="<?= e(url('planner/item/order')) ?>"
          data-save-line-url="<?= e(url('planner/save-line')) ?>"
+         data-shown="<?= e($shift['date'] . ' ' . $shift['key']) ?>"
          data-presence-url="<?= e(url('planner/presence')) ?>"
          class="teams">
   <?php $railActive = 'plan'; require __DIR__ . '/../partials/plan-rail.php'; ?>

@@ -470,10 +470,12 @@ function renderDraftBar(line) {
 
 async function saveDrafts(button, line) {
   button.disabled = true;
-  const { status } = await call(root.dataset.saveLineUrl, { line });
+  const { status } = await call(root.dataset.saveLineUrl, { line, shown: root.dataset.shown }); // 409 = another tab picked another shift
   button.disabled = false;
   if (status === 200) load();
-  else showError('Could not save. Reload the page and try again.');
+  else $('draft_text').textContent = status === 409 // said in the bar itself: #plan_error is hidden while no machine is picked
+    ? 'Not saved: the shift changed in another tab. Reload the page, check the shift, then save.'
+    : 'Not saved. Reload the page and try again.';
 }
 $('draft_save_line').addEventListener('click', (e) => saveDrafts(e.currentTarget, lineName));
 $('draft_save_all').addEventListener('click', (e) => saveDrafts(e.currentTarget, null));

@@ -343,6 +343,9 @@ final class PlannerController
             json_response(['ok' => false, 'error' => 'invalid'], 422);
         }
         $shift = self::shift();
+        if ((self::body()['shown'] ?? null) !== $shift['date'] . ' ' . $shift['key']) {
+            json_response(['ok' => false, 'error' => 'stale'], 409); // the remembered shift changed (Preview, another tab): save only what the page shows
+        }
         $saved = PlannerService::saveDrafts($shift['date'], $shift['key'], $line === null ? null : mb_substr($line, 0, 60));
         foreach ($saved as $id) {
             PlannerActivity::edited($id, 'edit', (int) Auth::user()['id'], $shift); // now on the Board: voids a sign-off like any edit
