@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * The material stock of molding_resin (the resin system's own tables, same server), READ ONLY since 2026-12-04: the TC22
  * scanner keeps the stock, and our Scanner (which took a loaded sack OUT as BLEND_OUT) was deleted by the user. This class
- * reads the molding area for the Production stock pages (molding_movements).
+ * reads the molding area for the Production stock pages (molding_pool for the kg, molding_movements for the movements and loads).
  */
 final class StockService
 {
@@ -13,18 +13,16 @@ final class StockService
     private const FORMS = ['V' => 'virgin_kg', 'M' => 'mixed_kg', 'R' => 'recycled_kg'];
 
     /**
-     * Production stock (option A3, the user 2026-12-04): the material in the molding area now. molding_movements keeps a running
-     * balance_after per resin_id + form (TRANSFER_IN from Logistics, MIX_OUT / MIX_IN, LOAD into a machine), so the newest row of
-     * each pair is its kg. Read only. Materials at 0 kg in every form are left out.
+     * Production stock (option A3, the user 2026-12-04): the material in the molding area now = molding_resin.molding_pool, one row
+     * per resin_id + form with its kg (the pool a TC22 LOAD lowers; the user 2026-12-07: molding_movements does not log every
+     * change of it, so its newest balance_after was wrong). Read only. Materials at 0 kg in every form are left out.
      * @return list<array{id:int,name:string,type:string,V:float,R:float,M:float,total:float}> by name
      */
     public static function pools(): array
     {
-        $mv = self::table('molding_movements');
         $rows = Database::connection()->query(
-            "SELECT v.resin_id, v.form, v.balance_after, r.partcode AS name, r.type FROM $mv v
-             JOIN (SELECT MAX(id) AS id FROM $mv GROUP BY resin_id, form) x ON x.id = v.id
-             LEFT JOIN " . self::table('masterlist') . ' r ON r.id = v.resin_id'
+            'SELECT v.resin_id, v.form, v.kg, r.partcode AS name, r.type FROM ' . self::table('molding_pool') . ' v
+             LEFT JOIN ' . self::table('masterlist') . ' r ON r.id = v.resin_id'
         )->fetchAll();
         $out = [];
         foreach ($rows as $r) {
@@ -32,7 +30,7 @@ final class StockService
             $out[$id] ??= ['id' => $id, 'name' => (string) ($r['name'] ?? 'Material ' . $id), 'type' => (string) ($r['type'] ?? ''), 'V' => 0.0, 'R' => 0.0, 'M' => 0.0];
             $form = strtoupper((string) $r['form']);
             if (isset(self::FORMS[$form])) {
-                $out[$id][$form] += (float) $r['balance_after'];
+                $out[$id][$form] += (float) $r['kg'];
             }
         }
         foreach ($out as &$p) {

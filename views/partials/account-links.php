@@ -6,7 +6,7 @@
           <a class="arc-menu-link" href="<?= e(url('planner')) ?>">Plan</a>
           <a class="arc-menu-link" href="<?= e(url('board')) ?>">Machine Board</a>
           <a class="arc-menu-link" href="<?= e(url('settings')) ?>">Settings</a>
-<?php elseif (($user['role'] ?? '') === 'admin'): // any other admin: what its "Admin of" side allows (All / Planner / Viewer, 2026-12-04) ?>
+<?php elseif (($user['role'] ?? '') === 'admin'): // any other admin: what its "Admin of" side allows (All / Planner / MH / Viewer) ?>
           <a class="arc-menu-link" href="<?= e(url('dashboard')) ?>">Dashboard</a>
 <?php if (Auth::inArea('planner')): ?>
           <a class="arc-menu-link" href="<?= e(url('planner')) ?>">Plan</a>

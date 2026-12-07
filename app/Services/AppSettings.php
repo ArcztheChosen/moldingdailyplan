@@ -12,7 +12,7 @@ final class AppSettings
         // hold about 50 ids, a column on users is the upgrade if more are ever needed
         'sub_admins' => '',
         'alert_sound' => 'horn', // the /board alert sound, a key of Config/alert_sounds.php (the user, 2026-11-23)
-        // the side of each plain admin, "3:planner,7:viewer"; not listed = All (option B, the user 2026-12-01). It also
+        // the side of each plain admin, "3:planner,7:mh"; not listed = All (option B, the user 2026-12-01). It also
         // decides who verifies the plan (Planner only), replacing the "Can verify" list ('verifiers', 2026-11-25)
         'admin_sides' => '',
         'receivers' => '',
@@ -61,9 +61,9 @@ final class AppSettings
         return array_values(array_filter(array_map('intval', explode(',', self::get('sub_admins')))));
     }
 
-    public const ADMIN_SIDES = ['planner', 'viewer']; // not listed = All; 'viewer' replaced 'scanner' (2026-12-04), an old 'scanner' entry reads as All
+    public const ADMIN_SIDES = ['planner', 'mh', 'viewer']; // not listed = All; 'mh' = same access as 'viewer' (2026-12-08); 'viewer' replaced 'scanner' (2026-12-04), an old 'scanner' entry reads as All
 
-    /** @return array<int,string> user id => 'planner' | 'viewer' (admins on All are not listed) */
+    /** @return array<int,string> user id => 'planner' | 'mh' | 'viewer' (admins on All are not listed) */
     public static function adminSides(): array
     {
         $out = [];

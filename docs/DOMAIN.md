@@ -16,7 +16,7 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 |---|---|---|
 | Planner | Sets and manages the overall plan. | `planner` role (Plan pages). |
 | Logistics | Prints the resin QR codes (the sack labels). | `logistics` role (2026-12-04, migration 040): the Dashboard only for now; its pages are still to be planned (the user: "hindi pa alam, paplanuhin pa"). The labels are made outside this system. |
-| Material Handler (MH) | Scans the resin at the machines (with the TC22 scanner). | `mh` role (2026-12-04): Dashboard, Production stock and Loaded. The old `scanner` role stays only on the existing scanner account (linked to another system; do not touch). |
+| Material Handler (MH) | Scans the resin at the machines (with the TC22 scanner). | `mh` role (2026-12-04): Dashboard, Production stock and Loaded. Their admin: a plain admin with Admin of **MH** (2026-12-08, "parang sa Viewer lang din": the same pages, view only). The old `scanner` role stays only on the existing scanner account (linked to another system; do not touch). |
 
 ## Agreed flow
 
@@ -40,7 +40,7 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 ## Decisions 2026-11-13 to 2026-11-17 (details in `CLAUDE.md`)
 
 - **Resin = material** (the user, 2026-11-18): the resin is the material put in the machine; there is one thing, not two. The app says "Material" to users; "resin" stays only in code and table names.
-- **Shifts.** Day shift 7am to 7pm, Night shift 7pm to 7am. A shift belongs to the date it started on (00:00 to 06:59 is still yesterday's Night shift). Each shift has its own plan; plans are not copied between shifts. The Scanner refuses a scan when the shift changed since the page opened.
+- **Shifts.** Day shift 7am to 7pm, Night shift 7pm to 7am. A shift belongs to the date it started on (00:00 to 06:59 is still yesterday's Night shift). Each shift has its own plan; plans are not copied by themselves, but the planner may press Copy all on a Plan shift (from one of the 2 shifts before it, menu since 2026-12-08), edit the copies (drafts, not on the Board) and save each line (the user, 2026-12-07: machines keep running into the Night shift). The Scanner refuses a scan when the shift changed since the page opened.
 - (Superseded 2026-12-01: the MH scans only the machine and the sacks; see Decisions 2026-12-01.) **Scan = machine, part, mold, resin** (the mold step added 2026-11-24: typed or picked; another mold than the run's planned one is a wrong Part Code). The MH scans the machine, types the part code (mold number, dashes and spaces ignored), then scans the resin. A run is DONE only when one scan has the right part AND the right resin. A wrong part is shown but the resin step still opens. Every scan is logged on the run it was for.
 - **Runs.** A machine can have several runs (parts) in a shift, each with its own target, mats, mold number and status. A run may have only a status (for example NO PRODUCTION): nothing to scan, but the machine still HAS a plan, so it is not counted as "No plan" (the Dashboard shows "18 Ready to scan · 1 No prod").
 - **WRONG says why.** Red when the part code is wrong; orange when only the material is wrong or unknown.
@@ -195,6 +195,7 @@ The user creates the tables in phpMyAdmin; the assistant only supplies the SQL. 
 36. **The same sack on two machines** (2026-12-04): TC22 loaded sack 2600388 on 10AS18iA and then on 11AS18iA (and 2600386 twice on 9AS18iA). Both machines show it. OPEN: which one is real, and should the board warn?
 37. **"Issued by" on the Excel** (2026-12-04, asked by the user): it is the person who downloads or opens the Sheet preview, with that time. OPEN: keep it, or use the planners (PLANNED BY)?
 38. **The rest of the Scanner** (2026-12-04): ANSWERED 2026-12-04: the user deleted the Scanner page and its code ("Oo, burahin"; "Wag yung account, yung scanner lang talaga kasi na page"). Kept: the scanner role and accounts, Admin of → Scanner, Settings Scan history / Machine log / Alerts and old scans. Gone: `/scanner` + its JSON routes, `ScannerController`, `scanner.js`, the Scanner methods of `ScanService`, `StockService::issue` (the app writes nothing to molding_resin now), Lab tile 10, the `scanner_on` / `scan_without_plan` keys. Last spec: `docs/archive/scanner-2026-12-04.md`.
+39. **Copy all when the Night already has runs** (2026-12-08, asked by the user): today a machine whose shift already has another part still gets the copied run added as a draft, and a removed draft comes back on the next Copy (see planner.md). OPEN, waiting for the user: A keep this, B skip a machine that already has any run in the shift (recommended), C skip a whole line that has any run.
 
 ## Part machine approvals (read 2026-11-19, SELECT and SHOW only, at the user's request)
 

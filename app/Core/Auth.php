@@ -83,7 +83,7 @@ final class Auth
     }
 
     /**
-     * The side of a plain admin (Settings -> Users "Admin of", option B, the user 2026-12-01): 'planner' or 'viewer'
+     * The side of a plain admin (Settings -> Users "Admin of", option B, the user 2026-12-01): 'planner', 'mh' or 'viewer'
      * (replaced 'scanner', 2026-12-04), null = All. The super admin and the sub admins are always All.
      */
     public static function sideOf(int $userId, string $employeeId): ?string
@@ -95,8 +95,8 @@ final class Auth
         return AppSettings::adminSides()[$userId] ?? null;
     }
 
-    /** What each "Admin of" side may open (the user, 2026-12-04): Planner = the Plan side only, Viewer = Production stock (and the Dashboard, open to all). All = every area. */
-    private const SIDE_AREAS = ['planner' => ['planner'], 'viewer' => ['stock']];
+    /** What each "Admin of" side may open (the user, 2026-12-04): Planner = the Plan side only, MH (2026-12-08) and Viewer = Production stock (and the Dashboard, open to all). All = every area. */
+    private const SIDE_AREAS = ['planner' => ['planner'], 'mh' => ['stock'], 'viewer' => ['stock']];
 
     /**
      * Whether the signed-in user may use an area: 'planner' (Plan pages, Approvals), 'stock' (Production stock) or 'machines'

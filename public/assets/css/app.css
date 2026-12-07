@@ -1219,7 +1219,19 @@ a.line-tab { text-decoration: none; }
 .plan-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
 .plan-top-title { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; } /* option A: Plan, the last edit under it */
 .plan-top { justify-content: space-between; }
-.plan-top-tools { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+.plan-top-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-left: auto; }
+.plan-flash { margin-bottom: 0.75rem; } /* Copy all: what was copied */
+/* Copy all menu (option A, 2026-12-08): the account menu's look; its items are submit buttons */
+.copy-menu { position: relative; }
+.copy-menu .btn svg { margin-left: 0.25rem; }
+.copy-menu .arc-menu { min-width: 15rem; }
+.copy-menu .arc-menu-link { width: 100%; border: 0; background: none; font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer; }
+/* Copied runs not saved yet (option B, 2026-12-07): amber bar, amber dashed tiles, "Not saved" texts */
+.draft-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); font-size: 0.8125rem; }
+.draft-bar span { flex: 1; min-width: 12rem; }
+.plan-tile[data-draft][data-status] { border-style: dashed; border-color: var(--warning); } /* beats the green planned border below */
+.is-draft, .part-draft { color: var(--warning); font-weight: 600; }
+.part-draft { margin: 0.25rem 0; }
 .plan-top .planner-tools { margin-left: auto; display: flex; gap: 0.5rem; }
 .plan-top .plan-activity { margin: 0; display: flex; gap: 1rem; flex-wrap: wrap; }
 button.teams-item { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }

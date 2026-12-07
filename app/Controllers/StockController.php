@@ -16,7 +16,7 @@ final class StockController
             $pools = StockService::pools();
             $moves = StockService::movements($shift);
         } catch (PDOException) {
-            [$pools, $moves, $error] = [[], [], 'The molding area stock cannot be read (molding_resin.molding_movements is missing here, or the app has no SELECT on it).'];
+            [$pools, $moves, $error] = [[], [], 'The molding area stock cannot be read (molding_resin.molding_pool or molding_movements is missing here, or the app has no SELECT on it).'];
         }
 
         $app = require __DIR__ . '/../Config/app.php';

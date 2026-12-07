@@ -321,6 +321,7 @@ function renderItems() {
       chip.append(st.name);
       chip.style.background = st.color;
     }
+    if (item.draft) el('p', 'part-draft text-xs', 'Not saved · copied, not on the Board yet', text);
     if (item.priority) el('span', 'priority-dot', String(item.priority), text).setAttribute('aria-label', `Priority ${item.priority}`); // the Excel's blue circle
     if (item.circled) el('span', 'circle-mark', undefined, text).setAttribute('aria-label', 'Circled on the sheet'); // the red ring of the Circle button
     // A part not registered for this machine waits for an admin (Settings -> Approvals) before it reaches the Dashboard,
@@ -404,6 +405,8 @@ function renderEdit(parent, item) {
 }
 
 const plannedIn = (line) => line.machines.filter((m) => m.items.length).length;
+const draftsOf = (m) => m.items.filter((i) => i.draft).length; // copied runs not saved yet (option B, 2026-12-07)
+const draftsIn = (line) => line.machines.reduce((n, m) => n + draftsOf(m), 0);
 const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
 // Left: the lines, with the Teams active-row look (the user 2026-11-28): planned machines out of all, and the initials of
@@ -419,6 +422,7 @@ function renderLines() {
     const text = el('span', 'teams-text', undefined, b);
     el('span', 'teams-code', line.name, text);
     el('span', 'teams-sub', `${plannedIn(line)} of ${line.machines.length} planned`, text);
+    if (draftsIn(line)) el('span', 'teams-sub is-draft', `${draftsIn(line)} not saved`, text);
     const people = data.presence?.[line.name] ?? [];
     if (people.length) { // one circle per planner on the line, up to 3, then "+N" (the user 2026-11-28: they ran together in one pill)
       const box = el('span', 'teams-people', undefined, b);
@@ -444,10 +448,35 @@ function renderTiles() {
     if (m.code === code) t.setAttribute('aria-current', 'true');
     el('span', 'plan-tile-code', m.code + (m.items.length > 1 ? ` · ${m.items.length} runs` : ''), t);
     if (m.items.length) el('span', 'plan-tile-pulse', undefined, t).setAttribute('aria-hidden', 'true'); // planned: a green pulsing dot, no text (the user 2026-11-28)
-    t.setAttribute('aria-label', `${m.code}: ${m.items.length ? `${m.items.length} run${m.items.length > 1 ? 's' : ''} planned` : 'no plan'}`);
+    if (draftsOf(m)) { t.dataset.draft = '1'; el('span', 'plan-tile-sub is-draft', 'Not saved', t); }
+    t.setAttribute('aria-label', `${m.code}: ${m.items.length ? `${m.items.length} run${m.items.length > 1 ? 's' : ''} planned` : 'no plan'}${draftsOf(m) ? ', not saved' : ''}`);
     t.addEventListener('click', () => openMachine(m.code));
   }
+  renderDraftBar(line);
 }
+
+// The amber bar above the tiles while the line has copied runs not on the Board yet (option B, the user 2026-12-07).
+function renderDraftBar(line) {
+  const here = draftsIn(line);
+  const all = data.lines.reduce((n, l) => n + draftsIn(l), 0);
+  $('draft_bar').hidden = !all || !!data.read_only;
+  $('draft_text').textContent = here
+    ? `${here} copied run${here > 1 ? 's' : ''} on ${line.name} ${here > 1 ? 'are' : 'is'} not on the Board yet. Check ${here > 1 ? 'them' : 'it'}, then save.`
+    : `${all} copied run${all > 1 ? 's' : ''} on other lines ${all > 1 ? 'are' : 'is'} not on the Board yet.`;
+  $('draft_save_line').hidden = !here;
+  $('draft_save_line').textContent = `Save ${line.name}`;
+  $('draft_save_all').textContent = `Save all (${all})`;
+}
+
+async function saveDrafts(button, line) {
+  button.disabled = true;
+  const { status } = await call(root.dataset.saveLineUrl, { line });
+  button.disabled = false;
+  if (status === 200) load();
+  else showError('Could not save. Reload the page and try again.');
+}
+$('draft_save_line').addEventListener('click', (e) => saveDrafts(e.currentTarget, lineName));
+$('draft_save_all').addEventListener('click', (e) => saveDrafts(e.currentTarget, null));
 
 // Top bar: the OTHER planners on the open line now ("Also here", option C 2026-11-23). The line's last edit is still
 // recorded (plan_line_edits, the sign-off uses it) but not shown here (the user 2026-11-28).
@@ -581,6 +610,22 @@ async function beat() {
 
 // The date and Day / Night in the top bar reload the page on that shift (the user, 2026-11-19).
 for (const form of document.querySelectorAll('form[data-autosubmit]')) form.addEventListener('change', () => form.submit());
+// Copy all: a second click while it is saving would copy nothing new, but is not sent at all. (Not `disabled` on the
+// pressed button: a disabled submitter drops its name=from value.)
+for (const form of document.querySelectorAll('form[data-once]')) {
+  form.addEventListener('submit', (e) => { if (form.dataset.sent) e.preventDefault(); form.dataset.sent = '1'; });
+}
+// The green Copy all result goes away after 10 s (the user, 2026-12-08); an amber or red one stays, it asks for action.
+const copied = document.querySelector('.plan-flash [data-type="success"]');
+if (copied) setTimeout(() => copied.parentElement.remove(), 10000);
+// The Copy all menu (option A, 2026-12-08): the header account menu's open / close rules.
+const copyBtn = $('copy_btn'), copyMenu = $('copy_menu');
+if (copyBtn) {
+  const toggleCopy = (open) => { copyMenu.hidden = !open; copyBtn.setAttribute('aria-expanded', String(open)); };
+  copyBtn.addEventListener('click', () => toggleCopy(copyMenu.hidden));
+  document.addEventListener('click', (e) => { if (!copyMenu.hidden && !e.target.closest('.copy-menu')) toggleCopy(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !copyMenu.hidden) { toggleCopy(false); copyBtn.focus(); } });
+}
 setInterval(beat, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
 

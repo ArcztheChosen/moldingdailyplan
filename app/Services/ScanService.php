@@ -146,7 +146,7 @@ final class ScanService
      */
     public static function overMax(array $f): array
     {
-        $where = ["p.target LIKE '%/%'", 'p.part_code IS NOT NULL'];
+        $where = ["p.target LIKE '%/%'", 'p.part_code IS NOT NULL', 'p.is_draft = 0']; // a draft is not on the board yet
         $args = [];
         foreach (['date' => 'p.plan_date', 'shift' => 'p.shift', 'line' => 'l.name'] as $key => $column) {
             if (($f[$key] ?? '') !== '') {
@@ -199,7 +199,7 @@ final class ScanService
      */
     public static function noScan(array $f): array
     {
-        $where = ['p.part_code IS NOT NULL'];
+        $where = ['p.part_code IS NOT NULL', 'p.is_draft = 0']; // a draft is not on the board yet
         $args = [];
         foreach (['date' => 'p.plan_date', 'shift' => 'p.shift', 'line' => 'l.name'] as $key => $column) {
             if (($f[$key] ?? '') !== '') {
@@ -526,15 +526,15 @@ final class ScanService
      *   an admin approves it in Settings -> Approvals (the user, 2026-11-19); false: every run (the Plan page; the Scanner,
      *   the Dashboard and /board since 2026-11-26: a waiting run may be scanned and shows grayed).
      */
-    public static function plan(string $date, string $shift, bool $registeredOnly = true): array
+    public static function plan(string $date, string $shift, bool $registeredOnly = true, bool $drafts = false): array
     {
         $db = Database::connection();
         $look = self::resinLookups();
         $known = require __DIR__ . '/../Config/machine_statuses.php';
         $stmt = $db->prepare(
-            'SELECT p.id, p.machine_id, p.material_id, p.target, p.kls, p.status, p.priority, p.is_critical, p.is_circled, p.part_id, p.mold, p.part_code AS partcode, p.part_name AS partname, p.material, mc.code AS machine_code
+            'SELECT p.id, p.machine_id, p.material_id, p.target, p.kls, p.status, p.priority, p.is_critical, p.is_circled, p.is_draft, p.part_id, p.mold, p.part_code AS partcode, p.part_name AS partname, p.material, mc.code AS machine_code
              FROM plan_items p JOIN ' . self::machinesTable() . ' mc ON mc.id = p.machine_id
-             WHERE p.plan_date = ? AND p.shift = ? ORDER BY p.sort_order, p.id' // the planner's order (drag, migration 036), then the order added
+             WHERE p.plan_date = ? AND p.shift = ?' . ($drafts ? '' : ' AND p.is_draft = 0') . ' ORDER BY p.sort_order, p.id' // $drafts: only the Plan page sees copied runs not saved yet (migration 042); the planner's order (drag, migration 036), then the order added
         );
         $stmt->execute([$date, $shift]);
         $plan = [];
@@ -554,6 +554,7 @@ final class ScanService
                 // the red star: the CRITICAL status, or the ★ Critical button on any status (migration 024, the user 2026-11-25)
                 'critical'  => $row['status'] === 'critical' || (int) $row['is_critical'] === 1,
                 'critical_flag' => (int) $row['is_critical'] === 1,
+                'draft'     => (int) $row['is_draft'] === 1, // copied by Copy all, not saved yet (Plan page only)
                 'circled'   => (int) $row['is_circled'] === 1, // the red ring around the run on the printed sheet (Circle button, migration 038, the user 2026-12-03)
                 'material'  => $material,
                 'target'    => $row['target'],

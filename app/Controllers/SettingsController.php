@@ -158,7 +158,7 @@ final class SettingsController
     }
 
     /**
-     * "Admin of" of one user (option B, the user 2026-12-01; super admin only): planner or viewer; anything else, a sub
+     * "Admin of" of one user (option B, the user 2026-12-01; super admin only): planner, mh or viewer; anything else, a sub
      * admin or another role = All (taken off the list). It also decides who verifies the plan (PlanSignoff::can).
      */
     private static function saveSide(int $id, string $side): void

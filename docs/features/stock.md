@@ -7,11 +7,11 @@ The material in the molding area now, and what moved there in a shift (option A3
 
 ## Who
 No "Dashboard" link in the header on the Stock pages: the rail has Board (`views/layouts/app.php`, like the Plan pages).
-Who (2026-12-04): every admin except an Admin of Planner (super, sub, All, Viewer), and MH users: "Production stock" in the initials badge menu (`requireRole('admin', 'mh')` + `requireArea('stock')`). Planner, Logistics, the old scanner account and an Admin of Planner get 403.
+Who (2026-12-04): every admin except an Admin of Planner (super, sub, All, MH, Viewer), and MH users: "Production stock" in the initials badge menu (`requireRole('admin', 'mh')` + `requireArea('stock')`). Planner, Logistics, the old scanner account and an Admin of Planner get 403.
 
 ## Source (`StockService::pools`, `movements`; SELECT only)
 - `molding_resin.molding_movements` is the molding area's ledger, written by the TC22 scanner: TRANSFER_IN (a sack out of Logistics, in Molding), MIX_OUT (virgin sacks taken into a mix), MIX_IN (the mixed sticker registered), LOAD (into a machine, `machine_code`). `balance_after` is a running balance per `resin_id` + `form` (V / M / R).
-- Pools = the newest row (highest id) of each resin + form; a material at 0 kg in every form is not listed. Names and type from `molding_resin.masterlist` (`partcode`, `type`).
+- Pools = `molding_resin.molding_pool` (the user, 2026-12-07): one row per `resin_id` + `form` (V / M / R) with its `kg`, the pool a TC22 LOAD lowers. Not `molding_movements.balance_after` any more: the ledger does not log every change of the pool (it had 18 rows, 2 materials, no R; the pool 44 rows, all forms). A material at 0 kg in every form is not listed. Names and type from `molding_resin.masterlist` (`partcode`, `type`). Loaded (below) still reads the ledger's LOAD rows.
 - Movements = the rows created in the shift (`Shift::bounds`: Day 07:00–19:00, Night 19:00–07:00), newest first.
 - The table is missing here (or no SELECT): a red alert on the page, empty lists.
 

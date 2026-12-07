@@ -19,8 +19,22 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
       <span class="pick-seg"><input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required><select class="input" name="shift" aria-label="Shift"><option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
       <noscript><button class="btn btn-outline btn-sm" type="submit">Show</button></noscript>
     </form>
+<?php if (!PlannerController::readOnly($shift)): // Copy all: a menu of the 2 shifts before, a pick copies (option A, the user 2026-12-08) ?>
+    <form class="copy-menu" method="post" action="<?= e(url('planner/copy')) ?>" data-once>
+      <?= csrf_field() ?><input type="hidden" name="shown" value="<?= e($shift['date'] . ' ' . $shift['key']) ?>">
+      <button class="btn btn-outline btn-sm" type="button" id="copy_btn" aria-haspopup="true" aria-expanded="false" aria-controls="copy_menu">Copy all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="arc-menu" id="copy_menu" hidden>
+<?php foreach (PlannerController::copySources($shift) as $key => $from): ?>
+        <button class="arc-menu-link" type="submit" name="from" value="<?= e($key) ?>">From <?= e($from['label']) ?> · <?= e(date('M j', strtotime($from['date']))) ?></button>
+<?php endforeach; ?>
+      </div>
+    </form>
+<?php endif; ?>
   </div>
 </div>
+<?php if (!empty($flash)): [$alertType, $alertMessage] = $flash; ?>
+<div class="plan-flash"><?php require __DIR__ . '/../components/alert.php'; ?></div>
+<?php endif; ?>
 <?php if (($test = TestData::bannerText($shift)) !== null): // Settings -> Lab test data (2026-11-23) ?>
 <p class="test-banner" role="status"><b><?= e($test) ?></b><span>Clear it in Settings → Lab.</span></p>
 <?php endif; ?>
@@ -35,6 +49,7 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
          data-update-url="<?= e(url('planner/item/update')) ?>"
          data-remove-url="<?= e(url('planner/item/remove')) ?>"
          data-order-url="<?= e(url('planner/item/order')) ?>"
+         data-save-line-url="<?= e(url('planner/save-line')) ?>"
          data-presence-url="<?= e(url('planner/presence')) ?>"
          class="teams">
   <?php $railActive = 'plan'; require __DIR__ . '/../partials/plan-rail.php'; ?>
@@ -46,6 +61,11 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
   <div class="teams-main">
     <p class="teams-main-head"><b id="line_title">Line</b> <span class="text-sm text-muted" id="line_sum"></span></p>
     <p class="text-sm text-muted" id="machine_message" role="status">Loading…</p>
+    <div class="draft-bar" id="draft_bar" role="status" hidden><?php // copied runs not on the Board yet (option B, 2026-12-07) ?>
+      <span id="draft_text"></span>
+      <button class="btn btn-sm" type="button" id="draft_save_line"></button>
+      <button class="btn btn-outline btn-sm" type="button" id="draft_save_all"></button>
+    </div>
     <div class="plan-tiles" id="machine_tiles"></div>
   </div>
   <section class="teams-side teams-runs" aria-labelledby="machine_title">

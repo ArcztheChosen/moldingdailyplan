@@ -243,10 +243,10 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
 <?php else: ?>
     <span></span>
 <?php endif; ?>
-<?php // "Admin of" (option B, the user 2026-12-01): a plain admin's side, All / Planner / Viewer (Viewer replaced Scanner, 2026-12-04: Dashboard + Production stock only); only Planner verifies the plan (replaced "Can verify"; "basta admin planner"). Never on the super admin or a sub admin. ?>
+<?php // "Admin of" (option B, the user 2026-12-01): a plain admin's side, All / Planner / MH / Viewer (MH 2026-12-08 and Viewer, which replaced Scanner 2026-12-04: Dashboard + Production stock only); only Planner verifies the plan (replaced "Can verify"; "basta admin planner"). Never on the super admin or a sub admin. ?>
 <?php if ($u['role'] === 'admin' && !$self && !in_array((int) $u['id'], $subAdmins, true)): $side = $adminSides[(int) $u['id']] ?? ''; ?>
     <select class="input" name="side" aria-label="<?= e($u['full_name']) ?> is admin of"><?php // a dropdown like Role (the user, 2026-12-04; was a segmented pick) ?>
-<?php foreach (['' => 'All', 'planner' => 'Planner', 'viewer' => 'Viewer'] as $value => $name): ?>
+<?php foreach (['' => 'All', 'planner' => 'Planner', 'mh' => 'MH', 'viewer' => 'Viewer'] as $value => $name): ?>
       <option value="<?= $value ?>"<?= $side === $value ? ' selected' : '' ?>><?= $name ?></option>
 <?php endforeach; ?>
     </select>

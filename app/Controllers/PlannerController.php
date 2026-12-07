@@ -16,7 +16,10 @@ final class PlannerController
         // One Plan page since 2026-11-28 (the user): lines | machine tiles | the picked machine (?code= opens one)
         $code = is_string($_GET['code'] ?? null) ? mb_substr(trim($_GET['code']), 0, 30) : '';
         $app = require __DIR__ . '/../Config/app.php';
+        $flash = $_SESSION['copy_flash'] ?? null; // [type, message] of the last Copy all
+        unset($_SESSION['copy_flash']);
         render('pages/planner-machine', [
+            'flash'   => $flash,
             'title'   => 'Plan | ' . $app['name'],
             'noindex' => true,
             'script'  => 'planner-machine',
@@ -99,6 +102,51 @@ final class PlannerController
         // [error, typed, note, done]: typed [] so the page shows the result, done = the success text
         $_SESSION['masterlist_flash'] = $gone === null ? ['That row is not in the masterlist any more.', [], null, null] : [null, [], null, 'Deleted ' . $gone['label'] . '.'];
         redirect('planner/masterlist?q=' . rawurlencode($gone['part_code'] ?? ''));
+    }
+
+    /**
+     * The shifts Copy all may copy from: the 2 shifts before $shift (option A, the user 2026-12-08), newest first,
+     * keyed "YYYY-MM-DD day|night". Dec 11 Night -> Dec 11 Day, Dec 10 Night; Dec 11 Day -> Dec 10 Night, Dec 10 Day.
+     * @return array<string, array> Shift::of arrays
+     */
+    public static function copySources(array $shift): array
+    {
+        $out = [];
+        foreach ([1, 2] as $_) {
+            $shift = $shift['key'] === Shift::NIGHT
+                ? Shift::of($shift['date'], Shift::DAY)
+                : Shift::of(date('Y-m-d', strtotime($shift['date'] . ' -1 day')), Shift::NIGHT);
+            $out[$shift['date'] . ' ' . $shift['key']] = $shift;
+        }
+
+        return $out;
+    }
+
+    /** POST /planner/copy (form, CSRF): Copy all, {from} = one of copySources (the user, 2026-12-07; menu 2026-12-08). */
+    public static function copyDay(): void
+    {
+        Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
+        $shift = self::shift();
+        if (!Auth::verifyCsrf($_POST['_token'] ?? null)) {
+            $_SESSION['copy_flash'] = ['error', 'The page expired. Try again.'];
+        } elseif (($_POST['shown'] ?? '') !== $shift['date'] . ' ' . $shift['key'] || !isset(self::copySources($shift)[is_string($_POST['from'] ?? null) ? $_POST['from'] : ''])) {
+            $_SESSION['copy_flash'] = ['warning', 'The shift changed in another tab. Check the shift, then copy again.'];
+        } elseif (self::readOnly($shift)) {
+            $_SESSION['copy_flash'] = ['error', 'A past shift is read only.'];
+        } else {
+            $from = self::copySources($shift)[$_POST['from']];
+            $done = PlannerService::copyShift($from, $shift);
+            foreach ($done['machines'] as $id) {
+                PlannerActivity::edited($id, 'add', (int) Auth::user()['id'], $shift); // voids a sign-off like any add
+            }
+            $name = 'the ' . $from['label'] . ' of ' . date('M j', strtotime($from['date']));
+            $one = $done['copied'] === 1;
+            $said = $done['copied'] === 0 ? 'Nothing new to copy from ' . $name . '.' : 'Copied ' . $done['copied'] . ($one ? ' run' : ' runs') . ' from ' . $name . '. Check ' . ($one ? 'it' : 'them') . ', then save ' . ($one ? 'its line to put it' : 'each line to put them') . ' on the Board.';
+            $_SESSION['copy_flash'] = $done['failed'] === []
+                ? ['success', $said]
+                : ['warning', $said . ' Not copied on ' . implode(', ', array_unique($done['failed'])) . ': add those runs by hand.'];
+        }
+        redirect('planner');
     }
 
     /** The old machine page address (/planner/machine?code=3S3B): now the Plan page with that machine open (2026-11-28). */
@@ -283,6 +331,23 @@ final class PlannerController
             PlannerActivity::edited((int) $machine['id'], 'add', (int) Auth::user()['id'], $shift);
         }
         json_response($error === null ? ['ok' => true] : ['ok' => false, 'error' => $error], $error === null ? 200 : 422);
+    }
+
+    /** Save Line N / Save all on the Plan (option B, 2026-12-07): {line} = a line name, null = every line; its copied drafts go on the Board. */
+    public static function saveLine(): void
+    {
+        self::guardApi(true);
+        self::guardWritable(); // an earlier date is read only
+        $line = self::body()['line'] ?? null;
+        if ($line !== null && !is_string($line)) {
+            json_response(['ok' => false, 'error' => 'invalid'], 422);
+        }
+        $shift = self::shift();
+        $saved = PlannerService::saveDrafts($shift['date'], $shift['key'], $line === null ? null : mb_substr($line, 0, 60));
+        foreach ($saved as $id) {
+            PlannerActivity::edited($id, 'edit', (int) Auth::user()['id'], $shift); // now on the Board: voids a sign-off like any edit
+        }
+        json_response(['ok' => true, 'machines' => count($saved)]);
     }
 
     /** Sets the status of one run (plan item); an empty status clears it. */

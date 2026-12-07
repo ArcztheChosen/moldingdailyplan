@@ -8,7 +8,7 @@ final class PlannerService
     /** Every machine by line with its plan items for the date (see ScanService::plan). */
     public static function day(string $date, string $shift, bool $all = true): array
     {
-        $plan = ScanService::plan($date, $shift, !$all); // the Plan page shows every run, the Excel only the approved ones
+        $plan = ScanService::plan($date, $shift, !$all, $all); // the Plan page shows every run (drafts too), the Excel only the approved, saved ones
         $waiting = PartApprovals::byMachine('pending');
         $rejected = PartApprovals::byMachine('rejected');
         $lines = [];
@@ -29,6 +29,7 @@ final class PlannerService
                 'critical'  => $i['critical'], // the red star: the CRITICAL status or the ★ Critical button (2026-11-25)
                 'critical_flag' => $i['critical_flag'], // the button alone (plan_items.is_critical), for the edit form
                 'circled'   => $i['circled'], // the Circle button (plan_items.is_circled, migration 038)
+                'draft'     => $i['draft'], // copied by Copy all, not on the Board until its line is saved (migration 042)
                 // not registered for this machine: its status is always 4M (the user, 2026-11-19); null = no part
                 'registered' => $i['part_code'] === null ? null : ScanService::isApproved($row['code'], (string) $i['part_code'], $i['mold']),
                 // not registered: waiting for an admin (pending) or rejected; it is not on the Dashboard, the Scanner or the Excel
@@ -235,6 +236,83 @@ final class PlannerService
         $molds = $all[ScanService::normPart($partCode)] ?? null;
 
         return $molds === null ? null : array_map(fn (array $w) => ['pw' => $w[1], 'rw' => $w[2], 'cavity' => $w[0]], $molds);
+    }
+
+    /**
+     * Copy all (the user, 2026-12-07; any of the 2 shifts before, option A 2026-12-08): the runs of shift $from are added to
+     * shift $to through addItem (same checks, last in each machine's order) as drafts; the planner then edits them. A run
+     * $to already has (markThere) is skipped, so a second press adds nothing.
+     * @param array{date:string,key:string} $from
+     * @param array{date:string,key:string} $to
+     * @return array{copied:int,failed:list<string>,machines:list<int>} failed = machine codes of runs that could not be added
+     */
+    public static function copyShift(array $from, array $to): array
+    {
+        $night = []; // the runs $to already has, per machine code
+        foreach (self::day($to['date'], $to['key'])['lines'] as $line) {
+            foreach ($line['machines'] as $m) {
+                $night[$m['code']] = $m['items'];
+            }
+        }
+        $done = ['copied' => 0, 'failed' => [], 'machines' => []];
+        $draft = Database::connection()->prepare('UPDATE plan_items SET is_draft = 1 WHERE id = ?');
+        foreach (self::day($from['date'], $from['key'])['lines'] as $line) {
+            foreach ($line['machines'] as $m) {
+                $machine = $m['items'] === [] ? null : ScanService::findMachine($m['code']);
+                foreach (self::markThere($m['items'], $night[$m['code']] ?? []) as $i) {
+                    if ($i['there']) {
+                        continue;
+                    }
+                    if ($machine === null || self::addItem($to['date'], $to['key'], $machine, $i['part_code'], $i['target'], $i['kls'], $i['status'], $i['mold'], $i['priority'], (bool) $i['critical_flag'], (bool) $i['circled']) !== null) {
+                        $done['failed'][] = $m['code'];
+                        continue;
+                    }
+                    $draft->execute([self::$lastRunId]); // not on the Board until its line is saved (option B, 2026-12-07)
+                    $done['copied']++;
+                    $done['machines'][(int) $machine['id']] = (int) $machine['id'];
+                }
+            }
+        }
+        $done['machines'] = array_values($done['machines']);
+
+        return $done;
+    }
+
+    /**
+     * Save Line N / Save all (option B, 2026-12-07): the shift's draft runs of one line (null = every line) go on the Board.
+     * @return list<int> the machine ids saved (each counts as an edit of its line)
+     */
+    public static function saveDrafts(string $date, string $shift, ?string $line): array
+    {
+        $db = Database::connection();
+        $sql = 'SELECT DISTINCT p.machine_id FROM plan_items p JOIN ' . ScanService::machinesTable() . ' m ON m.id = p.machine_id JOIN production_lines l ON l.id = m.line_id
+                WHERE p.plan_date = ? AND p.shift = ? AND p.is_draft = 1' . ($line === null ? '' : ' AND l.name = ?');
+        $stmt = $db->prepare($sql);
+        $stmt->execute($line === null ? [$date, $shift] : [$date, $shift, $line]);
+        $machines = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        if ($machines !== []) {
+            $db->prepare('UPDATE plan_items SET is_draft = 0 WHERE plan_date = ? AND shift = ? AND is_draft = 1 AND machine_id IN (' . implode(',', $machines) . ')')
+                ->execute([$date, $shift]); // ids from the query above, ints only
+        }
+
+        return $machines;
+    }
+
+    /** Marks each Day run 'there' when the Night already has it (same part + mold; a status-only run: same status). Counted, so a part planned twice is copied twice. */
+    public static function markThere(array $from, array $to): array
+    {
+        $key = fn (array $i) => $i['part_code'] === null ? 'status ' . $i['status'] : ScanService::normPart((string) $i['part_code']) . ' ' . (int) ltrim(trim((string) $i['mold']), '#');
+        $have = array_count_values(array_map($key, $to));
+
+        return array_map(function (array $i) use ($key, &$have) {
+            $k = $key($i);
+            $i['there'] = ($have[$k] ?? 0) > 0;
+            if ($i['there']) {
+                $have[$k]--;
+            }
+
+            return $i;
+        }, $from);
     }
 
     /** The id of the run addItem saved last in this request (TestData::madeRun). */

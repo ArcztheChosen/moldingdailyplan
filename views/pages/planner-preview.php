@@ -16,7 +16,7 @@
     <div class="preview-zoom" role="group" aria-label="Zoom">
       <span class="text-xs text-muted" id="zoom_value" aria-live="polite"></span>
     </div>
-    <a class="btn btn-outline btn-sm" href="<?= e(url('planner/excel')) ?>" aria-label="Download Excel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Excel</a><?php // like the Plan's Excel button: the icon says download (the user, 2026-11-25) ?>
+    <a class="btn btn-outline btn-sm" href="<?= e(url('planner/excel')) ?>" aria-label="Download .xlsx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>.xlsx</a><?php // like the Plan's Excel button: the icon says download (the user, 2026-11-25) ?>
   </div>
 </div>
 

@@ -19,7 +19,7 @@ Stack: PHP, JavaScript, HTML, hand-written CSS (shadcn-style), MariaDB, on XAMPP
 ## Feature map (current behavior → spec)
 | Area | Spec |
 |---|---|
-| Names, header, nav, footer, login, roles, super / sub admin, Admin of (Planner / Scanner side) | `docs/features/app-frame.md` |
+| Names, header, nav, footer, login, roles, super / sub admin, Admin of (All / Planner / MH / Viewer) | `docs/features/app-frame.md` |
 | Dashboard `/dashboard` + public TV board `/board`, eye view, status legend, Running card (hourglass while no box, MH + IT Operator) | `docs/features/board.md` |
 | Scanner `/scanner`: DELETED 2026-12-04 (the scanner role and accounts stay; they land on the Dashboard) | `docs/archive/scanner-2026-12-04.md` (history only) |
 | Plan `/planner`, machine pages, statuses, 4M approvals, Notes, run order (drag, sort_order) | `docs/features/planner.md` |
@@ -43,7 +43,7 @@ Stack: PHP, JavaScript, HTML, hand-written CSS (shadcn-style), MariaDB, on XAMPP
 - Words in the UI: "Material", never "Resin" (code, routes and tables keep `resin`). "Part Code" (the Excel keeps its row name "CODE"). A difference from the plan is "Different from plan" everywhere (legend, line chip, Running note, Scan history, Scanner; "Same as plan" for the match), never "wrong"; only the alert popup and its voice say "Mismatch" (short when heard) (the user, 2026-11-23).
 - `public/assets/js/modules/line-tabs.js` is imported as `line-tabs.js?v=3` by `dashboard.js` (a static import cannot use `asset()`); bump the number whenever the module changes.
 - Routing: `public/index.php` is the front controller; routes in `routes/web.php` (`'METHOD /path' => [Controller, method]`). Render with `render('pages/x', $data, 'auth'|'app'|'wall')`. Every POST form has `csrf_field()`; JSON POSTs send the CSRF header and are role-checked.
-- Shifts (`app/Core/Shift.php`, `Shift::current()`, `Shift::of`): Day 07:00–19:00, Night 19:00–07:00; a shift belongs to the date it STARTED on (00:00–06:59 = the date before). Each shift has its own plan (`plan_items.shift`, `scan_logs.shift`; `date_scanned` = the shift's date); plans are never copied between shifts. Pages follow the shift running now unless a shift is picked.
+- Shifts (`app/Core/Shift.php`, `Shift::current()`, `Shift::of`): Day 07:00–19:00, Night 19:00–07:00; a shift belongs to the date it STARTED on (00:00–06:59 = the date before). Each shift has its own plan (`plan_items.shift`, `scan_logs.shift`; `date_scanned` = the shift's date); plans are never copied by themselves (only the planner's Copy all, from one of the 2 shifts before). Pages follow the shift running now unless a shift is picked.
 - Page: `http://localhost/moldingdailyplan/` (the base path is found by itself; no folder name in the code). PHP CLI: `C:\xampp\php\php.exe` (not on PATH). Timezone `APP_TIMEZONE` in `.env` (default Asia/Manila).
 
 ## Databases (MariaDB on XAMPP, one server)
