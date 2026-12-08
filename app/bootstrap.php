@@ -14,6 +14,7 @@ require __DIR__ . '/Services/PlannerService.php';
 require __DIR__ . '/Services/Masterlist.php';
 require __DIR__ . '/Services/MasterlistRequests.php';
 require __DIR__ . '/Services/PlanExcel.php';
+require __DIR__ . '/Services/TableExcel.php';
 require __DIR__ . '/Services/AppSettings.php';
 require __DIR__ . '/Services/PartApprovals.php';
 require __DIR__ . '/Services/PlannerActivity.php';

@@ -51,3 +51,9 @@ Who (2026-12-04): every admin except an Admin of Planner (super, sub, All, MH, V
 
 ## Not built (ask first)
 "Plan needs" (Mats of the shift's plan against the pool), warehouse stock (`masterlist.virgin_kg` …), a warning when one sack is used twice (DOMAIN #36).
+
+## History `/stock/history` (the user, 2026-12-08)
+- Rail item History. Same people as the other Stock pages; read only; `molding_movements`.
+- One table, newest first, 10 a page: Time, Material, Form, Action, kg (− red taken away, + green came in, `StockService::sign`), Stock after (`balance_after`), Machine, Sack, By, Note.
+- Filters in the table bar, in the URL: From / To (by the day written, not by shift; first visit the last 7 days; an emptied date = no limit), Action, Form, Machine, and a search of material, sack, By and note (Enter). No auto refresh.
+- "Download Excel" = `/stock/history/excel` with the same filters: EVERY row picked (not only the page) as `Stock history <from> to <to>.xlsx` (`TableExcel`: bold header on top, filter arrows, real dates and numbers, deductions negative).

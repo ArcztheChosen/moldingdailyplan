@@ -4,7 +4,6 @@
 // Requires: $pools, $moves, $shift, $error, $in, $incoming (StockController::index).
 $kg = fn (float $v) => $v == 0.0 ? '—' : number_format($v, 2);
 $sum = fn (string $f) => array_sum(array_column($pools, $f));
-$actions = ['TRANSFER_IN' => 'Transfer in', 'MIX_OUT' => 'Mix out', 'MIX_IN' => 'Mix in', 'LOAD' => 'Load'];
 $count = array_count_values(array_column($moves, 'action'));
 $svg = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 $cards = [ // form => label, sub text, icon
@@ -16,7 +15,7 @@ $now = Shift::current();
 // this page, keeping the picked shift; $to adds ?in= and ?p=
 $picked = isset($_GET['date']) ? ['date' => $shift['date'], 'key' => $shift['key']] : [];
 $link = fn (array $to = []) => url('stock') . (($q = http_build_query($picked + $to)) === '' ? '' : '?' . $q);
-$actionName = fn (string $a) => $actions[$a] ?? ucfirst(strtolower(str_replace('_', ' ', $a)));
+$actionName = StockService::actionName(...);
 ?>
 <div class="teams-page">
 <?php $railActive = 'stock'; require __DIR__ . '/../partials/stock-rail.php'; ?>

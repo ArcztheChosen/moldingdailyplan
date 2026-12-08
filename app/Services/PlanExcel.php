@@ -612,7 +612,7 @@ final class PlanExcel
     }
 
     /** A zip archive of name => content, deflated. Enough of the format for Excel to open it. */
-    private static function zip(array $files): string
+    public static function zip(array $files): string
     {
         $data = '';
         $directory = '';

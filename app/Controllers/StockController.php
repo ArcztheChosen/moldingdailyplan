@@ -63,4 +63,68 @@ final class StockController
             'error'   => $error,
         ], 'app');
     }
+
+    /** GET /stock/history: every movement of a date range as a table (the user, 2026-12-08). Same people as the other Stock pages, read only. */
+    public static function history(): void
+    {
+        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock');
+
+        $f = self::historyFilters();
+        $error = null;
+        try {
+            $history = StockService::history($f, (int) ($_GET['p'] ?? 1));
+            [$actions, $machines] = StockService::historyPicks();
+        } catch (PDOException) {
+            [$history, $actions, $machines, $error] = [['rows' => [], 'total' => 0, 'page' => 1], [], [], 'The movements cannot be read (molding_resin.molding_movements is missing here, or the app has no SELECT on it).'];
+        }
+
+        $app = require __DIR__ . '/../Config/app.php';
+        render('pages/stock-history', [
+            'title'    => 'History | ' . $app['name'],
+            'noindex'  => true,
+            'wide'     => true,
+            'f'        => $f,
+            'history'  => $history,
+            'actions'  => $actions,
+            'machines' => $machines,
+            'error'    => $error,
+        ], 'app');
+    }
+
+    /** GET /stock/history/excel: the rows picked on History, all of them, as an .xlsx file. */
+    public static function historyExcel(): void
+    {
+        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock');
+
+        $f = self::historyFilters();
+        $forms = ['V' => 'Virgin', 'M' => 'Mixed', 'R' => 'Recycled'];
+        $rows = array_map(fn (array $r) => [
+            new DateTimeImmutable($r['at']), $r['name'], $forms[$r['form']] ?? $r['form'], StockService::actionName($r['action']),
+            (StockService::sign($r['action'], $r['note'], $r['kg']) < 0 ? -1 : 1) * abs($r['kg']), $r['left'], $r['machine'], $r['sack'], $r['by'], $r['note'],
+        ], StockService::history($f, null)['rows']);
+        $file = TableExcel::build('History', ['Time' => 17, 'Material' => 42, 'Form' => 10, 'Action' => 14, 'kg' => 11, 'Stock after' => 13, 'Machine' => 12, 'Sack' => 11, 'By' => 26, 'Note' => 70], $rows);
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="Stock history ' . $f['from'] . ' to ' . $f['to'] . '.xlsx"');
+        header('Content-Length: ' . strlen($file));
+        header('Cache-Control: no-store');
+        echo $file;
+        exit;
+    }
+
+    /** The History filters from the URL. First visit: the last 7 days. An emptied date means no limit on that side. */
+    private static function historyFilters(): array
+    {
+        $date = function (string $key, string $default): string {
+            $v = $_GET[$key] ?? $default;
+
+            return is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : '';
+        };
+        $text = fn (string $key, int $max) => mb_substr(trim(is_string($_GET[$key] ?? null) ? $_GET[$key] : ''), 0, $max);
+
+        return [
+            'from' => $date('from', date('Y-m-d', strtotime('-6 days'))), 'to' => $date('to', date('Y-m-d')),
+            'action' => $text('action', 30), 'form' => $text('form', 1), 'machine' => $text('machine', 30), 'q' => $text('q', 60),
+        ];
+    }
 }

@@ -1,9 +1,10 @@
 <?php
-// The Teams rail of the Stock pages (2026-12-04): Board, Stock, Loaded. Requires: $railActive ('stock' | 'loaded'). Icons are hand-written inline SVG.
+// The Teams rail of the Stock pages (2026-12-04): Board, Stock, Loaded, History. Requires: $railActive ('stock' | 'loaded' | 'history'). Icons are hand-written inline SVG.
 $railLinks = [
     'board'  => ['dashboard', 'Board', '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'],
     'stock'  => ['stock', 'Stock', '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'],
     'loaded' => ['stock/loaded', 'Loaded', '<path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'],
+    'history' => ['stock/history', 'History', '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'],
 ];
 ?>
 <nav class="teams-rail" aria-label="Stock pages">

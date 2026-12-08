@@ -15,7 +15,7 @@ if ($boss || ($user['role'] ?? '') === 'admin') {
 } elseif (in_array($user['role'] ?? '', ['mh', 'logistics', 'scanner'], true)) {
     $nav = []; // MH, Logistics and the old scanner account: the Dashboard they land on; MH opens Production stock from the badge menu (2026-12-04)
 }
-if (in_array($page, ['pages/dashboard', 'pages/planner-machine', 'pages/planner-notes', 'pages/planner-preview', 'pages/planner-masterlist','pages/stock', 'pages/stock-loaded'], true)) {
+if (in_array($page, ['pages/dashboard', 'pages/planner-machine', 'pages/planner-notes', 'pages/planner-preview', 'pages/planner-masterlist','pages/stock', 'pages/stock-loaded', 'pages/stock-history'], true)) {
     unset($nav['Dashboard']); // every user: on the Dashboard itself, and the Plan and Stock pages' rail has Board (the user, 2026-11-28; Stock 2026-12-04)
 }
 $accountMenu = $user !== null; // every role opens a menu from the initials badge with Logout; scanner users too since 2026-12-01 (the user: "ilipat mo sa bilog"; was a plain Logout button)

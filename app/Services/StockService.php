@@ -71,6 +71,78 @@ final class StockService
         return $out;
     }
 
+    /** "TRANSFER_IN" as people read it: "Transfer in". */
+    public static function actionName(string $action): string
+    {
+        return ucfirst(strtolower(str_replace('_', ' ', $action)));
+    }
+
+    /**
+     * Stock → History (the user, 2026-12-08): the movements of a date range (by the day written, not by shift), newest
+     * first, narrowed by action, form, machine and a typed text. $pageNo null = every row (the Excel). Read only.
+     * @param array{from:string,to:string,action:string,form:string,machine:string,q:string} $f
+     * @return array{rows:list<array{at:string,action:string,name:string,form:string,kg:float,left:float,sack:?string,machine:?string,by:?string,note:string}>,total:int,page:int}
+     */
+    public static function history(array $f, ?int $pageNo): array
+    {
+        $where = [];
+        $params = [];
+        if ($f['from'] !== '') {
+            $where[] = 'v.created_at >= ?';
+            $params[] = $f['from'] . ' 00:00:00';
+        }
+        if ($f['to'] !== '') {
+            $where[] = 'v.created_at <= ?';
+            $params[] = $f['to'] . ' 23:59:59';
+        }
+        foreach (['action' => 'v.action', 'form' => 'v.form', 'machine' => 'v.machine_code'] as $key => $col) {
+            if ($f[$key] !== '') {
+                $where[] = "$col = ?";
+                $params[] = $f[$key];
+            }
+        }
+        if ($f['q'] !== '') {
+            $like = '%' . addcslashes($f['q'], '%_\\') . '%';
+            $where[] = '(r.partcode LIKE ? OR v.sack_no LIKE ? OR v.employee_name LIKE ? OR v.note LIKE ?)';
+            array_push($params, $like, $like, $like, $like);
+        }
+        $from = ' FROM ' . self::table('molding_movements') . ' v LEFT JOIN ' . self::table('masterlist') . ' r ON r.id = v.resin_id'
+            . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where));
+
+        $db = Database::connection();
+        $stmt = $db->prepare('SELECT COUNT(*)' . $from);
+        $stmt->execute($params);
+        $total = (int) $stmt->fetchColumn();
+        $limit = '';
+        if ($pageNo !== null) {
+            $pageNo = max(1, min($pageNo, (int) ceil($total / self::IN_PAGE)));
+            $limit = ' LIMIT ' . self::IN_PAGE . ' OFFSET ' . ($pageNo - 1) * self::IN_PAGE;
+        }
+        $stmt = $db->prepare('SELECT v.resin_id, v.created_at, v.action, v.form, v.kg, v.balance_after, v.sack_no, v.machine_code, v.employee_name, v.note, r.partcode AS name' . $from . ' ORDER BY v.id DESC' . $limit);
+        $stmt->execute($params);
+        $rows = [];
+        foreach ($stmt as $r) {
+            $rows[] = [
+                'at' => (string) $r['created_at'], 'action' => (string) $r['action'], 'name' => (string) ($r['name'] ?? 'Material ' . $r['resin_id']),
+                'form' => (string) $r['form'], 'kg' => (float) $r['kg'], 'left' => (float) $r['balance_after'], 'sack' => $r['sack_no'] === null ? null : (string) $r['sack_no'],
+                'machine' => $r['machine_code'] === null ? null : (string) $r['machine_code'], 'by' => $r['employee_name'] === null ? null : (string) $r['employee_name'],
+                'note' => (string) ($r['note'] ?? ''),
+            ];
+        }
+
+        return ['rows' => $rows, 'total' => $total, 'page' => $pageNo ?? 1];
+    }
+
+    /** The actions and machines the History dropdowns offer: what the movements hold. @return array{0:list<string>,1:list<string>} */
+    public static function historyPicks(): array
+    {
+        $db = Database::connection();
+        $table = self::table('molding_movements');
+        $list = fn (string $col) => $db->query("SELECT DISTINCT $col FROM $table WHERE $col IS NOT NULL AND $col <> '' ORDER BY $col")->fetchAll(PDO::FETCH_COLUMN);
+
+        return [$list('action'), $list('machine_code')];
+    }
+
     /**
      * What a movement does to the molding area stock (the user, 2026-12-08: the deductions must be seen): 1 adds (_IN),
      * -1 takes away (_OUT, LOAD), else (Adjust) from the "(15.00 → 250.00 kg)" of its note or a negative kg; 0 = not known.

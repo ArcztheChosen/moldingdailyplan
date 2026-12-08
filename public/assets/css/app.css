@@ -1463,3 +1463,11 @@ a.stock-kpi:hover .stock-kpi-icon, a.stock-kpi[aria-current] .stock-kpi-icon { b
   .data-list { flex-direction: row; flex-wrap: wrap; }
   .data-group { width: 100%; }
 }
+
+/* Stock -> History (2026-12-08): the filters in the table bar, the kg colored by what it did to the stock */
+.history-pick { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.history-pick label { display: flex; align-items: center; gap: 0.375rem; }
+.history-pick .input { width: auto; }
+.history-pick input[type="search"] { flex: 1 1 15rem; max-width: 22rem; }
+.stock-table td.is-in { color: var(--success); font-weight: 600; }
+.stock-table td.is-out { color: var(--danger); font-weight: 600; }
