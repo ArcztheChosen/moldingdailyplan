@@ -7,13 +7,20 @@ final class DashboardController
 {
     private const ROLES = ['admin', 'planner', 'mh', 'logistics', 'scanner']; // every role (MH + Logistics 2026-12-04; scanner = the old account)
 
-    public static function index(): void
+    /** GET /dashboard/different: only the machines that are different from the plan, line by line, as the same cards (the user, 2026-12-08). */
+    public static function different(): void
+    {
+        self::index(true);
+    }
+
+    public static function index(bool $diffPage = false): void
     {
         Auth::requireRole(...self::ROLES);
 
         $app = require __DIR__ . '/../Config/app.php';
         render('pages/dashboard', [
-            'title'   => 'Dashboard | ' . $app['name'],
+            'title'   => ($diffPage ? 'Different from plan' : 'Dashboard') . ' | ' . $app['name'],
+            'diffPage' => $diffPage,
             'noindex' => true,
             'script'  => 'dashboard',
             'wide'    => true, // full width like /board (the user, 2026-11-23)

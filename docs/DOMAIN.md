@@ -115,6 +115,7 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 - **Production stock**: a pressed Virgin / Recycled / Mixed card lists what came in; Movements show what is taken away and the stock after; the pools columns are dropdowns.
 - **Stock → Preview** (the user): the Plan's own Sheet preview, view and download only, and only once the plan is verified ("kapag hindi Verified hindi makikita").
 - **PLANNED BY look** (the user, option D): gray title beside line 1 (not black), big line numbers, wider boxes; a long name is the given names + the surname's first letter ("Jhon Mark M").
+- **Different from plan page** (the user, option C): pressing the box opens a page with a count per line and the different machines as the same cards as the Dashboard.
 
 ## What the planner's Excel looks like
 

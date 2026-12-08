@@ -42,6 +42,9 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
 <?php endforeach; ?>
       </nav>
 <?php endif; ?>
+<?php if (!empty($diffPage)): // Different from plan: the way back sits beside the bell (the user, 2026-12-08); dashboard.js keeps its ?shift= ?>
+      <a class="btn btn-ghost btn-sm" id="diff_back" href="<?= e(url('dashboard')) ?>" aria-label="Back to Dashboard">← <span class="back-word">Dashboard</span></a>
+<?php endif; ?>
 <?php if (!empty($bell)): // the Dashboard: a bell with a red dot when a machine is not the same as the plan (dashboard.js renderAlerts; in the navbar, the user, 2026-11-23) ?>
       <div class="bell-wrap">
         <button class="btn btn-ghost btn-sm bell" type="button" id="alert_bell" aria-haspopup="true" aria-expanded="false" aria-controls="alert_menu" aria-label="No alerts">

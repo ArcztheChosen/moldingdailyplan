@@ -5,17 +5,25 @@
     <div>
 <?php if (!empty($allLines)): // /board: no visible title, so the board starts higher (the user, 2026-11-18); the header says "Machine board" ?>
       <h1 class="sr-only">Machine board</h1>
+<?php elseif (!empty($diffPage)): // the machines different from the plan (option C, the user 2026-12-08); dashboard.js draws only those ?>
+      <h1 class="page-title">Different from plan</h1>
 <?php else: ?>
       <h1 class="page-title">Dashboard</h1>
 <?php endif; ?>
       <p class="page-date text-sm text-muted" id="page_day"><?= e(Shift::current()['title']) ?></p>
     </div>
     <div class="board-head-pills"><?php // every line's "different from plan" in one pill, left of Live (the user 2026-11-28) ?>
+<?php if (!empty($allLines)): // /board is public: its box opens nothing ?>
       <span class="diff-pill is-same text-xs" id="board_same" hidden></span>
       <span class="diff-pill text-xs" id="board_diff" hidden></span>
+<?php elseif (empty($diffPage)): ?>
+      <span class="diff-pill is-same text-xs" id="board_same" hidden></span>
+      <a class="diff-pill text-xs" id="board_diff" href="<?= e(url('dashboard/different')) ?>" title="See these machines" hidden></a>
+<?php endif; ?>
       <span class="live live-pill text-xs" id="board_updated"></span>
     </div>
   </div>
+<?php if (empty($diffPage)): // the Different from plan page has no legend, date box or Alert history (the user, 2026-12-08) ?>
   <div class="board-head-row board-head-tools">
     <div class="board-keys">
     <p class="board-key" role="group" aria-label="Legend"><?php // what the marks on the Running rows mean, once (the user, 2026-11-20) ?><?php // option C (the user, 2026-11-23): a "Legend" label, each mark in a small tinted circle, shorter words ?><span class="board-key-label">Legend</span><span><b class="run-mark is-ok">✓</b> Same as plan</span><span><b class="run-mark is-x">✗</b> Different from plan</span><span><b class="run-mark is-q">?</b> No plan</span><span><b class="run-mark is-wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg></b> Waiting</span></p>
@@ -27,6 +35,7 @@
       <button class="btn btn-outline btn-sm history-btn" type="button" id="history_btn" aria-controls="history_panel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg> Alert history <b class="history-count" hidden></b></button>
     </div>
   </div>
+<?php endif; ?>
 </div>
 
 <aside class="history-panel" id="history_panel" aria-label="Alert history" hidden><?php // the shift's alerts, a side panel at the right (option A, the user 2026-11-23); filled by dashboard.js renderHistory ?>
@@ -38,7 +47,7 @@
 <?php $test = TestData::bannerText(Shift::current()); // filled again by dashboard.js with every refresh (board data `test`) ?>
 <p class="test-banner" id="test_banner" role="status"<?= $test === null ? ' hidden' : '' ?>><b id="test_banner_text"><?= e($test ?? '') ?></b><span>Clear it in Settings → Test data.</span></p>
 
-<section class="board" id="board"<?= !empty($allLines) ? ' data-all' : '' ?><?= AppSettings::on('board_card_view') ? ' data-card-view' : '' ?> aria-label="Machines today" data-board-url="<?= e($boardUrl ?? url('dashboard/board')) ?>">
+<section class="board" id="board"<?= !empty($allLines) ? ' data-all' : '' ?><?= !empty($diffPage) ? ' data-diff' : '' ?><?= AppSettings::on('board_card_view') ? ' data-card-view' : '' ?> aria-label="Machines today" data-board-url="<?= e($boardUrl ?? url('dashboard/board')) ?>">
   <div id="board_lines"><?php $chips = !empty($allLines) ? 2 : 4; $tabs = empty($allLines); $shape = 'cards'; require __DIR__ . '/../components/skeleton.php'; ?></div>
 </section>
 

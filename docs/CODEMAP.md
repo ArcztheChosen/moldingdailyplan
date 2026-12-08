@@ -18,6 +18,7 @@ JS never hardcodes a URL: each page puts its endpoints on its root element as `d
 | `GET /stock/loaded` | `StockController::loaded` (admins; `?date=&key=`) | `StockService::loads` | `stock-loaded.php` (rail `partials/stock-rail.php`) | `stock-loaded.js` (Line dropdown + search + paging, `modules/table-pager.js`) |
 | `POST /logout` | `AuthController::logout` | `Auth::logout` | — | — |
 | `GET /dashboard` | `DashboardController::index` | — | `dashboard.php` (layout `app`, `wide` = full width) | `dashboard.js` |
+| `GET /dashboard/different` | `DashboardController::different` (-> `index(true)`; `?shift=`) | — (data from `/dashboard/board`) | `dashboard.php` (`data-diff`) | `dashboard.js` `renderDifferent` | Only the machines different from the plan, by line (2026-12-08). |
 | `GET /dashboard/board` | `DashboardController::board` | `ScanService::board($shift)` | JSON | `dashboard.js` `loadBoard`; `planner-machine.js` `loadBell`, `ringBell` (3 rings on a new alert, 2026-12-01) (its `alerts`) |
 | `GET /board` | `DashboardController::publicIndex` | — | `dashboard.php` (layout `wall`, `data-all`) | `dashboard.js` |
 | `GET /board/data` | `DashboardController::publicBoard` | `ScanService::board($shift)` | JSON | `dashboard.js` `loadBoard` |

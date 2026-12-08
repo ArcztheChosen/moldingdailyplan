@@ -4,6 +4,7 @@ import { pickLine, renderLineTabs } from './modules/line-tabs.js?v=3'; // shortc
 
 const board = document.querySelector('#board');
 const ALL_LINES = board.hasAttribute('data-all'); // /board: every line stacked, no tabs (the user, 2026-11-20)
+const DIFF = board.hasAttribute('data-diff'); // /dashboard/different: only the machines different from the plan (2026-12-08)
 const LINE_KEY = 'plan_board_dashboard_line'; // the Dashboard's remembered tab
 const boardLines = document.querySelector('#board_lines');
 const boardUpdated = document.querySelector('#board_updated');
@@ -567,7 +568,7 @@ function renderLine(line) {
   const head = section;
   if (ALL_LINES) el('h2', 'board-line-name', line.name, head); // no tab says which line it is
   const count = countsOf(line);
-  const totals = el('div', 'board-sum', undefined, head); // the line in four colored numbers
+  const totals = el('div', 'board-sum', undefined, DIFF ? undefined : head); // the line in four colored numbers (the Different page has its own line boxes)
   if (WALL) { // /board: only how many machines the line has, no OK / WRONG / No plan (the user, 2026-11-18)
     const tile = el('div', 'board-sum-tile', undefined, totals);
     el('b', undefined, String(line.machines.length), tile);
@@ -1036,9 +1037,32 @@ document.addEventListener('click', (e) => { // a click outside closes the bell's
 const isSame = (m) => !(WALL ? wallWrong(m) : m.status === 'wrong')
   && (m.status === 'ok' || m.items.some((i) => i.scan === 'ok' || (i.run_scan && !i.run_scan.why)));
 
+// The Different from plan page (option C, the user 2026-12-08): one box per line with how many differ, then the picked
+// line's different machines as the same Plan + Running cards as the Dashboard. First shown: the first line with any.
+function renderDifferent(lines) {
+  const counts = lines.map((l) => countsOf(l).wrong);
+  if (!lines.some((l) => l.name === selected)) selected = (lines.find((l, i) => counts[i]) ?? lines[0])?.name;
+  const bar = el('div', 'diff-lines', undefined, boardLines);
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Lines');
+  lines.forEach((l, i) => {
+    const button = el('button', 'diff-line', l.name, bar);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(l.name === selected));
+    el('b', counts[i] ? 'is-bad' : undefined, String(counts[i]), button);
+    button.addEventListener('click', () => { selected = l.name; renderBoard(); });
+  });
+  const line = lines.find((l) => l.name === selected);
+  if (!line) return;
+  const machines = line.machines.filter(wallWrong);
+  if (machines.length) renderLine({ ...line, machines });
+  else el('p', 'text-sm text-muted', `No machine on ${line.name} is different from the plan.`, boardLines);
+}
+
 // One header box: the big number and its words; above 0 it lights up (data-status).
 function drawPill(selector, count, mark, words, status) {
   const pill = document.querySelector(selector);
+  if (!pill) return; // the Different from plan page has no header boxes
   pill.hidden = false;
   pill.textContent = '';
   const num = document.createElement('strong');
@@ -1054,7 +1078,9 @@ function renderBoard() {
   const keepY = window.scrollY;
   boardLines.textContent = '';
   const lines = boardData.lines;
-  if (ALL_LINES) {
+  if (DIFF) {
+    renderDifferent(lines);
+  } else if (ALL_LINES) {
     lines.forEach(renderLine); // /board: every line one under the other, no tabs (the user, 2026-11-20)
   } else { // Dashboard: one tab per line
     selected = pickLine(lines.map((l) => l.name), selected, LINE_KEY);
@@ -1076,6 +1102,9 @@ function renderBoard() {
     const wrong = boardData.lines.reduce((sum, l) => sum + countsOf(l).wrong, 0);
     drawPill('#board_same', machines.filter(isSame).length, '✓', 'same as plan', 'ok');
     drawPill('#board_diff', wrong, '✗', 'different from plan', 'wrong');
+    // the box and the way back keep a picked past shift
+    const picked = boardData.live === false ? `?shift=${encodeURIComponent(boardData.shift)}` : '';
+    document.querySelectorAll('a#board_diff, #diff_back').forEach((a) => { a.href = a.getAttribute('href').split('?')[0] + picked; });
   }
   if (boardData.live === false) {
     boardUpdated.dataset.past = '';
@@ -1201,7 +1230,7 @@ let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(equalize, 150); });
 
 // The date picker and Day/Night (Dashboard only): viewing = "2026-11-16 night", or '' for the shift running now.
-let viewing = '';
+let viewing = new URLSearchParams(window.location.search).get('shift') ?? ''; // the shift carried between the Dashboard and the Different page
 const pickDate = document.querySelector('#pick_date');
 const pickKey = document.querySelector('#pick_key');
 function pickShift() {

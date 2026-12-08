@@ -7,6 +7,7 @@ return [
     'GET /'          => [AuthController::class, 'showLogin'],
     'POST /'         => [AuthController::class, 'login'],
     'GET /dashboard'       => [DashboardController::class, 'index'],
+    'GET /dashboard/different' => [DashboardController::class, 'different'], // 2026-12-08
     'GET /dashboard/board' => [DashboardController::class, 'board'],
     'GET /settings'        => [SettingsController::class, 'index'], // super admin only
     'POST /settings'       => [SettingsController::class, 'save'],
