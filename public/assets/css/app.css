@@ -1455,6 +1455,7 @@ a.stock-kpi:hover .stock-kpi-icon, a.stock-kpi[aria-current] .stock-kpi-icon { b
 .data-scroll { overflow-x: auto; }
 .data-editing td { background: color-mix(in srgb, var(--brand) 6%, transparent); }
 .data-editing .input { width: 100%; min-width: 5rem; }
+.data-editing textarea.input { height: auto; min-width: 14rem; }
 .data-save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem 0.75rem; border-top: 1px solid var(--border); }
 .data-note { margin: 0; padding: 0.625rem 0.75rem; border-top: 1px solid var(--border); }
 @media (max-width: 899px) {

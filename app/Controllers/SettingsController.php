@@ -79,7 +79,7 @@ final class SettingsController
         } elseif ($tab === 'data') {
             $data['d'] = DataBrowser::view($_GET);
             $data['menu'] = DataBrowser::menu();
-            $data['edit'] = isset($_GET['edit']) ? max(0, (int) $_GET['edit']) : null;
+            $data['edit'] = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : null;
             $data['dataError'] = $_SESSION['data_error'] ?? null;
             unset($_SESSION['data_error']);
         } elseif ($tab === 'test') {
@@ -119,19 +119,23 @@ final class SettingsController
         self::back('general', 'saved');
     }
 
-    /** Data: add or change a machine (super admin only). */
+    /** Data: change a row of a table, or add a machine (super admin only). */
     public static function saveData(): void
     {
         self::guardPost('data'); // only the super admin has this tab
-        $id = max(0, (int) ($_POST['id'] ?? 0));
-        $error = DataBrowser::saveMachine($id, $_POST);
-        parse_str((string) ($_POST['back'] ?? ''), $back); // the search and page it was saved from
-        $back = array_filter(array_intersect_key($back, ['q' => 1, 'page' => 1]), 'is_string');
+        $key = (string) ($_POST['t'] ?? '');
+        $row = (string) ($_POST['row'] ?? '');
+        $values = (array) ($_POST['v'] ?? []);
+        $error = $row === 'new'
+            ? ($key === 'machines' ? DataBrowser::addMachine($values) : 'Rows are added to machines only.')
+            : DataBrowser::saveRow($key, $row, $values, (array) ($_POST['was'] ?? []), (int) Auth::user()['id']);
+        parse_str((string) ($_POST['back'] ?? ''), $back); // the search, filters and page it was saved from
+        $back = array_intersect_key($back, ['q' => 1, 'sort' => 1, 'dir' => 1, 'f' => 1, 'page' => 1]);
         if ($error !== null) {
             $_SESSION['data_error'] = $error;
-            $back['edit'] = $id;
+            $back['edit'] = $row;
         }
-        redirect('settings?' . http_build_query(['tab' => 'data', 't' => 'machines'] + $back + ($error === null ? ['msg' => 'saved'] : [])));
+        redirect('settings?' . http_build_query(['tab' => 'data', 't' => $key] + $back + ($error === null ? ['msg' => 'saved'] : [])));
     }
 
     public static function addUser(): void

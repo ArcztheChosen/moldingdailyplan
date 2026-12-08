@@ -1,35 +1,48 @@
 <?php
 // Settings -> Data (layout A): the tables on the left, the picked one on the right. $d = DataBrowser::view, $menu, $edit
-// (the row being edited: an id, 0 = a new one, null = none), $dataError. Uses $pager of settings.php.
+// (the row being changed: its key, 'new' = a new machine, null = none), $dataError. Uses $pager of settings.php.
 $pageNo = $d['pageNo']; // $pager reads it
-$link = function (array $change = []) use ($d): string {
-    $query = ['tab' => 'data', 't' => $d['key'], 'q' => $d['q'], 'sort' => $d['sort'], 'dir' => $d['sort'] === null ? null : $d['dir'], 'f' => $d['filters'], 'page' => $d['pageNo']];
-    $query = array_filter(array_merge($query, $change), fn ($v) => $v !== null && $v !== '' && $v !== []);
+$state = ['q' => $d['q'], 'sort' => $d['sort'], 'dir' => $d['sort'] === null ? null : $d['dir'], 'f' => $d['filters'], 'page' => $d['pageNo']];
+$link = function (array $change = []) use ($d, $state): string {
+    $query = array_filter(array_merge(['tab' => 'data', 't' => $d['key']], $state, $change), fn ($v) => $v !== null && $v !== '' && $v !== []);
 
     return url('settings?' . http_build_query($query));
 };
-$canEdit = $d['group'] === 'edit' && $d['error'] === null;
+$canEdit = $d['error'] === null && $d['editable'] !== [];
+$canAdd = $canEdit && $d['key'] === 'machines';
+$editing = false; // true once the row of $edit is on this page
 $show = function (string $col, $value) use ($d): string {
     $text = $d['lookups'][$col][$value ?? ''] ?? $value;
 
     return (string) $text === '' ? '—' : (string) $text;
 };
-// the inputs of the row being added or changed; they belong to the form under the table
-$inputs = function (?array $row) use ($d): void {
+// the cells of the row being added or changed; their inputs belong to the form under the table
+$inputs = function (?array $row) use ($d, $show): void {
     foreach ($d['columns'] as $col => [$heading]) {
         echo '<td data-label="' . e($heading) . '">';
-        if ($col === 'code') {
-            echo $row === null ? '<input class="input" form="data_row" name="code" maxlength="30" required autofocus aria-label="Code">' : e((string) $row['code']);
-        } elseif ($col === 'sort_order') {
-            echo '<input class="input" form="data_row" type="number" name="sort_order" min="0" max="65535" required value="' . (int) ($row['sort_order'] ?? 0) . '" aria-label="Order">';
+        if ($row !== null && !in_array($col, $d['editable'], true)) {
+            echo e($show($col, $row[$col]));
         } else {
-            $options = DataBrowser::lookup($col === 'line_id' ? 'lines' : 'yesno');
-            $now = $row[$col] ?? ($col === 'is_active' ? 1 : '');
-            echo '<select class="input" form="data_row" name="' . e($col) . '" aria-label="' . e($heading) . '">';
-            foreach ($options as $value => $name) {
-                echo '<option value="' . e((string) $value) . '"' . ((string) $value === (string) $now ? ' selected' : '') . '>' . e((string) $name) . '</option>';
+            $now = $row === null ? ($col === 'is_active' ? '1' : '') : (string) $row[$col];
+            $name = 'form="data_row" name="v[' . e($col) . ']" aria-label="' . e($heading) . '"';
+            if (isset($d['choices'][$col])) {
+                echo '<select class="input" ' . $name . '>';
+                $options = $d['choices'][$col];
+                if ($row !== null && !isset($options[$now])) {
+                    $options = [$now => $now === '' ? '—' : $now] + $options; // what the row has stays until another is picked
+                }
+                foreach ($options as $value => $label) {
+                    echo '<option value="' . e((string) $value) . '"' . ((string) $value === $now ? ' selected' : '') . '>' . e((string) $label) . '</option>';
+                }
+                echo '</select>';
+            } elseif (str_contains($now, "\n") || mb_strlen($now) > 60) {
+                echo '<textarea class="input" rows="3" ' . $name . ">\n" . e($now) . '</textarea>';
+            } else {
+                echo '<input class="input" ' . $name . ' value="' . e($now) . '"' . ($row === null ? ' required' : '') . '>';
             }
-            echo '</select>';
+            if ($row !== null) {
+                echo '<input type="hidden" form="data_row" name="was[' . e($col) . ']" value="' . e($now) . '">';
+            }
         }
         echo '</td>';
     }
@@ -64,8 +77,8 @@ $inputs = function (?array $row) use ($d): void {
 <?php if ($d['q'] !== '' || $d['filters'] !== [] || $d['sort'] !== null): ?>
         <a class="btn btn-ghost btn-sm" href="<?= e(url('settings?tab=data&t=' . $d['key'])) ?>">Clear filters</a>
 <?php endif; ?>
-<?php if ($canEdit): ?>
-        <a class="btn btn-outline btn-sm" href="<?= e($link(['edit' => 0])) ?>">Add</a>
+<?php if ($canAdd): ?>
+        <a class="btn btn-outline btn-sm" href="<?= e($link(['edit' => 'new'])) ?>">Add</a>
 <?php endif; ?>
 <?php if ($d['page'] !== null): ?>
         <a class="btn btn-outline btn-sm" href="<?= e(url($d['page'])) ?>">Edit on its page</a>
@@ -103,11 +116,13 @@ $inputs = function (?array $row) use ($d): void {
 <?php endif; ?>
         </tr></thead>
         <tbody>
-<?php if ($canEdit && $edit === 0): ?>
+<?php if ($canAdd && $edit === 'new'): ?>
           <tr class="data-editing"><?php $inputs(null); ?><td></td></tr>
 <?php endif; ?>
 <?php foreach ($d['rows'] as $row): ?>
-<?php if ($canEdit && $edit === (int) $row['id']): ?>
+<?php $id = $canEdit ? DataBrowser::rowId($row, $d['keys']) : null; ?>
+<?php if ($canEdit && $edit === $id): ?>
+<?php $editing = true; ?>
           <tr class="data-editing"><?php $inputs($row); ?><td></td></tr>
 <?php else: ?>
           <tr>
@@ -115,25 +130,26 @@ $inputs = function (?array $row) use ($d): void {
             <td data-label="<?= e($heading) ?>"><?= e($show($col, $row[$col])) ?></td>
 <?php endforeach; ?>
 <?php if ($canEdit): ?>
-            <td><a href="<?= e($link(['edit' => (int) $row['id']])) ?>" aria-label="Edit <?= e((string) $row['code']) ?>">Edit</a></td>
+            <td><a href="<?= e($link(['edit' => $id])) ?>" aria-label="Edit <?= e($show(array_key_first($d['columns']), $row[array_key_first($d['columns'])])) ?>">Edit</a></td>
 <?php endif; ?>
           </tr>
 <?php endif; ?>
 <?php endforeach; ?>
-<?php if ($d['rows'] === [] && $edit !== 0): ?>
+<?php if ($d['rows'] === [] && $edit !== 'new'): ?>
           <tr><td colspan="<?= count($d['columns']) + ($canEdit ? 1 : 0) ?>" class="text-muted">Nothing found.</td></tr>
 <?php endif; ?>
         </tbody>
       </table>
       </div>
-<?php if ($canEdit && $edit !== null): ?>
+<?php if (($canAdd && $edit === 'new') || $editing): ?>
       <form class="data-save" id="data_row" method="post" action="<?= e(url('settings/data/save')) ?>">
         <?= csrf_field() ?>
-        <input type="hidden" name="id" value="<?= (int) $edit ?>">
-        <input type="hidden" name="back" value="<?= e(http_build_query(array_filter(['q' => $d['q'], 'page' => $d['pageNo']]))) ?>">
-        <button class="btn btn-sm" type="submit">Save machine</button>
+        <input type="hidden" name="t" value="<?= e($d['key']) ?>">
+        <input type="hidden" name="row" value="<?= e((string) $edit) ?>">
+        <input type="hidden" name="back" value="<?= e(http_build_query($state)) ?>">
+        <button class="btn btn-sm" type="submit">Save</button>
         <a class="btn btn-ghost btn-sm" href="<?= e($link()) ?>">Cancel</a>
-        <span class="text-xs text-muted"><?= $edit === 0 ? 'Check the code well: it cannot be changed after saving.' : 'The code stays. Active "No" takes the machine off the Plan and the Dashboard.' ?></span>
+        <span class="text-xs text-muted"><?= $edit === 'new' ? 'Check the code well: it cannot be changed after saving.' : ($d['group'] === 'view' ? 'A record the system or another system wrote: your change goes straight to the database, with no history.' : 'Goes straight to the database.') ?></span>
       </form>
 <?php endif; ?>
 <?php endif; ?>

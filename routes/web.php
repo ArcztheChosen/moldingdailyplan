@@ -10,7 +10,7 @@ return [
     'GET /dashboard/board' => [DashboardController::class, 'board'],
     'GET /settings'        => [SettingsController::class, 'index'], // super admin only
     'POST /settings'       => [SettingsController::class, 'save'],
-    'POST /settings/data/save'    => [SettingsController::class, 'saveData'], // Data: machines (2026-12-08)
+    'POST /settings/data/save'    => [SettingsController::class, 'saveData'], // Data: a row of any table (2026-12-08)
     'POST /settings/users/add'    => [SettingsController::class, 'addUser'],
     'POST /settings/approvals/decide' => [SettingsController::class, 'decideApproval'],
     'POST /settings/approvals/masterlist' => [SettingsController::class, 'decideMasterlist'], // material changes from the Masterlist (2026-12-04)
