@@ -26,6 +26,12 @@ function json_response(array $data, int $status = 200): never
 }
 
 /** Hidden CSRF field for every POST form. */
+/** A person's initials and name in a table cell (the Settings and Stock tables), "—" for nobody. */
+function who_badge(?string $name): string
+{
+    return (string) $name === '' ? '—' : '<span class="who"><span class="who-initials" aria-hidden="true">' . e(PlannerActivity::initials($name)) . '</span>' . e($name) . '</span>';
+}
+
 function csrf_field(): string
 {
     return '<input type="hidden" name="_token" value="' . e(Auth::csrfToken()) . '">';

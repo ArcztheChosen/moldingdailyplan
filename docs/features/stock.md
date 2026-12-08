@@ -16,9 +16,25 @@ Who (2026-12-04): every admin except an Admin of Planner (super, sub, All, MH, V
 - The table is missing here (or no SELECT): a red alert on the page, empty lists.
 
 ## Layout (`views/pages/stock.php`, CSS `.stock-*` in `app.css`, `public/assets/js/stock.js`)
-- Rail (Board, Stock, Loaded: `views/partials/stock-rail.php`; its own, not the Plan rail) | stock panel | Movements panel (right; under the stock below 1100px).
-- Stock panel: title "Production stock", Refresh with an icon (reloads the page), three cards Virgin / Recycled / Mixed (kg totals, gray icon tiles), a search that filters the rows in the page (every word must match: material name or type), the "Production pools · N materials" table: Material, Type, Virgin kg, Recycled kg, Mixed kg, Total kg ("—" for 0).
-- Movements panel: date + Day/Night, loaded as soon as one changes, no Show button (the user 2026-12-04; GET `?date=&key=`, `Shift::pick`: today or earlier, or the next shift), "Movements · Dec 4 Day", counts per action, then one line per row: time + action (Transfer in, Mix out, Mix in, Load), material · form · kg (→ machine for a Load), sack number (or the note when there is none) · the MH name; the full note on hover.
+- Rail (Board, Stock, Loaded: `views/partials/stock-rail.php`; its own, not the Plan rail) | stock panel, with the Movements panel under it at full width (the user 2026-12-08, at every screen width). In a wide panel a movement is one line: label, material, sack · MH.
+- Stock panel: title "Production stock", Refresh with an icon (reloads the page), three cards Virgin / Recycled / Mixed (kg totals, gray icon tiles; pressing one shows what came in, below), a search that filters the rows in the page (every word must match: material name or type), the "Production pools · N materials" table: Material, Type, Virgin kg, Recycled kg, Mixed kg, Total kg ("—" for 0).
+- Movements panel: date + Day/Night, loaded as soon as one changes, no Show button (the user 2026-12-04; GET `?date=&key=`, `Shift::pick`: today or earlier, or the next shift), Layout (a clean feed, option A, the user 2026-12-08): "Movements", then one row with the Machine and Material selects, date and shift (left aligned; they wrap on a phone), then a chip per action with its count, then one row per movement: time | a colored label (green came in, blue Load / Mix out, amber the rest; → machine for a Load), material, sack · MH | kg and form on the right; the full note on hover. The kg shows what it does to the area's stock (`StockService::sign`): green + for an `_IN`, red − for a Load or Mix out; an Adjust follows the "(before → after kg)" of its note (or a negative kg), unsigned when neither says. Under the kg: "Virgin stock after: X kg" (Mixed / Recycled by the row's form; the user did not understand a bare "Left") = the row's `balance_after`, the kg of that material + form right after the movement (the user 2026-12-08), not the pool now. Pressing a count chip lists only that action (again: all); the refresh keeps it.
+
+## Tables (the Settings look, the user 2026-12-08)
+- Both pages: `.card history table-card`, a bar on top (title or filters left, "1–10 of N ‹ 1 ›" right), gray header, 10 rows a page, initials before the MH name (`who_badge`). The Movements panel is a list, not a table.
+- Pools and Loaded page in the browser (`public/assets/js/modules/table-pager.js`): a search or Line change goes back to page 1, the minute refresh keeps the page. Coming in pages on the server.
+
+- On Loaded the Date and Day/Night pickers sit first in the table bar (Refresh stays in the page header). On Production stock they stay in the Movements panel, which is all they change.
+
+- Pools column names are dropdowns (the user 2026-12-08; a native select over each name). Material / Type: All or one value. A kg column: Normal order (by name), Highest first, Lowest first (empty last) or Hide empty. One sort at a time; filters combine with each other and the search, over all materials, and the pager follows. A used column turns blue (↓ ↑ ✓); "Clear filters" resets the dropdowns. The minute refresh keeps them; on a phone the names are a line above the cards.
+
+## Coming in (a pressed card; option A, the user 2026-12-08)
+- Virgin, Recycled and Mixed are links (`?in=V|R|M`). The pressed card stays in the hover look (gray, no dark border); the search and the pools table give way to "Coming in · <form>". Pressing the card again, or "Show all materials", goes back.
+- Rows (`StockService::incoming`): `molding_movements` of that form whose action ends in `_IN` (Transfer in, Mix in), all dates, newest first, 10 a page (`&p=`, the Settings `.table-card` look). Mix out and Load are not listed.
+- Columns: Date, From, Material, kg, Sack, MH; the note on hover. The date / shift picker changes only the Movements panel.
+- A form with no `_IN` row in the ledger shows "Nothing recorded as coming in", even with kg on its card: the cards read `molding_pool`, and the ledger does not log every change of it (on 2026-12-07 it had no R rows).
+
+- Under the date / shift pickers: "All machines" and "All materials" selects (the user 2026-12-08; the material name, since a movement has no part). They list what moved in the shift and filter the feed together, in the page; a picked machine leaves only its Loads. The count chips stay the whole shift's; the minute refresh keeps the picks.
 
 ## Loaded (`/stock/loaded`, option C3, the user 2026-12-04)
 - Rail item under Stock (`views/partials/stock-rail.php`: Board, Stock, Loaded; shared by both pages). Same people as above.
@@ -30,7 +46,7 @@ Who (2026-12-04): every admin except an Admin of Planner (super, sub, All, MH, V
 
 ## Auto refresh (the user 2026-12-04: "1m, hindi mabigat sa browser")
 - Every 60 s the page fetches itself once and swaps only some parts, so the search, the Line dropdown and the scroll stay; nothing runs while the tab is hidden, and a logged-out answer (redirect) is ignored.
-- Production stock: the cards, the pools count + rows and the Movements panel, on any shift (the pools are the stock now); skipped while the date / shift picker has focus.
+- Production stock: the cards, the pools count + rows (or the Coming in list) and the Movements panel, on any shift (the pools are the stock now); skipped while the date / shift picker has focus.
 - Loaded: the cards and the rows, only on the shift running now (`data-live`); a past shift does not change.
 
 ## Not built (ask first)

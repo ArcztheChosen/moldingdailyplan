@@ -1,36 +1,114 @@
 // Production stock (2026-12-04): the search filters the material rows in the page (no request); the shift picker loads by itself;
 // every minute the cards, the pools and the Movements panel are fetched again (the pools are the stock NOW, so on any shift).
+import { tablePager } from './modules/table-pager.js?v=1'; // bump ?v= when the module changes
+
 const search = document.querySelector('#stock_search');
 const none = document.querySelector('#stock_none');
 
-function filter() {
-  const rows = [...document.querySelectorAll('#stock_rows tr')];
-  const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  let shown = 0;
-  for (const tr of rows) {
-    tr.hidden = !words.every((w) => tr.textContent.toLowerCase().includes(w));
-    shown += tr.hidden ? 0 : 1;
+// The column names are dropdowns: Material / Type show one value, a kg column sorts or hides its empty (0) rows.
+const picks = [...document.querySelectorAll('.th-pick select')];
+const clear = document.querySelector('#stock_clear');
+const cellText = (tr, s) => tr.cells[s.dataset.col].textContent.trim();
+const cellKg = (tr, s) => Number(tr.cells[s.dataset.col].dataset.v);
+
+const matches = (tr) => search.value.trim().toLowerCase().split(/\s+/).every((w) => tr.textContent.toLowerCase().includes(w))
+  && picks.every((s) => {
+    if (s.dataset.kind === 'text') return s.value === '' || cellText(tr, s) === s.value;
+    return s.value !== 'has' || cellKg(tr, s) !== 0;
+  });
+
+// Fills Material / Type from all the rows and puts the rows in the picked order (empty kg last, like Excel's blanks).
+function arrange() {
+  if (!search) return;
+  const body = document.querySelector('#stock_rows');
+  const rows = [...body.rows];
+  rows.forEach((tr, i) => { tr.dataset.i ??= i; }); // the order the server sent: by name
+  for (const s of picks.filter((p) => p.dataset.kind === 'text')) {
+    const { value } = s;
+    const options = new Set(rows.map((tr) => cellText(tr, s)).filter(Boolean));
+    if (value) options.add(value); // the pick stays even when it left the pool
+    s.replaceChildren(new Option('All', ''), ...[...options].sort((a, b) => a.localeCompare(b)).map((o) => new Option(o)));
+    s.value = value;
   }
-  none.textContent = rows.length ? 'No material matches the search.' : 'No material in the molding area.';
-  none.hidden = rows.length > 0 && shown > 0;
+  const sort = picks.find((s) => s.value === 'asc' || s.value === 'desc');
+  const bySort = (a, b) => (cellKg(a, sort) === 0) - (cellKg(b, sort) === 0) || (cellKg(a, sort) - cellKg(b, sort)) * (sort.value === 'asc' ? 1 : -1);
+  body.append(...rows.sort((a, b) => (sort ? bySort(a, b) : 0) || a.dataset.i - b.dataset.i));
+  for (const s of picks) s.closest('th').dataset.on = s.value && (s.dataset.kind === 'text' ? 'only' : s.value);
+  clear.hidden = !picks.some((s) => s.value);
+}
+// null when a card is pressed: the incoming list has no search and is paged by the server
+const pager = search && tablePager(document.querySelector('#stock_pager'), '#stock_rows tr', matches);
+
+function filter(toFirstPage = false) {
+  if (!pager) return;
+  const { total, matches: shown } = toFirstPage ? pager.reset() : pager.draw();
+  none.textContent = total ? 'No material matches.' : 'No material in the molding area.';
+  none.hidden = shown > 0;
+}
+
+// Machine + Material above the Movements feed; the panel is swapped by refresh(), so the elements are looked up each time.
+function filterMoves() {
+  const machine = document.querySelector('#move_machine')?.value ?? '';
+  const name = document.querySelector('#move_name')?.value ?? '';
+  const action = document.querySelector('.move-counts [aria-pressed="true"]')?.dataset.action ?? '';
+  const rows = [...document.querySelectorAll('.stock-feed li')];
+  for (const li of rows) li.hidden = (machine !== '' && li.dataset.machine !== machine) || (name !== '' && li.dataset.name !== name) || (action !== '' && li.dataset.action !== action);
+  const none = document.querySelector('#move_none');
+  if (none) none.hidden = !rows.length || rows.some((li) => !li.hidden);
 }
 
 // Light refresh (the user 2026-12-04: "1m, hindi mabigat"): one GET of this page, only these parts are swapped, the search stays; not while the tab is hidden.
 async function refresh() {
-  if (document.hidden || document.activeElement?.closest('.stock-shift')) return; // not while the picker is being used
+  if (document.hidden || document.activeElement?.closest('.stock-shift, .stock-pick, .th-pick')) return; // not while the picker is being used
   try {
     const res = await fetch(location.href, { headers: { 'X-Requested-With': 'fetch' } });
     if (!res.ok || res.redirected) return; // logged out: leave the page as it is
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-    for (const sel of ['.stock-kpis', '#stock_count', '#stock_rows', '.stock-moves']) {
+    const picked = ['#move_machine', '#move_name'].map((sel) => [sel, document.querySelector(sel)?.value ?? '']);
+    const action = document.querySelector('.move-counts [aria-pressed="true"]')?.dataset.action;
+    for (const sel of ['.stock-kpis', '#stock_count', '#stock_rows', '#stock_in', '.stock-moves']) {
       const fresh = doc.querySelector(sel);
       if (fresh) document.querySelector(sel)?.replaceWith(fresh);
     }
+    for (const [sel, value] of picked) {
+      const select = document.querySelector(sel);
+      if (select && [...select.options].some((o) => o.value === value)) select.value = value;
+    }
+    if (action) document.querySelector(`.move-counts [data-action="${action}"]`)?.setAttribute('aria-pressed', 'true');
+    filterMoves();
+    arrange();
     filter();
   } catch { /* offline: try again next minute */ }
 }
 
-search?.addEventListener('input', filter);
+search?.addEventListener('input', () => filter(true));
+for (const s of picks) {
+  s.addEventListener('change', () => {
+    if (s.value === 'asc' || s.value === 'desc') { // one sort at a time
+      for (const other of picks) if (other !== s && (other.value === 'asc' || other.value === 'desc')) other.value = '';
+    }
+    arrange();
+    filter(true);
+  });
+}
+clear?.addEventListener('click', () => {
+  for (const s of picks) s.value = '';
+  arrange();
+  filter(true);
+});
+arrange();
+filter();
 // The date / Day-Night picker loads the shift by itself, no Show button (the user 2026-12-04: "hindi ba automatic to?"); delegated: the panel is swapped by refresh().
-document.addEventListener('change', (e) => e.target.closest('.stock-shift')?.requestSubmit());
+document.addEventListener('change', (e) => {
+  e.target.closest('.stock-shift')?.requestSubmit();
+  if (e.target.closest('.stock-pick')) filterMoves();
+});
+// A count chip lists only its action; pressing it again lists all.
+document.addEventListener('click', (e) => {
+  const chip = e.target.closest('.move-counts button');
+  if (!chip) return;
+  const on = chip.getAttribute('aria-pressed') !== 'true';
+  for (const b of chip.parentElement.children) b.setAttribute('aria-pressed', String(on && b === chip));
+  filterMoves();
+});
 setInterval(refresh, 60000);

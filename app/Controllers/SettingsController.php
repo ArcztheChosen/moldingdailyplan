@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 final class SettingsController
 {
-    private const TABS = ['general', 'users', 'alerts', 'machines', 'approvals', 'test']; // test = Test data, super admin only (2026-11-23) // machines = Machine log, every admin (the user, 2026-11-20); alerts = the board's alert history (2026-11-23)
+    private const TABS = ['general', 'users', 'alerts', 'machines', 'approvals', 'data', 'test']; // data = every table, super admin only (2026-12-08) // test = Test data, super admin only (2026-11-23) // machines = Machine log, every admin (the user, 2026-11-20); alerts = the board's alert history (2026-11-23)
     private const MESSAGES = [
         'saved'   => ['success', 'Saved.'],
         'added'   => ['success', 'User added.'],
@@ -76,6 +76,12 @@ final class SettingsController
             $data += self::machineLogData();
         } elseif ($tab === 'alerts') {
             $data += self::alertsData();
+        } elseif ($tab === 'data') {
+            $data['d'] = DataBrowser::view($_GET);
+            $data['menu'] = DataBrowser::menu();
+            $data['edit'] = isset($_GET['edit']) ? max(0, (int) $_GET['edit']) : null;
+            $data['dataError'] = $_SESSION['data_error'] ?? null;
+            unset($_SESSION['data_error']);
         } elseif ($tab === 'test') {
             $data['testSummary'] = TestData::summary();
             $data['testLines'] = Database::connection()->query('SELECT l.name, COUNT(m.id) AS machines FROM production_lines l LEFT JOIN ' . ScanService::machinesTable() . ' m ON m.line_id = l.id AND m.is_active = 1 GROUP BY l.id, l.name ORDER BY l.id')->fetchAll(PDO::FETCH_KEY_PAIR); // line => active machines
@@ -111,6 +117,21 @@ final class SettingsController
             self::back('general', 'failed'); // most likely migration 014 is not run yet
         }
         self::back('general', 'saved');
+    }
+
+    /** Data: add or change a machine (super admin only). */
+    public static function saveData(): void
+    {
+        self::guardPost('data'); // only the super admin has this tab
+        $id = max(0, (int) ($_POST['id'] ?? 0));
+        $error = DataBrowser::saveMachine($id, $_POST);
+        parse_str((string) ($_POST['back'] ?? ''), $back); // the search and page it was saved from
+        $back = array_filter(array_intersect_key($back, ['q' => 1, 'page' => 1]), 'is_string');
+        if ($error !== null) {
+            $_SESSION['data_error'] = $error;
+            $back['edit'] = $id;
+        }
+        redirect('settings?' . http_build_query(['tab' => 'data', 't' => 'machines'] + $back + ($error === null ? ['msg' => 'saved'] : [])));
     }
 
     public static function addUser(): void
@@ -347,7 +368,7 @@ final class SettingsController
     {
         return match (true) {
             Auth::isSuperAdmin() => self::TABS,
-            Auth::isSubAdmin()   => array_values(array_diff(self::TABS, ['general', 'test'])),
+            Auth::isSubAdmin()   => array_values(array_diff(self::TABS, ['general', 'data', 'test'])),
             // any other admin: approves parts (2026-11-19) and reads the Machine log (2026-11-20); Admin of Planner: Approvals only, Admin of Viewer: no tab (2026-12-04)
             default              => array_keys(array_filter(['approvals' => Auth::inArea('planner'), 'machines' => Auth::inArea('machines')])),
         };

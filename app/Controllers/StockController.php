@@ -11,10 +11,14 @@ final class StockController
 
         // ?date=2026-12-03&key=night shows another shift's movements; Shift::pick keeps it to today or earlier (or the next shift)
         $shift = Shift::pick((string) ($_GET['date'] ?? ''), (string) ($_GET['key'] ?? ''));
+        // ?in=V|R|M = a pressed card: what came in for that form replaces the pools table (2026-12-08)
+        $in = in_array($_GET['in'] ?? null, ['V', 'R', 'M'], true) ? $_GET['in'] : null;
         $error = null;
+        $incoming = null;
         try {
             $pools = StockService::pools();
             $moves = StockService::movements($shift);
+            $incoming = $in ? StockService::incoming($in, (int) ($_GET['p'] ?? 1)) : null;
         } catch (PDOException) {
             [$pools, $moves, $error] = [[], [], 'The molding area stock cannot be read (molding_resin.molding_pool or molding_movements is missing here, or the app has no SELECT on it).'];
         }
@@ -29,6 +33,8 @@ final class StockController
             'moves'   => $moves,
             'shift'   => $shift,
             'error'   => $error,
+            'in'      => $in,
+            'incoming' => $incoming,
         ], 'app');
     }
 

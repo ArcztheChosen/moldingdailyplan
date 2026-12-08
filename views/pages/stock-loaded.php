@@ -13,14 +13,7 @@ $now = Shift::current();
       <h1 class="page-title">Loaded into machines</h1>
       <p class="text-sm text-muted"><?= e($shift['title']) ?> · every sack the TC22 scanner loaded</p>
     </div>
-    <form class="stock-shift" method="get" action="<?= e(url('stock/loaded')) ?>">
       <a class="btn btn-ghost btn-sm" href="<?= e(url('stock/loaded') . (isset($_GET['date']) ? '?' . http_build_query(['date' => $shift['date'], 'key' => $shift['key']]) : '')) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a><?php // same as Production stock (the user 2026-12-04: "Stock and Loaded is same") ?>
-      <input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e($now['date']) ?>" aria-label="Date">
-      <select class="input" name="key" aria-label="Shift">
-        <option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day</option>
-        <option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night</option>
-      </select>
-    </form>
   </div>
 
 <?php [$alertType, $alertMessage] = $error ? ['error', $error] : ['', '']; require __DIR__ . '/../components/alert.php'; ?>
@@ -39,6 +32,15 @@ $now = Shift::current();
 <?php endforeach; ?>
   </div>
 
+  <div class="card history table-card"><?php // the Settings table look (the user, 2026-12-08): filters and pager on top, 10 rows a page ?>
+  <div class="table-bar">
+  <form class="stock-shift" method="get" action="<?= e(url('stock/loaded')) ?>"><?php // in the table bar like Settings Alerts (the user, 2026-12-08: "Date and shift din") ?>
+    <input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e($now['date']) ?>" aria-label="Date">
+    <select class="input" name="key" aria-label="Shift">
+      <option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day</option>
+      <option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night</option>
+    </select>
+  </form>
   <div class="load-tools">
     <select class="input" id="load_line" aria-label="Line">
       <option value="">All lines</option>
@@ -47,6 +49,8 @@ $now = Shift::current();
 <?php endforeach; ?>
     </select>
     <input class="input" type="search" id="load_search" placeholder="Search machine, material, sack or MH" aria-label="Search the loads">
+  </div>
+  <nav class="table-pager text-xs text-muted" id="load_pager" aria-label="Pages"></nav>
   </div>
 
   <table class="history-table stock-table">
@@ -61,11 +65,12 @@ $now = Shift::current();
         <td data-label="Form"><?= e($l['form']) ?></td>
         <td data-label="kg" class="num"><?= number_format($l['kg'], 2) ?></td>
         <td data-label="Sack"<?= $l['twice'] ? ' class="is-twice"' : '' ?>><?= e($l['sack'] ?? '—') ?><?= $l['twice'] === 'machines' ? ' · 2+ machines' : ($l['twice'] === 'again' ? ' · again' : '') ?></td>
-        <td data-label="MH"><?= e($l['by'] ?? '—') ?></td>
+        <td data-label="MH"><?= who_badge($l['by']) ?></td>
       </tr>
 <?php endforeach; ?>
     </tbody>
   </table>
-  <p class="text-sm text-muted" id="load_none"<?= $loads ? ' hidden' : '' ?>><?= $loads ? 'No load matches.' : 'No sack was loaded in this shift.' ?></p>
+  <p class="text-sm text-muted table-empty" id="load_none"<?= $loads ? ' hidden' : '' ?>><?= $loads ? 'No load matches.' : 'No sack was loaded in this shift.' ?></p>
+  </div>
 </div>
 </div>

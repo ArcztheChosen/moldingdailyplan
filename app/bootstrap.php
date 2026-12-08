@@ -20,6 +20,7 @@ require __DIR__ . '/Services/PlannerActivity.php';
 require __DIR__ . '/Services/PlanSignoff.php';
 require __DIR__ . '/Services/TestData.php';
 require __DIR__ . '/Services/StockService.php';
+require __DIR__ . '/Services/DataBrowser.php';
 require __DIR__ . '/Controllers/AuthController.php';
 require __DIR__ . '/Controllers/DashboardController.php';
 require __DIR__ . '/Controllers/PlannerController.php';

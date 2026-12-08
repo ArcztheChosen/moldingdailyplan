@@ -12,6 +12,8 @@ final class StockService
     /** QR form letter => the masterlist balance column. */
     private const FORMS = ['V' => 'virgin_kg', 'M' => 'mixed_kg', 'R' => 'recycled_kg'];
 
+    public const IN_PAGE = 10;
+
     /**
      * Production stock (option A3, the user 2026-12-04): the material in the molding area now = molding_resin.molding_pool, one row
      * per resin_id + form with its kg (the pool a TC22 LOAD lowers; the user 2026-12-07: molding_movements does not log every
@@ -45,13 +47,13 @@ final class StockService
 
     /**
      * The molding area's movements of a shift, newest first (the Production stock side panel, 2026-12-04). Read only.
-     * @return list<array{at:string,action:string,name:string,form:string,kg:float,sack:?string,machine:?string,by:?string,note:string}>
+     * left = balance_after: the kg of that material + form right after the movement, as the TC22 recorded it.\n     * @return list<array{at:string,action:string,name:string,form:string,kg:float,left:float,sack:?string,machine:?string,by:?string,note:string}>
      */
     public static function movements(array $shift): array
     {
         [$start, $end] = Shift::bounds($shift);
         $stmt = Database::connection()->prepare(
-            'SELECT v.resin_id, v.created_at, v.action, v.form, v.kg, v.sack_no, v.machine_code, v.employee_name, v.note, r.partcode AS name
+            'SELECT v.resin_id, v.created_at, v.action, v.form, v.kg, v.balance_after, v.sack_no, v.machine_code, v.employee_name, v.note, r.partcode AS name
              FROM ' . self::table('molding_movements') . ' v LEFT JOIN ' . self::table('masterlist') . ' r ON r.id = v.resin_id
              WHERE v.created_at >= ? AND v.created_at < ? ORDER BY v.id DESC'
         );
@@ -60,13 +62,57 @@ final class StockService
         foreach ($stmt as $r) {
             $out[] = [
                 'at' => (string) $r['created_at'], 'action' => (string) $r['action'], 'name' => (string) ($r['name'] ?? 'Material ' . $r['resin_id']),
-                'form' => (string) $r['form'], 'kg' => (float) $r['kg'], 'sack' => $r['sack_no'] === null ? null : (string) $r['sack_no'],
+                'form' => (string) $r['form'], 'kg' => (float) $r['kg'], 'left' => (float) $r['balance_after'], 'sack' => $r['sack_no'] === null ? null : (string) $r['sack_no'],
                 'machine' => $r['machine_code'] === null ? null : (string) $r['machine_code'], 'by' => $r['employee_name'] === null ? null : (string) $r['employee_name'],
                 'note' => (string) ($r['note'] ?? ''),
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * What a movement does to the molding area stock (the user, 2026-12-08: the deductions must be seen): 1 adds (_IN),
+     * -1 takes away (_OUT, LOAD), else (Adjust) from the "(15.00 → 250.00 kg)" of its note or a negative kg; 0 = not known.
+     */
+    public static function sign(string $action, string $note, float $kg): int
+    {
+        if (str_ends_with($action, '_IN')) {
+            return 1;
+        }
+        if ($action === 'LOAD' || str_ends_with($action, '_OUT')) {
+            return -1;
+        }
+        if (preg_match('/\\(([\\d.,-]+) → ([\\d.,-]+) kg\\)/u', $note, $m)) {
+            return (float) str_replace(',', '', $m[2]) <=> (float) str_replace(',', '', $m[1]);
+        }
+
+        return $kg < 0 ? -1 : 0;
+    }
+
+    /**
+     * What came in for one form (a pressed Virgin / Recycled / Mixed card, option A, 2026-12-08): every movement whose action ends
+     * in _IN (TRANSFER_IN, MIX_IN), all dates, newest first, 10 a page. Read only.
+     * @return array{rows:list<array{at:string,action:string,name:string,kg:float,sack:?string,by:?string,note:string}>,total:int,page:int}
+     */
+    public static function incoming(string $form, int $pageNo): array
+    {
+        $db = Database::connection();
+        $where = ' WHERE v.form = ? AND RIGHT(v.action, 3) = \'_IN\'';
+        $stmt = $db->prepare('SELECT COUNT(*) FROM ' . self::table('molding_movements') . ' v' . $where);
+        $stmt->execute([$form]);
+        $total = (int) $stmt->fetchColumn();
+        $pageNo = max(1, min($pageNo, (int) ceil($total / self::IN_PAGE)));
+
+        $stmt = $db->prepare(
+            'SELECT v.resin_id, v.created_at AS at, v.action, v.kg, v.sack_no AS sack, v.employee_name AS `by`, v.note, r.partcode AS name
+             FROM ' . self::table('molding_movements') . ' v LEFT JOIN ' . self::table('masterlist') . ' r ON r.id = v.resin_id' . $where
+            . ' ORDER BY v.id DESC LIMIT ' . self::IN_PAGE . ' OFFSET ' . ($pageNo - 1) * self::IN_PAGE
+        );
+        $stmt->execute([$form]);
+        $rows = array_map(fn (array $r) => ['name' => $r['name'] ?? 'Material ' . $r['resin_id'], 'kg' => (float) $r['kg']] + $r, $stmt->fetchAll());
+
+        return ['rows' => $rows, 'total' => $total, 'page' => $pageNo];
     }
 
     /**

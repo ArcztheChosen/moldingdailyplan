@@ -1,6 +1,7 @@
 <?php
-// Production stock (option A3, the user 2026-12-04): rail | the molding area stock (3 totals, search, a row per material) | the shift's movements.
-// Requires: $pools, $moves, $shift, $error (StockController::index).
+// Production stock (option A3, the user 2026-12-04): rail | the molding area stock (3 totals, search, a row per material), the shift's movements under it (2026-12-08).
+// A pressed Virgin / Recycled / Mixed card (?in=) swaps the pools table for what came in for that form (2026-12-08).
+// Requires: $pools, $moves, $shift, $error, $in, $incoming (StockController::index).
 $kg = fn (float $v) => $v == 0.0 ? '—' : number_format($v, 2);
 $sum = fn (string $f) => array_sum(array_column($pools, $f));
 $actions = ['TRANSFER_IN' => 'Transfer in', 'MIX_OUT' => 'Mix out', 'MIX_IN' => 'Mix in', 'LOAD' => 'Load'];
@@ -12,6 +13,10 @@ $cards = [ // form => label, sub text, icon
     'M' => ['Mixed', 'mixed stickers', '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'],
 ];
 $now = Shift::current();
+// this page, keeping the picked shift; $to adds ?in= and ?p=
+$picked = isset($_GET['date']) ? ['date' => $shift['date'], 'key' => $shift['key']] : [];
+$link = fn (array $to = []) => url('stock') . (($q = http_build_query($picked + $to)) === '' ? '' : '?' . $q);
+$actionName = fn (string $a) => $actions[$a] ?? ucfirst(strtolower(str_replace('_', ' ', $a)));
 ?>
 <div class="teams-page">
 <?php $railActive = 'stock'; require __DIR__ . '/../partials/stock-rail.php'; ?>
@@ -23,57 +28,133 @@ $now = Shift::current();
       <h1 class="page-title">Production stock</h1>
       <p class="text-sm text-muted">Material in the molding area, in kg (virgin, recycled, mixed)</p>
     </div>
-    <a class="btn btn-ghost btn-sm" href="<?= e(url('stock') . (isset($_GET['date']) ? '?' . http_build_query(['date' => $shift['date'], 'key' => $shift['key']]) : '')) ?>"><svg <?= $svg ?>><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a>
+    <a class="btn btn-ghost btn-sm" href="<?= e($link($in ? ['in' => $in, 'p' => $incoming['page'] ?? 1] : [])) ?>"><svg <?= $svg ?>><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a>
   </div>
 
 <?php [$alertType, $alertMessage] = $error ? ['error', $error] : ['', '']; require __DIR__ . '/../components/alert.php'; ?>
 
   <div class="stock-kpis">
 <?php foreach ($cards as $f => [$label, $sub, $icon]): ?>
-    <div class="stock-kpi">
+    <a class="stock-kpi" href="<?= e($link($in === $f ? [] : ['in' => $f])) ?>"<?= $in === $f ? ' aria-current="true"' : '' ?>>
       <span class="stock-kpi-icon"><svg <?= $svg ?>><?= $icon ?></svg></span>
       <div><p class="text-sm text-muted"><?= $label ?></p><p class="stock-kpi-kg"><?= number_format($sum($f), 2) ?> kg</p><p class="text-xs text-muted"><?= $sub ?></p></div>
-    </div>
+    </a>
 <?php endforeach; ?>
   </div>
 
-  <input class="input stock-search" type="search" id="stock_search" placeholder="Search material or type, e.g. ABS TLAC" aria-label="Search material">
-
-  <h2 class="stock-title" id="stock_count">Production pools · <?= count($pools) ?> material<?= count($pools) === 1 ? '' : 's' ?></h2>
-  <table class="history-table stock-table">
-    <thead><tr><th>Material</th><th>Type</th><th class="num">Virgin kg</th><th class="num">Recycled kg</th><th class="num">Mixed kg</th><th class="num">Total kg</th></tr></thead>
+<?php if ($incoming): ?>
+<?php $pageNo = $incoming['page']; $total = $incoming['total']; $pages = (int) ceil($total / StockService::IN_PAGE); $first = ($pageNo - 1) * StockService::IN_PAGE; ?>
+  <div class="card history table-card" id="stock_in">
+    <div class="table-bar">
+      <h2 class="stock-title">Coming in · <?= e($cards[$in][0]) ?></h2>
+      <nav class="table-pager text-xs text-muted" aria-label="Pages">
+        <span><?= $total ? ($first + 1) . '–' . min($total, $first + StockService::IN_PAGE) . ' of ' . $total : '0 rows' ?></span>
+        <?php if ($pageNo > 1): ?><a href="<?= e($link(['in' => $in, 'p' => $pageNo - 1])) ?>" aria-label="Newer">‹</a><?php else: ?><span aria-hidden="true">‹</span><?php endif; ?>
+        <span aria-current="page"><?= $pageNo ?></span>
+        <?php if ($pageNo < $pages): ?><a href="<?= e($link(['in' => $in, 'p' => $pageNo + 1])) ?>" aria-label="Older">›</a><?php else: ?><span aria-hidden="true">›</span><?php endif; ?>
+      </nav>
+      <a class="btn btn-ghost btn-sm" href="<?= e($link()) ?>">Show all materials</a>
+    </div>
+<?php if ($incoming['rows']): ?>
+    <table class="history-table stock-table">
+      <thead><tr><th>Date</th><th>From</th><th>Material</th><th class="num">kg</th><th>Sack</th><th>MH</th></tr></thead>
+      <tbody>
+<?php foreach ($incoming['rows'] as $r): ?>
+        <tr title="<?= e($r['note']) ?>">
+          <td data-label="Date"><?= e(date('M j, H:i', strtotime($r['at']))) ?></td>
+          <td data-label="From"><?= e($actionName($r['action'])) ?></td>
+          <td data-label="Material"><?= e($r['name']) ?></td>
+          <td data-label="kg" class="num"><?= number_format($r['kg'], 2) ?></td>
+          <td data-label="Sack"><?= e($r['sack'] ?? '—') ?></td>
+          <td data-label="MH"><?= who_badge($r['by']) ?></td>
+        </tr>
+<?php endforeach; ?>
+      </tbody>
+    </table>
+<?php else: ?>
+    <p class="table-empty text-sm text-muted">Nothing recorded as coming in for <?= e($cards[$in][0]) ?>.</p>
+<?php endif; ?>
+  </div>
+<?php else: ?>
+  <div class="card history table-card">
+  <div class="table-bar">
+    <h2 class="stock-title" id="stock_count">Production pools · <?= count($pools) ?> material<?= count($pools) === 1 ? '' : 's' ?></h2>
+    <input class="input approval-search" type="search" id="stock_search" placeholder="Search material or type" aria-label="Search material">
+    <button type="button" class="btn btn-ghost btn-sm" id="stock_clear" hidden>Clear filters</button>
+    <nav class="table-pager text-xs text-muted" id="stock_pager" aria-label="Pages"></nav>
+  </div>
+  <table class="history-table stock-table pools-table">
+    <thead><tr><?php // each column name is a native dropdown (the user, 2026-12-08); stock.js fills Material / Type and applies them ?>
+<?php foreach (['Material', 'Type', 'Virgin kg', 'Recycled kg', 'Mixed kg', 'Total kg'] as $col => $label): $num = $col > 1; ?>
+      <th<?= $num ? ' class="num"' : '' ?>><label class="th-pick"><?= $label ?><select data-col="<?= $col ?>" data-kind="<?= $num ? 'num' : 'text' ?>" aria-label="<?= $label ?>: <?= $num ? 'sort or hide empty' : 'show only' ?>">
+<?php if ($num): ?>
+        <option value="">Normal order</option><option value="desc">Highest first</option><option value="asc">Lowest first</option><option value="has">Hide empty (—)</option>
+<?php else: ?>
+        <option value="">All</option>
+<?php endif; ?>
+      </select></label></th>
+<?php endforeach; ?>
+    </tr></thead>
     <tbody id="stock_rows">
 <?php foreach ($pools as $p): ?>
       <tr>
         <td data-label="Material"><?= e($p['name']) ?></td>
         <td data-label="Type"><?= e($p['type']) ?></td>
-        <td data-label="Virgin" class="num"><?= $kg($p['V']) ?></td>
-        <td data-label="Recycled" class="num"><?= $kg($p['R']) ?></td>
-        <td data-label="Mixed" class="num"><?= $kg($p['M']) ?></td>
-        <td data-label="Total" class="num"><strong><?= number_format($p['total'], 2) ?></strong></td>
+        <td data-label="Virgin" class="num" data-v="<?= $p['V'] ?>"><?= $kg($p['V']) ?></td>
+        <td data-label="Recycled" class="num" data-v="<?= $p['R'] ?>"><?= $kg($p['R']) ?></td>
+        <td data-label="Mixed" class="num" data-v="<?= $p['M'] ?>"><?= $kg($p['M']) ?></td>
+        <td data-label="Total" class="num" data-v="<?= $p['total'] ?>"><strong><?= number_format($p['total'], 2) ?></strong></td>
       </tr>
 <?php endforeach; ?>
     </tbody>
   </table>
-  <p class="text-sm text-muted" id="stock_none"<?= $pools ? ' hidden' : '' ?>><?= $pools ? 'No material matches the search.' : 'No material in the molding area.' ?></p>
+  <p class="text-sm text-muted table-empty" id="stock_none"<?= $pools ? ' hidden' : '' ?>><?= $pools ? 'No material matches.' : 'No material in the molding area.' ?></p>
+  </div>
+<?php endif; ?>
 </div>
 
-<aside class="teams-side stock-moves" aria-label="Movements">
+<aside class="teams-side stock-moves" aria-label="Movements"><?php // clean feed with colored labels (option A, the user 2026-12-08) ?>
+  <div class="move-head">
+  <h2 class="stock-title">Movements</h2>
+<?php if ($moves): // Machine + Material filter the feed in the page (stock.js; option A, 2026-12-08) ?>
+  <div class="stock-pick">
+<?php foreach (['machine' => 'All machines', 'name' => 'All materials'] as $field => $all): $options = array_unique(array_filter(array_column($moves, $field))); natcasesort($options); ?>
+    <select class="input" id="move_<?= $field ?>" aria-label="<?= $field === 'machine' ? 'Machine' : 'Material' ?>">
+      <option value=""><?= $all ?></option>
+<?php foreach ($options as $o): ?>
+      <option><?= e($o) ?></option>
+<?php endforeach; ?>
+    </select>
+<?php endforeach; ?>
+  </div>
+<?php endif; ?>
   <form class="stock-shift" method="get" action="<?= e(url('stock')) ?>">
+    <?php if ($in): ?><input type="hidden" name="in" value="<?= e($in) ?>"><?php endif; ?>
     <input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e($now['date']) ?>" aria-label="Date">
     <select class="input" name="key" aria-label="Shift">
       <option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day</option>
       <option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night</option>
     </select>
   </form>
-  <h2 class="stock-title">Movements · <?= e(date('M j', strtotime($shift['date'])) . ' ' . ($shift['key'] === 'day' ? 'Day' : 'Night')) ?></h2>
-  <p class="text-sm text-muted"><?= $moves ? e(implode(' · ', array_map(fn ($a, $n) => ($actions[$a] ?? ucfirst(strtolower(str_replace('_', ' ', $a)))) . ' ' . $n, array_keys($count), $count))) : 'No movements in this shift.' ?></p>
+  </div>
+  <p class="move-counts"><?php // press one to list only that action (stock.js) ?><?php foreach ($count as $a => $n): ?><button type="button" data-action="<?= e($a) ?>" aria-pressed="false"><?= e($actionName($a)) ?> <?= $n ?></button><?php endforeach; ?></p>
+<?php if (!$moves): ?>
+  <p class="text-sm text-muted">No movements in this shift.</p>
+<?php endif; ?>
+  <p class="text-sm text-muted" id="move_none" role="status" hidden>No movement matches.</p>
   <ul class="stock-feed">
 <?php foreach ($moves as $m): ?>
-    <li title="<?= e($m['note']) ?>">
-      <strong><?= e(date('H:i', strtotime($m['at']))) ?> <?= e($actions[$m['action']] ?? ucfirst(strtolower(str_replace('_', ' ', $m['action'])))) ?></strong>
-      <span class="text-sm text-muted"><?= e($m['name']) ?> · <?= e($m['form']) ?> · <?= number_format($m['kg'], 2) ?> kg<?= $m['machine'] ? ' → ' . e($m['machine']) : '' ?></span>
-      <span class="text-xs text-muted"><?= $m['sack'] ? 'Sack ' . e($m['sack']) : e($m['note']) ?><?= $m['by'] ? ' · ' . e($m['by']) : '' ?></span>
+<?php // green came in, blue went out (Load, Mix out), amber anything else (Adjust)
+      $tone = str_ends_with($m['action'], '_IN') ? 'success' : (in_array($m['action'], ['LOAD', 'MIX_OUT'], true) ? 'info' : 'warning');
+      $sign = StockService::sign($m['action'], $m['note'], $m['kg']); ?>
+    <li title="<?= e($m['note']) ?>" data-action="<?= e($m['action']) ?>" data-machine="<?= e($m['machine']) ?>" data-name="<?= e($m['name']) ?>">
+      <span class="text-sm text-muted"><?= e(date('H:i', strtotime($m['at']))) ?></span>
+      <div class="move-what">
+        <span class="badge badge-<?= $tone ?>"><?= e($actionName($m['action'])) ?><?= $m['machine'] ? ' → ' . e($m['machine']) : '' ?></span>
+        <span class="text-sm"><?= e($m['name']) ?></span>
+        <span class="text-xs text-muted"><?= e(implode(' · ', array_filter([$m['sack'] ? 'Sack ' . $m['sack'] : '', (string) $m['by']]))) ?></span>
+      </div>
+      <div class="move-kg"><strong class="text-sm<?= [-1 => ' is-out', 0 => '', 1 => ' is-in'][$sign] ?>"><?= [-1 => '−', 0 => '', 1 => '+'][$sign] ?><?= number_format(abs($m['kg']), 2) ?> kg</strong><span class="text-xs"><?= e($cards[$m['form']][0] ?? $m['form']) ?> stock after: <?= number_format($m['left'], 2) ?> kg</span></div>
     </li>
 <?php endforeach; ?>
   </ul>

@@ -1,13 +1,13 @@
 <?php
 // Settings: the super admin sees every tab; a sub admin (an admin the super admin chose, 2026-11-19) has no General tab and cannot
 // add, change or turn off an admin. $tabs (from the controller) = the tabs this admin may open.
-$tabs = array_intersect_key(['general' => 'General', 'users' => 'Users', 'alerts' => 'Alerts', 'machines' => 'Machine log', 'approvals' => 'Approvals', 'test' => 'Lab'], array_flip($tabs));
+$tabs = array_intersect_key(['general' => 'General', 'users' => 'Users', 'alerts' => 'Alerts', 'machines' => 'Machine log', 'approvals' => 'Approvals', 'data' => 'Data', 'test' => 'Lab'], array_flip($tabs));
 $roleNames = User::ROLE_NAMES; // 'scanner' only shows on the old scanner account's own row (2026-12-04)
 $newRoles = array_intersect_key($roleNames, array_flip(User::NEW_ROLES));
 $addRoles = $super ? $newRoles : array_diff_key($newRoles, ['admin' => true]);
 // The employee ID is the login (no password), so the list shows only its last 4 characters.
 // the initials and name of who did it, in the tables of Alerts and Approvals (2026-12-08)
-$who = fn (?string $name) => (string) $name === '' ? '—' : '<span class="who"><span class="who-initials" aria-hidden="true">' . e(PlannerActivity::initials($name)) . '</span>' . e($name) . '</span>';
+$who = who_badge(...);
 // "1–10 of 15 ‹ 1 ›" on top of those tables; $pageNo, not $page: render() uses that name for the view
 $pager = function (int $total, Closure $link, string $noun) use (&$pageNo): string {
     $pages = (int) ceil($total / ScanService::ALERTS_PAGE);
@@ -43,6 +43,7 @@ $tabIcons = [
     'alerts'    => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     'machines'  => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
     'approvals' => '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    'data'      => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
     'test'      => '<path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 .9 1.5h12.2A1 1 0 0 0 19 19l-5-10V3"/>',
 ];
 ?>
@@ -518,6 +519,7 @@ foreach ($rows as $r):
 <?php endif; ?>
 </div>
 <?php endif; ?>
+<?php if ($tab === 'data') { require __DIR__ . '/../partials/settings-data.php'; } ?>
 </div><?php // .settings-pane ?>
 </div><?php // .settings-layout ?>
 
