@@ -43,6 +43,8 @@ return [
     'POST /settings/test/remove' => [SettingsController::class, 'removeTest'],
     'POST /settings/test/extra'  => [SettingsController::class, 'extraTest'], // Lab extra tests (2026-11-24)
     'GET /stock'     => [StockController::class, 'index'], // Production stock, admins (2026-12-04)
+    'GET /stock/preview' => [StockController::class, 'preview'], // Stock -> Preview (2026-12-08)
+    'GET /stock/preview/excel' => [StockController::class, 'previewExcel'],
     'GET /stock/loaded' => [StockController::class, 'loaded'], // Stock -> Loaded, admins (2026-12-04)
     'GET /stock/history' => [StockController::class, 'history'], // Stock -> History (2026-12-08)
     'GET /stock/history/excel' => [StockController::class, 'historyExcel'],

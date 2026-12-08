@@ -57,3 +57,9 @@ Who (2026-12-04): every admin except an Admin of Planner (super, sub, All, MH, V
 - One table, newest first, 10 a page: Time, Material, Form, Action, kg (− red taken away, + green came in, `StockService::sign`), Stock after (`balance_after`), Machine, Sack, By, Note.
 - Filters in the table bar, in the URL: From / To (by the day written, not by shift; first visit the last 7 days; an emptied date = no limit), Action, Form, Machine, and a search of material, sack, By and note (Enter). No auto refresh.
 - "Download Excel" = `/stock/history/excel` with the same filters: EVERY row picked (not only the page) as `Stock history <from> to <to>.xlsx` (`TableExcel`: bold header on top, filter arrows, real dates and numbers, deductions negative).
+
+## Preview `/stock/preview` (the user, 2026-12-08)
+- Rail item Preview: the Plan's own Sheet preview (docs/features/excel.md) for the Stock people (admins, MH). View and download only: no Sign-off card, nothing written.
+- Only a VERIFIED plan shows (the user, 2026-12-08): until a Planner admin verifies it, and again after any change to it, the page says it is not verified, with no sheet and no .xlsx (a typed download link comes back to the page). With Sign-off switched off in Settings every plan shows.
+- Date + shift picker in the URL (`?date=&key=`, up to the days the Plan goes ahead); first visit the shift now. It does not move the Plan's remembered shift.
+- Same viewer and zoom as the Plan's preview (`planner-preview.js`). ".xlsx" = `/stock/preview/excel`, the same file as the Plan's download. "Issued by" is whoever is logged in, as on the Plan.

@@ -35,7 +35,7 @@ moldingdailyplan/
 │   ├── layouts/            auth.php (login, errors), app.php (pages behind login: Arc-style header, no sidebar), wall.php (the public TV board /board: no user, no menu)
 │   ├── partials/           head.php (meta, canonical, CSS link), plan-rail.php (the Teams rail of the Plan pages: Board, Plan, Notes, Preview), stock-rail.php (Board, Stock, Loaded, History), account-links.php (the initials badge menu), settings-data.php (the Settings -> Data tab)
 │   ├── components/         Reusable: alert.php, skeleton.php (loading shapes of the Dashboard and Plan page)
-│   ├── pages/              One file per page — holds the single H1 (login, dashboard, planner-machine, planner-masterlist, planner-notes, planner-preview, settings, stock, stock-loaded, stock-history)
+│   ├── pages/              One file per page — holds the single H1 (login, dashboard, planner-machine, planner-masterlist, planner-notes, planner-preview, settings, stock, stock-loaded, stock-preview, stock-history)
 │   └── errors/             403, 404, 500
 │
 ├── routes/web.php          URL → controller map: 'METHOD /path' => [Controller, method]

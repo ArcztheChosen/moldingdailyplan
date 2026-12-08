@@ -1116,6 +1116,7 @@ a.line-tab { text-decoration: none; }
 .xl-grid { border-collapse: collapse; table-layout: fixed; }
 .xl-grid td { padding: 0 4px; overflow: hidden; vertical-align: middle; line-height: 1.15; color: inherit; }
 .xl-grid td.xl-empty { border: 0; }
+.xl-box { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 4px; border: 2px solid #000; font-family: Arial, sans-serif; font-weight: 700; line-height: 1.15; text-align: center; overflow: hidden; overflow-wrap: anywhere; } /* PLANNED BY on the Sheet preview */
 .xl-star { position: absolute; fill: #ff0000; pointer-events: none; }
 .xl-priority { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #0070c0; color: #fff; font: 700 48pt Arial, sans-serif; line-height: 1; pointer-events: none; }
 

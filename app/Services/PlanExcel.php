@@ -45,6 +45,11 @@ final class PlanExcel
     private array $circles = [];
     /** @var list<array{0:int,1:int}> red rings: the NAME row and column of a circled run (the Circle button, the user 2026-12-03) */
     private array $rings = [];
+    private const LEGEND_PX = 396; // the legend's 297 pt in pixels
+    private const PLANNED_PX = 343; // one PLANNED BY box with its number: 4 of them fill 5 machine columns (wider, the user 2026-12-08)
+    private int $plannedRow = 0;
+    /** @var list<array{0:int,1:int,2:int,3:int,4:list<string>,5:int,6:?string,7:string}> PLANNED BY boxes: left and top px from column S of $plannedRow, width, height, text lines, pt, fill, color */
+    private array $boxes = [];
 
     public static function build(array $sheet): string
     {
@@ -189,33 +194,25 @@ final class PlanExcel
         // The "Under Line 7" notes sit in the legend's six rows: FIRST left of it, columns C to F under Line 7's first machines
         // (the user 2026-12-01: "dito sabi ko"), when the CONVERSION block is not there; then right of it (from column S),
         // side by side 3 to 6 columns each; the rest go in the bars below.
-        // "PLANNED BY" (option B, the user 2026-12-04; a black header 2026-12-03, then a list): right of the legend's 4M box,
-        // a horizontal table over columns S to V: a plain bold header with a thick line under it, then the lines 4 at a time,
-        // a gray row of "LINE 1".."LINE 4" and under it a row of names: everyone who added, edited or removed a run of the
-        // line this shift, on one line "A / B", shrunk to fit (gray "—" when none; plan_line_edits, migration 039). Centered (the user 2026-12-04: "Pa Center").
-        // The legend's height (297 pt) is split into $legendRows rows (an even number, at least Book1's 6, each legend box
-        // takes half): the boxes keep their size. Rows the table does not need make its last row of names taller.
-        $groups = array_chunk($sheet['lines'], 4) ?: [[]];
-        $need = 1 + 2 * count($groups);
-        $legendRows = max(6, $need + $need % 2);
-        $half = intdiv($legendRows, 2);
-        $mid = []; // centered both ways (the user 2026-12-04; was top-left)
-        $this->merge($row, 19, $row, 22, $this->style(24, null, 'kls'), 'PLANNED BY');
-        $r = $row + 1;
-        foreach ($groups as $g => $group) {
-            $nameRows = 1 + ($g === count($groups) - 1 ? $legendRows - $need : 0);
-            for ($c = 0; $c < 4; $c++) {
-                $l = $group[$c] ?? null;
-                $names = $l['editors'] ?? [];
-                $this->set($r, 19 + $c, $this->style(20, 'F2F2F2', 'box', $mid), $l === null ? null : 'LINE ' . $l['number']);
-                $this->merge($r + 1, 19 + $c, $r + $nameRows, 19 + $c, $this->style(24, null, 'box', $mid + ($l !== null && $names === [] ? ['color' => '999999', 'bold' => false] : ['shrink' => true])),
-                    $l === null ? null : ($names === [] ? '—' : implode(' / ', $names)));
-            }
-            $r += 1 + $nameRows;
+        // "PLANNED BY" (option D, the user 2026-12-08: big line numbers like column A, the title beside line 1, not black):
+        // boxes drawn over columns S to W of the legend's rows, 4 in a row: the gray title, then one per line, its number and
+        // everyone who added, edited or removed a run of it this shift (gray "—" when none; plan_line_edits, migration 039).
+        // Shapes, not cells: a number column narrower than a machine column cannot be made of cells.
+        $legendRows = 6;
+        $half = 3;
+        $this->plannedRow = $row;
+        $high = intdiv(self::LEGEND_PX, max(1, (int) ceil((count($sheet['lines']) + 1) / 4)));
+        $this->boxes[] = [0, 0, self::PLANNED_PX, $high, ['PLANNED BY'], 28, 'D9D9D9', '000000'];
+        foreach (array_values($sheet['lines']) as $i => $l) {
+            $left = (($i + 1) % 4) * self::PLANNED_PX;
+            $top = intdiv($i + 1, 4) * $high;
+            $names = array_map(self::shortName(...), array_values($l['editors'] ?? []));
+            $this->boxes[] = [$left, $top, 64, $high, [(string) $l['number']], 36, null, '000000'];
+            $this->boxes[] = [$left + 64, $top, self::PLANNED_PX - 64, $high, $names ?: ['—'], self::namesSize($names, $high), null, $names ? '000000' : '999999'];
         }
-        $last = max($last, 22);
+        $last = max($last, 23);
         $spots = $inLine ? [[3, 4]] : [];
-        $spots[] = [23, max(0, 2 + $sheet['cols'] - 22)]; // the "Under Line 7" notes: right of the planner list
+        $spots[] = [24, max(0, 2 + $sheet['cols'] - 23)]; // the "Under Line 7" notes: right of the planner list
         foreach ($spots as [$from, $free]) {
             $fit = array_splice($bottom, 0, intdiv($free, 3));
             foreach ($fit as $k => $text) {
@@ -369,6 +366,11 @@ final class PlanExcel
             $marks .= '<span class="xl-ring" style="left:' . ($x[$col] + 4) . 'px;top:' . ($y[$row] + 2) . 'px;width:' . (275 - 8) . 'px;height:' . ($bottom - $y[$row] - 4) . 'px" aria-label="Circled"></span>';
         }
 
+        foreach ($this->boxes as [$bx, $by, $w, $h, $lines, $size, $fill, $color]) {
+            $marks .= '<span class="xl-box" style="left:' . ($x[19] + $bx) . 'px;top:' . ($y[$this->plannedRow] + $by) . 'px;width:' . ($w + 2) . 'px;height:' . ($h + 2) . 'px;font-size:' . $size . 'pt;color:#' . $color . ($fill ? ';background:#' . $fill : '') . '">'
+                . implode('', array_map(fn (string $t) => '<span>' . htmlspecialchars($t, ENT_QUOTES, 'UTF-8') . '</span>', $lines)) . '</span>';
+        }
+
         return '<style>' . $css . '</style><div class="xl-sheet" style="width:' . $left . 'px;height:' . $top . 'px"><table class="xl-grid" style="width:' . $left . 'px">' . $html . '</table>' . $marks . '</div>';
     }
 
@@ -408,6 +410,17 @@ final class PlanExcel
                 . '<xdr:spPr><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:noFill/><a:ln w="38100"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln></xdr:spPr>'
                 . '</xdr:sp><xdr:clientData/></xdr:twoCellAnchor>';
         }
+        $rowPx = intdiv(self::LEGEND_PX, 6); // the legend's 6 rows are equally high
+        foreach ($this->boxes as $k => [$bx, $by, $w, $h, $lines, $size, $fill, $color]) {
+            $id = count($this->stars) + count($this->circles) + count($this->rings) + $k + 2;
+            $text = implode('', array_map(fn (string $t) => '<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="' . $size * 100 . '" b="1"><a:solidFill><a:srgbClr val="' . $color . '"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>' . self::x($t) . '</a:t></a:r></a:p>', $lines));
+            $shapes .= '<xdr:oneCellAnchor><xdr:from><xdr:col>' . (18 + intdiv($bx, 275)) . '</xdr:col><xdr:colOff>' . ($bx % 275) * $emu . '</xdr:colOff><xdr:row>' . ($this->plannedRow - 1 + intdiv($by, $rowPx)) . '</xdr:row><xdr:rowOff>' . ($by % $rowPx) * $emu . '</xdr:rowOff></xdr:from><xdr:ext cx="' . $w * $emu . '" cy="' . $h * $emu . '"/>'
+                . '<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="' . $id . '" name="Planned by ' . ($k + 1) . '"/><xdr:cNvSpPr/></xdr:nvSpPr>'
+                . '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' . $w * $emu . '" cy="' . $h * $emu . '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' . ($fill ? '<a:solidFill><a:srgbClr val="' . $fill . '"/></a:solidFill>' : '<a:noFill/>') . '<a:ln w="19050"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></xdr:spPr>'
+                . '<xdr:txBody><a:bodyPr wrap="square" lIns="45720" tIns="0" rIns="45720" bIns="0" rtlCol="0" anchor="ctr"/><a:lstStyle/>' . $text . '</xdr:txBody>'
+                . '</xdr:sp><xdr:clientData/></xdr:oneCellAnchor>';
+        }
+
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' . $shapes . '</xdr:wsDr>';
     }
@@ -463,6 +476,36 @@ final class PlanExcel
         }
 
         return 20;
+    }
+
+    /** A long name in PLANNED BY is the given names and the surname's first letter (the user, 2026-12-08): "Jhon Mark Malupa" -> "Jhon Mark M". */
+    public static function shortName(string $name): string
+    {
+        $words = preg_split('/\s+/', trim((string) preg_replace('/,?\s+(jr|sr|ii|iii|iv)\.?$/i', '', trim($name)))) ?: [];
+        if (mb_strlen($name) <= 12 || count($words) < 2) {
+            return $name;
+        }
+        $at = count($words) - 1; // where the surname starts: "De Guzman", "Dela Cruz" begin at the particle
+        while ($at > 1 && preg_match('/^(de|del|dela|delos|delas|la|los|san|santa|sta\.?|sto\.?|van|von)$/i', $words[$at - 1])) {
+            $at--;
+        }
+        $given = array_filter(array_slice($words, 0, $at), fn (string $w, int $i) => $i === 0 || !preg_match('/^\p{L}\.$/u', $w), ARRAY_FILTER_USE_BOTH); // no middle initial
+
+        return implode(' ', $given) . ' ' . mb_strtoupper(mb_substr($words[$at], 0, 1));
+    }
+
+    /** The largest font whose wrapped names all fit a PLANNED BY box (279 px wide, $height px high), so none is cut off. */
+    private static function namesSize(array $names, int $height): int
+    {
+        foreach ([26, 22, 20, 18, 16, 14, 12] as $size) {
+            $perLine = max(1, (int) floor(263 / (0.66 * $size * 4 / 3))); // bold Arial is about 0.66 em wide; 263 = 279 less the padding
+            $lines = array_sum(array_map(fn (string $n) => count(explode("\n", wordwrap($n, $perLine, "\n", true))), $names));
+            if ($lines * $size * 4 / 3 * 1.17 <= $height - 8) {
+                return $size;
+            }
+        }
+
+        return 10; // shortcut: about 6 long names fit; more would need a wider box
     }
 
     /** A long name still has to fit its 39-character-wide cell. */

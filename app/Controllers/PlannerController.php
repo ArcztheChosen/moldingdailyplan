@@ -178,7 +178,7 @@ final class PlannerController
      * now; Verified by and Received by stay empty (signed on paper). The notes (yellow "FOR PACKING ..." boxes) are the
      * shift's shared notes, so every planner gets the same sheet.
      */
-    private static function sheetData(array $shift): array
+    public static function sheetData(array $shift): array
     {
         $notes = array_map(fn (array $n) => ['text' => $n['text'], 'line' => $n['line']], PlannerService::notes($shift['date'], $shift['key']));
 

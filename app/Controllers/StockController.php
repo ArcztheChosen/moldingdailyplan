@@ -38,6 +38,53 @@ final class StockController
         ], 'app');
     }
 
+    /** GET /stock/preview: the Plan's own Sheet preview for the Stock people, view and download only, no Sign-off (the user, 2026-12-08). */
+    public static function preview(): void
+    {
+        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock');
+
+        $shift = self::sheetShift();
+        $app = require __DIR__ . '/../Config/app.php';
+        render('pages/stock-preview', [
+            'title'   => 'Sheet preview | ' . $app['name'],
+            'noindex' => true,
+            'script'  => 'planner-preview', // the Plan's sheet viewer: fit, wheel zoom, drag
+            'wide'    => true,
+            'shift'   => $shift,
+            'sheet'   => self::verified($shift) ? PlanExcel::html(PlannerController::sheetData($shift)) : null, // every text in it is escaped by PlanExcel
+        ], 'app');
+    }
+
+    /** GET /stock/preview/excel: the same shift as the Plan's .xlsx file. */
+    public static function previewExcel(): void
+    {
+        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock');
+
+        $shift = self::sheetShift();
+        if (!self::verified($shift)) {
+            redirect('stock/preview?' . http_build_query(['date' => $shift['date'], 'key' => $shift['key']])); // a typed or old link: the page says why
+        }
+        $file = PlanExcel::build(PlannerController::sheetData($shift));
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="Conversion ' . $shift['date'] . ' ' . $shift['label'] . '.xlsx"');
+        header('Content-Length: ' . strlen($file));
+        header('Cache-Control: no-store');
+        echo $file;
+        exit;
+    }
+
+    /** The Stock people see a plan only once it is verified and unchanged since (the user, 2026-12-08). Sign-off switched off: nothing can be verified, so every plan shows. */
+    private static function verified(array $shift): bool
+    {
+        return !PlanSignoff::on() || (PlanSignoff::forShift($shift)['verified']['valid'] ?? false);
+    }
+
+    /** ?date=&key= of the Preview, up to the days the Plan can be made ahead; the shift now without them. Not the Plan's remembered shift. */
+    private static function sheetShift(): array
+    {
+        return Shift::pick((string) ($_GET['date'] ?? ''), (string) ($_GET['key'] ?? ''), null, Shift::PLAN_AHEAD_DAYS);
+    }
+
     /** GET /stock/loaded: every sack the TC22 loaded into a machine in a shift (option C3, the user 2026-12-04). Admins only, read only. */
     public static function loaded(): void
     {

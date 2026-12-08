@@ -25,7 +25,7 @@ Stack: PHP, JavaScript, HTML, hand-written CSS (shadcn-style), MariaDB, on XAMPP
 | Plan `/planner`, machine pages, statuses, 4M approvals, Notes, run order (drag, sort_order) | `docs/features/planner.md` |
 | Excel download `/planner/excel` + Sheet preview `/planner/preview` | `docs/features/excel.md` |
 | Settings: Users, Alerts, Approvals, Machine log, Data (every table, super admin), Lab (test data + extra tests; Lab scans take no stock, Clear all gives back older Lab stock), General switches | `docs/features/settings.md` |
-| Production stock `/stock` + Loaded `/stock/loaded` + History `/stock/history` with Excel download (admins and MH: molding area kg per material from `molding_pool`, the shift's movements from `molding_movements`, every sack loaded per machine) | `docs/features/stock.md` |
+| Production stock `/stock` + Loaded `/stock/loaded` + History `/stock/history` with Excel download + Preview `/stock/preview` (the Plan's sheet, view only) (admins and MH: molding area kg per material from `molding_pool`, the shift's movements from `molding_movements`, every sack loaded per machine) | `docs/features/stock.md` |
 | Materials (resins): resolving, "not linked", resin families | `docs/features/materials.md` |
 | The old full rules, word for word, up to 2026-11-20 | `docs/archive/CLAUDE-2026-11-20.md` (only when a spec seems to miss something) |
 
