@@ -19,6 +19,7 @@ JS never hardcodes a URL: each page puts its endpoints on its root element as `d
 | `POST /logout` | `AuthController::logout` | `Auth::logout` | — | — |
 | `GET /dashboard` | `DashboardController::index` | — | `dashboard.php` (layout `app`, `wide` = full width) | `dashboard.js` |
 | `GET /dashboard/different` | `DashboardController::different` (-> `index(true)`; `?shift=`) | — (data from `/dashboard/board`) | `dashboard.php` (`data-diff`) | `dashboard.js` `renderDifferent` | Only the machines different from the plan, by line (2026-12-08). |
+| `GET /board/different` | `DashboardController::publicDifferent` (public, no login; `?shift=`) | — (data from `/board/data`) | `dashboard.php` (layout `wall`, `data-diff`) | `dashboard.js` `renderDifferent` | The public twin of the Different from plan page (2026-12-08). |
 | `GET /dashboard/board` | `DashboardController::board` | `ScanService::board($shift)` | JSON | `dashboard.js` `loadBoard`; `planner-machine.js` `loadBell`, `ringBell` (3 rings on a new alert, 2026-12-01) (its `alerts`) |
 | `GET /board` | `DashboardController::publicIndex` | — | `dashboard.php` (layout `wall`, `data-all`) | `dashboard.js` |
 | `GET /board/data` | `DashboardController::publicBoard` | `ScanService::board($shift)` | JSON | `dashboard.js` `loadBoard` |
@@ -99,3 +100,4 @@ Guards: `Auth::requireRole` per controller; `PlannerController::guardWritable` (
 ## Tests (`tests/`)
 - `material_check.php` — READ ONLY material test (`C:\xampp\php\php.exe tests\material_check.php [--list]`): part_resins ids in the master, parts with no material ID, past scans whose result changed, parts whose material name finds another id than part_resins. Exit 1 on failures.
 - `material_link_check.php` — READ ONLY check of the Masterlist Material step (`Masterlist::link`: insert / request / refused; 7 cases, exit 0 = pass).
+- `ahead_material_check.php` — no database: a waiting run holding another material is not marked, the run now is (`ScanService::runScan`).

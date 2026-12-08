@@ -3,22 +3,19 @@
 <div class="board-header">
   <div class="board-head-row">
     <div>
-<?php if (!empty($allLines)): // /board: no visible title, so the board starts higher (the user, 2026-11-18); the header says "Machine board" ?>
-      <h1 class="sr-only">Machine board</h1>
-<?php elseif (!empty($diffPage)): // the machines different from the plan (option C, the user 2026-12-08); dashboard.js draws only those ?>
+<?php if (!empty($diffPage)): // the machines different from the plan (option C, the user 2026-12-08); dashboard.js draws only those ?>
       <h1 class="page-title">Different from plan</h1>
+<?php elseif (!empty($allLines)): // /board: no visible title, so the board starts higher (the user, 2026-11-18); the header says "Machine board" ?>
+      <h1 class="sr-only">Machine board</h1>
 <?php else: ?>
       <h1 class="page-title">Dashboard</h1>
 <?php endif; ?>
       <p class="page-date text-sm text-muted" id="page_day"><?= e(Shift::current()['title']) ?></p>
     </div>
     <div class="board-head-pills"><?php // every line's "different from plan" in one pill, left of Live (the user 2026-11-28) ?>
-<?php if (!empty($allLines)): // /board is public: its box opens nothing ?>
+<?php if (empty($diffPage)): // the red box opens the Different from plan page, on /board its public twin (2026-12-08) ?>
       <span class="diff-pill is-same text-xs" id="board_same" hidden></span>
-      <span class="diff-pill text-xs" id="board_diff" hidden></span>
-<?php elseif (empty($diffPage)): ?>
-      <span class="diff-pill is-same text-xs" id="board_same" hidden></span>
-      <a class="diff-pill text-xs" id="board_diff" href="<?= e(url('dashboard/different')) ?>" title="See these machines" hidden></a>
+      <a class="diff-pill text-xs" id="board_diff" href="<?= e(url(!empty($allLines) ? 'board/different' : 'dashboard/different')) ?>" title="See these machines" hidden></a>
 <?php endif; ?>
       <span class="live live-pill text-xs" id="board_updated"></span>
     </div>
@@ -56,7 +53,7 @@
 <button class="btn btn-outline btn-sm sound-btn" type="button" id="sound_btn" data-sound="<?= e(AppSettings::alertSound()['url']) ?>" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg> Turn on alert sound</button><?php // a browser plays sound only after one click on the page ?>
 <?php endif; ?>
 
-<?php if (!empty($allLines)): // the legend of the Excel (12 status colors): only on the public Machine board (/board), a footer under the cards (the user, 2026-11-18; it was at the top, then sticky) ?>
+<?php if (!empty($allLines) && empty($diffPage)): // the legend of the Excel (12 status colors): only on the public Machine board (/board), a footer under the cards (the user, 2026-11-18; it was at the top, then sticky) ?>
 <ul class="status-legend is-footer" aria-label="Status colors">
 <?php foreach (require __DIR__ . '/../../app/Config/machine_statuses.php' as $key => $s): ?>
   <li style="background:<?= e($s['color']) ?>"><?php if ($key === 'critical'): // the planner's red star, as on the cards ?><span class="mcard-star" aria-hidden="true">★ </span><?php endif; ?><?= e($s['name']) ?></li>

@@ -17,6 +17,7 @@ return [
     'POST /settings/approvals/masterlist' => [SettingsController::class, 'decideMasterlist'], // material changes from the Masterlist (2026-12-04)
     'POST /settings/users/update' => [SettingsController::class, 'updateUser'],
     'GET /board'         => [DashboardController::class, 'publicIndex'], // public, read only (the TV)
+    'GET /board/different' => [DashboardController::class, 'publicDifferent'], // public like /board (2026-12-08)
     'GET /board/data'      => [DashboardController::class, 'publicBoard'],
     'GET /planner'              => [PlannerController::class, 'index'],
     'GET /planner/machine'      => [PlannerController::class, 'machine'],

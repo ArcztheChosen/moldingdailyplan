@@ -695,8 +695,9 @@ final class ScanService
             // no scan of its own gets the machine's last loaded sack ("carried", even from an earlier shift), checked against
             // this run's material; the same material makes the run done, another one is Different from plan.
             // "Basta kung ano material ang ma scan sa machine yun na yun" (the user, 2026-12-02): EVERY run with no scan of
-            // its own gets it, not only the run now. A different one makes the machine red at once (else the run now shows).
-            $wrongCarry = $nowCarry = null;
+            // its own gets it, not only the run now. Only the run now is marked different: another run is still waiting, so
+            // it shows the material in the machine with no ✗ until it runs ('ahead'; the user, 2026-12-08).
+            $nowCarry = null;
             foreach (isset($inMachine[$id]) ? $planned[$id] ?? [] : [] as $p) {
                 if (isset($runScans[$p['run']])) {
                     continue;
@@ -704,16 +705,17 @@ final class ScanService
                 $c = $inMachine[$id];
                 $runScans[$p['run']] = $carried = ['id' => $c['id'], 'sack' => $c['sack'], 'name' => $c['name'], 'time' => $c['at'], 'part_wrong' => false, // time with the date: it may be from another day
                     'part' => $p['part_code'], 'mold' => $p['mold'], 'unchecked' => false, 'run' => $p['run'], 'by' => $c['by'], 'carried' => $c['at']];
+                $isNow = $p['run'] === ($now['run'] ?? null);
                 if (in_array($c['id'], $p['ids'], true)) {
                     $doneRuns[] = $p['run'];
-                } else {
-                    $wrongCarry ??= $carried;
+                } elseif (!$isNow) {
+                    $runScans[$p['run']]['ahead'] = true;
                 }
-                if ($p['run'] === ($now['run'] ?? null)) {
+                if ($isNow) {
                     $nowCarry = $carried;
                 }
             }
-            $lastScan = $wrongCarry ?? $nowCarry ?? $lastScan;
+            $lastScan = $nowCarry ?? $lastScan;
             $done = count(array_filter($planned[$id] ?? [], fn (array $p) => in_array($p['run'], $doneRuns, true)));
             $total = count($planned[$id] ?? []);
             // The tile compares the last scan with the CURRENT plan, not with the result stored at scan time:
@@ -976,7 +978,7 @@ final class ScanService
     {
         [$why, $checked] = self::lastWrong(array_values(array_filter($planned, fn (array $p) => $p['run'] === $scan['run'])) ?: $planned, $scan, []);
 
-        return $checked + ['why' => $why, 'part_name' => self::scannedName($scan, $items, $partNames)];
+        return $checked + ['why' => empty($scan['ahead']) ? $why : null, 'part_name' => self::scannedName($scan, $items, $partNames)];
     }
 
     /**

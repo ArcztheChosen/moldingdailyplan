@@ -15,7 +15,11 @@
         <div class="arc-header-name"><?= e($app['name']) ?></div>
         <p class="arc-header-sub">Machine board</p>
       </div>
+<?php if (!empty($diffPage)): ?>
+      <a class="arc-btn arc-back" id="diff_back" href="<?= e(url('board')) ?>">← Board</a>
+<?php else: ?>
       <a class="arc-btn arc-back" href="<?= e(url()) ?>">Back to login</a>
+<?php endif; ?>
     </div>
   </header>
   <main class="container">

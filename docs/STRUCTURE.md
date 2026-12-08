@@ -44,7 +44,7 @@ moldingdailyplan/
 ├── database/               migrations/ (SQL files the user runs in phpMyAdmin: 000 base tables up to 042 plan_items draft, table below; 025 part_resins lives in molding_resin; each must be run before the code that reads it) and seeds/ (data dumps, e.g. molding_resin_masterlist_2026-12-01.sql: the masterlist with its PRIMARY KEY inside CREATE)
 ├── storage/                cache/, logs/, sessions/ — contents are safe to delete; test-data.json = the ids Settings → Lab made (do NOT delete while test data exists)
 ├── scripts/                Maintenance scripts (sitemap, image compression) — none yet
-├── tests/                  copy_day_check.php, data_edit_check.php, material_check.php, material_link_check.php, planned_by_check.php, tc22_loads_check.php (checks that change nothing; run with C:\xampp\php\php.exe tests\<name>.php, exit 0 = pass)
+├── tests/                  ahead_material_check.php, copy_day_check.php, data_edit_check.php, material_check.php, material_link_check.php, planned_by_check.php, tc22_loads_check.php (checks that change nothing; run with C:\xampp\php\php.exe tests\<name>.php, exit 0 = pass)
 └── docs/                   CHECKLIST.md, STRUCTURE.md, DOMAIN.md, CODEMAP.md (where each route/function lives), DEPLOY.md (setting up another PC or server), MATERIAL_LINKS.md (material names to make the same as a resin name, to confirm), features/ (one spec per page), archive/ (the old CLAUDE.md)
 ```
 

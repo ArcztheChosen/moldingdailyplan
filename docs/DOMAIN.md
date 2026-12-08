@@ -116,6 +116,9 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 - **Stock → Preview** (the user): the Plan's own Sheet preview, view and download only, and only once the plan is verified ("kapag hindi Verified hindi makikita").
 - **PLANNED BY look** (the user, option D): gray title beside line 1 (not black), big line numbers, wider boxes; a long name is the given names + the surname's first letter ("Jhon Mark M").
 - **Different from plan page** (the user, option C): pressing the box opens a page with a count per line and the different machines as the same cards as the Dashboard.
+- **`/board/different`** (the user): the public board's "different from plan" box opens the same page without a login.
+- **Sacks warning off** (the user: "tanggalin mona yung warning sa sacks"): no red Sacks and no ✗ when the kg passes Mats; the code stays (`overMats` in `dashboard.js`).
+- **A waiting run gets no warning** (the user): the material stays in the machine until another sack is poured, so only the run running now is marked different; the run running now is the last one whose part has boxes (`box_scans`) this shift, else the first.
 
 ## What the planner's Excel looks like
 

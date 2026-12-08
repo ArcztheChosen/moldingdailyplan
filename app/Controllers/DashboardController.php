@@ -29,16 +29,23 @@ final class DashboardController
     }
 
     /** The same board without login (for the TV on the floor). Read only; no user, no menu, no other page. */
-    public static function publicIndex(): void
+    public static function publicIndex(bool $diffPage = false): void
     {
         $app = require __DIR__ . '/../Config/app.php';
         render('pages/dashboard', [
-            'title'    => 'Machine board | ' . $app['name'],
+            'title'    => ($diffPage ? 'Different from plan' : 'Machine board') . ' | ' . $app['name'],
+            'diffPage' => $diffPage,
             'noindex'  => true,
             'script'   => 'dashboard',
             'boardUrl' => url('board/data'),
             'allLines' => true,
         ], 'wall');
+    }
+
+    /** GET /board/different: the Different from plan page for the public board (the user, 2026-12-08); the same data as /board. */
+    public static function publicDifferent(): void
+    {
+        self::publicIndex(true);
     }
 
     public static function publicBoard(): void

@@ -121,7 +121,8 @@ function planMarks(m, item, runs) {
 }
 // A mark on the compared rows (Name, Code, Material); Mats gets a ✗ once the sacks pass its max (2026-11-26); blank otherwise.
 function markOrBlank(parent, tag, bad, key, item) {
-  if (['name', 'code', 'material'].includes(key)) markRow(parent, tag, bad, key);
+  if (key === 'material' && item.run_scan?.ahead) el(tag, 'run-mark', '', parent); // not compared until this run runs
+  else if (['name', 'code', 'material'].includes(key)) markRow(parent, tag, bad, key);
   else if (key === 'kls' && overMats(item)) overMark(parent, tag, item);
   else el(tag, 'run-mark', '', parent);
 }
@@ -338,7 +339,10 @@ function matsMax(kls) {
   return nums ? Number(nums[nums.length - 1]) : null;
 }
 // ✗ on Sacks once the kg loaded passes the Mats max (the user, 2026-11-26: "Mag X narin yan kapag yung sacks is sobra ang KGS").
+// Switched OFF (the user, 2026-12-08: "tanggalin mona yung warning sa sacks"): no red Sacks and no ✗ on Sacks or Mats.
+// Delete the next line to bring them back.
 function overMats(item) {
+  return false;
   const max = matsMax(item?.kls);
   return max != null && loaded(item?.sacks).reduce((sum, s) => sum + (s.kg ?? 0), 0) > max;
 }
@@ -482,7 +486,9 @@ function renderRunColumns(m, box, head) {
       if (!s && boxValue(item, key)) dd.textContent = boxValue(item, key);
       if (key === 'material' && !s && item.unscanned) noScanChip(dd); // the chip on the Material row only (the user, 2026-12-02)
       if (key === 'material' && s) sackType(dd, s.sack);
-      if (wait) hourglass(fields, 'dd');
+      const ahead = key === 'material' && s?.ahead; // the machine's material, another than this waiting run's: no mark yet
+      if (wait || (ahead && item.produced == null)) hourglass(fields, 'dd');
+      else if (ahead) el('dd', 'run-mark', '', fields);
       else if (s) markRow(fields, 'dd', bad, key); // a ✓ or ✗ only on a run that was scanned
       else if (boxValue(item, key)) mark(fields, 'dd', false);
       else el('dd', 'run-mark', '', fields);

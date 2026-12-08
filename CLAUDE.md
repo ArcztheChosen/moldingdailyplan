@@ -33,7 +33,7 @@ Stack: PHP, JavaScript, HTML, hand-written CSS (shadcn-style), MariaDB, on XAMPP
 - Language: the user chats in Tagalog. Reply in the user's language; write every file (code, comments, docs, UI text) in English.
 - Plan first: do not build new features without a go-ahead. Update `docs/CHECKLIST.md` when an item is done.
 - "UI DESIGN" requests: no project code first. Show an HTML mockup inline in the chat (visualize `show_widget`) with real buttons and text, give 2 or 3 options (A, B, C), recommend one, and edit code only after the user approves an option.
-- Internal system: everything requires login except the login page and the public TV board `/board` (+ `/board/data`; how to protect it is undecided). Pages behind login are `noindex`; performance over SEO.
+- Internal system: everything requires login except the login page and the public TV board `/board` (+ `/board/data` and `/board/different`; how to protect them is undecided). Pages behind login are `noindex`; performance over SEO.
 - `public/` is the only web root. The root `.htaccess` forwards everything to `public/`; never delete it or `public/.htaccess`. CSS and JS are edited directly in `public/assets/css/app.css` and `public/assets/js/`.
 - CSS: one `app.css`, design tokens in `:root`, component classes (`.btn`, `.input`, `.card`, `.alert`, `.badge`, `.separator`). Use them in views; do not recreate Tailwind utilities, only add a small helper when truly needed.
 - Look: black and white, minimal. Accent = the TRC logo blue (`--brand: #0078ca`: focus ring, card line, glow). Other colors only for alerts/status (success/info/warning/danger tokens).
