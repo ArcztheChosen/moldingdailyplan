@@ -461,6 +461,7 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .mcards .mcard-foot, .mcards .mcard-alert { margin-top: auto; } /* "No plan" and the last scan stay at the bottom of a taller card */
 @media (min-width: 640px) {
   .mcards { align-items: stretch; } /* the cards of a row as tall as the tallest; equalize() in dashboard.js lines up the whole line (2026-11-18) */
+  .mpair:has(> .mcard[data-items="1"]) { align-self: flex-start; } /* a one-run card keeps its own size (the user, 2026-12-09) */
   .mcards > [data-items="2"], .mcards > [data-items="3"], .mcards > [data-items="4"] { --span: 2; }
   .mcard.has-wide .mcard-wide { display: grid; }
   .mcard.has-wide .mcard-stack { display: none; }
@@ -531,7 +532,6 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .prod-fill.is-done { background: var(--success); }
 /* who scanned: its own row under the note, "Scanned by" left, the name right, no icon (option A, the user, 2026-11-20) */
 .mrun-by { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; padding: 0.5rem 0.875rem; border-top: 1px solid var(--border); font-size: 0.75rem; }
-.run-carried { margin: 0; padding: 0.375rem 0.875rem; border-top: 1px solid var(--border); font-size: 0.75rem; color: var(--muted-foreground); } /* the material carried from an earlier load (2026-12-02) */
 .mrun-by-label { flex: none; color: var(--muted-foreground); }
 .mrun-by-name { font-weight: 600; text-align: right; }
 #board .mrun-by { font-size: 0.9375rem; }

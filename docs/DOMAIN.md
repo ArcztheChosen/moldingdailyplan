@@ -120,6 +120,10 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 - **Sacks warning off** (the user: "tanggalin mona yung warning sa sacks"): no red Sacks and no ✗ when the kg passes Mats; the code stays (`overMats` in `dashboard.js`).
 - **A waiting run gets no warning** (the user): the material stays in the machine until another sack is poured, so only the run running now is marked different; the run running now is the last one whose part has boxes (`box_scans`) this shift, else the first.
 
+## Decisions 2026-12-09 (details in `docs/features/`)
+- **The run running now follows the loaded material** (the user, 2AS15iA): when the material in the machine is a run's material, that run is the one running (before: the run with boxes, else Run 1, which gave Run 1 a ✗ after Run 2's material was poured). No run of that material = the old rule.
+- **Level run columns, no carried note** (the user): the rows of side-by-side runs line up; the "Material loaded … · not scanned for this run" line is gone. A one-run card keeps its own size (not stretched to the line's tallest card).
+
 ## What the planner's Excel looks like
 
 - One sheet per day inside a monthly workbook ("MOLDING INFORMATION <MONTH> <YEAR>"). That workbook also has a `PLANNER LIST` sheet (master data: column B part name, column C part code, column G material, other columns unknown), a `Sheet5` and a `CANNOT USE MOLD` sheet. `Book1.xlsx` is a copy of one day's sheet, named "11.11 DUMMY" and dated 2026-11-11 (an example, not real data).

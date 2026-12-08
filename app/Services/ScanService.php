@@ -673,7 +673,7 @@ final class ScanService
         foreach ($rows as $row) {
             $id = (int) $row['id'];
             $lastScan = $last[$id] ?? null;
-            $now = self::runNow($planned[$id] ?? [], $produced[strtoupper($row['code'])] ?? []);
+            $now = self::runNow($planned[$id] ?? [], $produced[strtoupper($row['code'])] ?? [], $inMachine[$id]['id'] ?? null);
             // TC22 LOAD rows know the machine, not the run (2026-12-04): a sack goes to the first run whose material it is
             // (Same as plan, counted), else to the run running now (Different from plan: listed, not counted).
             foreach ($loads[$id] ?? [] as $s) {
@@ -958,11 +958,15 @@ final class ScanService
     /**
      * The run running now on a machine, for the Scanner and the Dashboard (the user, 2026-12-02, 4AS18iA: "kung saan may
      * total produced ... yun na ang nag run"): the LAST run in plan order whose part has boxes this shift (the next run with
-     * Total Produced took over); no box yet = the first run.
+     * Total Produced took over); no box yet = the first run. The material in the machine comes first (the user, 2026-12-09,
+     * 2AS15iA: "yung nag rurun ang may material muna"): loading a run's material is the conversion to it, so only the runs
+     * of that material are looked at; none of that material = every run (that run is Different from plan).
      * @param array $produced this machine's produced() entry, keyed by normPart
      */
-    private static function runNow(array $planned, array $produced): ?array
+    private static function runNow(array $planned, array $produced, ?int $material = null): ?array
     {
+        $own = array_values(array_filter($planned, fn (array $p) => $material !== null && in_array($material, $p['ids'], true)));
+        $planned = $own ?: $planned;
         $now = $planned[0] ?? null;
         foreach ($planned as $p) {
             if ($p['part_code'] !== null && isset($produced[self::normPart((string) $p['part_code'])])) {

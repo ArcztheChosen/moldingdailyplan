@@ -100,6 +100,7 @@ function openView(code, focusRole) {
     renderRunning(line.machines[i], cardView);
     sackList(cardView, line.machines[i]); // every sack, only here (option A, 2026-11-24)
   }
+  alignRows(cardView);
   if (!cardView.open) cardView.showModal();
   cardView.querySelector(`[data-role="${focusRole}"]:not(:disabled)`)?.focus();
 }
@@ -292,7 +293,6 @@ function renderRunning(m, parent) {
   // The part that runs is not registered for this machine (part_machine_approvals, or approved in Settings -> Approvals):
   // "Not registered", also while its request waits (the user, 2026-11-19).
   if (s.approved === false) notRegistered(box, '', s.pending); // the user's wording, 2026-11-19
-  carriedNote(box, [s]);
   scannedBy(box, [s], m.items);
 }
 
@@ -505,16 +505,8 @@ function renderRunColumns(m, box, head) {
     scannedBy(col, [s], [item]);
   });
   m.items.forEach((item, i) => { if (item.run_scan?.approved === false) notRegistered(box, `Run ${i + 1} · `, item.run_scan.pending); });
-  carriedNote(box, m.items.map((item) => item.run_scan));
 }
 
-// The material carried from the machine's last loaded sack (the user, 2026-12-02): it stays in the machine until another
-// sack is loaded, so a run with no scan of its own shows it, with when it was loaded (ScanService::machineMaterials).
-function carriedNote(box, scans) {
-  scans.forEach((s, i) => {
-    if (s?.carried) el('p', 'run-carried', `${scans.length > 1 ? `Run ${i + 1} · ` : ''}Material loaded ${s.carried} · not scanned for this run`, box);
-  });
-}
 
 // Who scanned, at the bottom of the Running part (the user, 2026-11-20); with 2+ runs one block per run column.
 function scannedBy(box, scans, items = []) {
@@ -1218,9 +1210,26 @@ if (historyBtn) {
 // Every Plan part of the open line as tall as the tallest Plan part, and every Running part as the tallest Running part
 // (the user, 2026-11-19: equal boxes), so the line between Plan and Running is at the same height on every card.
 // From 640px only (on a phone the cards are one column); measured at their natural height, then set as min-height.
+// The rows of side-by-side run columns at one height (the user, 2026-12-09: "pantay pantay"): a wrapped value or badge in
+// one column no longer pushes that column's rows below the others. Plan and Running columns both have .mrun-cols.
+function alignRows(root) {
+  const cell = (n) => (n.tagName === 'DT' ? n.nextElementSibling : n); // a dl row is sized through its value
+  root.querySelectorAll('.mrun-cols').forEach((cols) => {
+    const rows = [...cols.children].map((col) => [...col.querySelectorAll(':scope > dl > dt, :scope > .run-note, :scope > .mrun-by')]);
+    rows.flat().forEach((n) => { cell(n).style.minHeight = ''; });
+    if (rows.length < 2 || getComputedStyle(cols).display !== 'grid') return; // one column, or stacked on a phone
+    const height = (n) => Math.max(n.offsetHeight, cell(n).offsetHeight);
+    for (let i = 0; i < Math.max(...rows.map((r) => r.length)); i += 1) {
+      const h = Math.max(...rows.map((r) => (r[i] ? height(r[i]) : 0)));
+      rows.forEach((r) => { if (r[i]) cell(r[i]).style.minHeight = `${h}px`; });
+    }
+  });
+}
 function equalize() {
+  alignRows(boardLines);
   const lines = [...boardLines.querySelectorAll('.board-line')].map((line) => [
-    [...line.querySelectorAll('.mpair > .mcard')], [...line.querySelectorAll('.mpair > .mrun')]]);
+    // a one-run card keeps its own size (the user, 2026-12-09: "If isa naka plan edi yun lang ang size")
+    [...line.querySelectorAll('.mpair > .mcard:not([data-items="1"])')], [...line.querySelectorAll('.mpair > .mcard:not([data-items="1"]) + .mrun')]]);
   lines.flat(2).forEach((n) => { n.style.minHeight = ''; });
   if (!window.matchMedia('(min-width: 640px)').matches) return;
   boardLines.classList.add('is-measuring');
