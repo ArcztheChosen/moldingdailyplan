@@ -5,56 +5,11 @@ declare(strict_types=1);
 /** Machine lookup, today's planned materials, and the resin check with its log. */
 final class ScanService
 {
-    public const HISTORY_PAGE = 50;
+    public const HISTORY_PAGE = 50; // the Dashboard's Alert history
+    public const ALERTS_PAGE = 10;   // rows a page on Settings -> Alerts (the user, 2026-12-08)
 
-    /** The three result groups of Scan history (option A, 2026-11-19), in the board's words. */
-    public const HISTORY_GROUPS = [
-        'same'      => "s.result = 'ok' AND (s.part_result IS NULL OR s.part_result = 'ok') AND (s.mold_result IS NULL OR s.mold_result = 'ok')",
-        'notsame'   => "(s.result IN ('wrong', 'unknown_resin') OR (s.result = 'ok' AND (s.part_result = 'wrong' OR s.mold_result = 'wrong')))", // a Mold mismatch too (2026-12-02)
-        'unchecked' => "s.result IN ('no_plan', 'invalid')",
-    ];
-
-    /**
-     * Settings -> Scan history (SELECT only): the scans of the filters, newest first, one page; plus the count of each
-     * result group for the chips. Filters: date, shift, group (same | notsame | unchecked) and q, a search on the
-     * machine code, the typed part code or the user's name.
-     * @return array{0:list<array>,1:int,2:array<string,int>}
-     */
-    public static function history(array $f, int $page): array
-    {
-        $where = [];
-        $args = [];
-        foreach (['date' => 's.date_scanned', 'shift' => 's.shift'] as $key => $column) {
-            if (($f[$key] ?? '') !== '') {
-                $where[] = "$column = ?";
-                $args[] = $f[$key];
-            }
-        }
-        if (($f['q'] ?? '') !== '') {
-            $like = '%' . addcslashes($f['q'], '%_\\') . '%';
-            $where[] = '(m.code LIKE ? OR s.part_code LIKE ? OR u.full_name LIKE ?)';
-            array_push($args, $like, $like, $like);
-        }
-        $from = ' FROM scan_logs s JOIN ' . self::machinesTable() . ' m ON m.id = s.machine_id JOIN users u ON u.id = s.user_id';
-        $base = $where ? ' WHERE ' . implode(' AND ', $where) : '';
-        $db = Database::connection();
-        // the chips count every group with the other filters
-        $sums = implode(', ', array_map(fn (string $g, string $sql) => "SUM($sql) AS $g", array_keys(self::HISTORY_GROUPS), self::HISTORY_GROUPS));
-        $stmt = $db->prepare("SELECT COUNT(*) AS everything, $sums" . $from . $base);
-        $stmt->execute($args);
-        $counts = array_map('intval', $stmt->fetch() ?: []);
-        $group = self::HISTORY_GROUPS[$f['group'] ?? ''] ?? null;
-        $cond = $group === null ? $base : ($base === '' ? " WHERE $group" : "$base AND $group");
-        $stmt = $db->prepare(
-            'SELECT s.*, m.code AS machine, u.full_name AS user, r.partcode AS resin'
-            . $from . ' LEFT JOIN ' . self::resinTable() . ' r ON r.id = s.material_id' . $cond
-            . ' ORDER BY s.id DESC LIMIT ' . self::HISTORY_PAGE . ' OFFSET ' . (max(1, $page) - 1) * self::HISTORY_PAGE
-        );
-        $stmt->execute($args);
-        $total = $group === null ? ($counts['everything'] ?? 0) : ($counts[$f['group']] ?? 0);
-
-        return [$stmt->fetchAll(), $total, $counts];
-    }
+    /** A scan that was not the same as the plan = one alert; a Mold mismatch too (2026-12-02). */
+    private const NOT_SAME = "(s.result IN ('wrong', 'unknown_resin') OR (s.result = 'ok' AND (s.part_result = 'wrong' OR s.mold_result = 'wrong')))";
 
     /** One scan's result in the board's words, with its tone: ok | part (red) | material (orange) | muted. @return array{0:string,1:string} */
     public static function historyResult(array $row): array
@@ -82,9 +37,9 @@ final class ScanService
      * Filters: date ('' = every date), shift, line (a line name).
      * @return array{0:list<array>,1:int}
      */
-    public static function alerts(array $f, int $page): array
+    public static function alerts(array $f, int $page, int $size = self::HISTORY_PAGE): array
     {
-        $where = [self::HISTORY_GROUPS['notsame']];
+        $where = [self::NOT_SAME];
         $args = [];
         foreach (['date' => 's.date_scanned', 'shift' => 's.shift', 'line' => 'l.name'] as $key => $column) {
             if (($f[$key] ?? '') !== '') {
@@ -108,7 +63,7 @@ final class ScanService
             . ' LEFT JOIN plan_items p ON p.id = s.plan_item_id LEFT JOIN ' . self::resinTable() . ' r ON r.id = s.material_id'
             . ' WHERE ' . implode(' AND ', $where)
             // Over produced alerts are worked out, not stored, so the page is cut after merging: the scans up to this page's end
-            . ' ORDER BY s.id DESC LIMIT ' . max(1, $page) * self::HISTORY_PAGE
+            . ' ORDER BY s.id DESC LIMIT ' . max(1, $page) * $size
         );
         $stmt->execute($args);
         // Over produced (overMax) and Over Kg (overKg) are switched off for now (the user 2026-12-03: "tanggalin muna"); put them back here to restore.
@@ -116,7 +71,7 @@ final class ScanService
         $rows = array_merge(array_map(self::alertRow(...), $stmt->fetchAll()), $over);
         usort($rows, fn (array $a, array $b) => strcmp((string) $b['scanned_at'], (string) $a['scanned_at']));
 
-        return [array_slice($rows, (max(1, $page) - 1) * self::HISTORY_PAGE, self::HISTORY_PAGE), $total + count($over)];
+        return [array_slice($rows, (max(1, $page) - 1) * $size, $size), $total + count($over)];
     }
 
     /**

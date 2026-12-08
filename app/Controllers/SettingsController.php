@@ -5,12 +5,12 @@ declare(strict_types=1);
 /**
  * Settings: for the super admin (an admin whose employee ID is set in .env) and, LIMITED, for a sub admin: an admin the
  * super admin chose with the "Sub admin" switch in Users (the user, 2026-11-19; other admins get 403): no General tab, and in Users only non-admin users (no admin can be made,
- * changed or turned off by a sub admin); Scan history and Approvals as the super admin. Tabs (option B, 2026-11-17):
- * General (switches), Users, Scan history (read only), Approvals. Every change is a plain form post.
+ * changed or turned off by a sub admin); Approvals as the super admin. Tabs (option B, 2026-11-17):
+ * General (switches), Users, Approvals. Every change is a plain form post.
  */
 final class SettingsController
 {
-    private const TABS = ['general', 'users', 'history', 'alerts', 'machines', 'approvals', 'test']; // test = Test data, super admin only (2026-11-23) // machines = Machine log, every admin (the user, 2026-11-20); alerts = the board's alert history (2026-11-23)
+    private const TABS = ['general', 'users', 'alerts', 'machines', 'approvals', 'test']; // test = Test data, super admin only (2026-11-23) // machines = Machine log, every admin (the user, 2026-11-20); alerts = the board's alert history (2026-11-23)
     private const MESSAGES = [
         'saved'   => ['success', 'Saved.'],
         'added'   => ['success', 'User added.'],
@@ -65,6 +65,10 @@ final class SettingsController
             $data['show'] = in_array($_GET['show'] ?? '', ['pending', 'approved', 'rejected'], true) ? $_GET['show'] : 'pending';
             $data['q'] = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 60);
             $data += PartApprovals::forSettings($data['show'], $data['q']);
+            // 10 a page like Alerts (the user, 2026-12-08), cut from the list's newest 100
+            $data['total'] = count($data['requests']);
+            $data['pageNo'] = max(1, min((int) ($_GET['page'] ?? 1), (int) ceil($data['total'] / ScanService::ALERTS_PAGE)));
+            $data['requests'] = array_slice($data['requests'], ($data['pageNo'] - 1) * ScanService::ALERTS_PAGE, ScanService::ALERTS_PAGE);
             $data['masterlistRequests'] = Auth::isSuperAdmin() || Auth::isSubAdmin() ? MasterlistRequests::forSettings() : []; // 2026-12-04
         } elseif ($tab === 'users') {
             $data['users'] = User::all();
@@ -79,8 +83,6 @@ final class SettingsController
             $data['testShifts'] = [Shift::current(), Shift::next()]; // the Lab chip: now or the next shift (the user, 2026-11-26)
             $data['testLog'] = TestData::log(); // the Lab console: what every test made (option A, the user 2026-11-24)
             $data['testRows'] = TestData::rows();
-        } else {
-            $data += self::historyData();
         }
 
         $app = require __DIR__ . '/../Config/app.php';
@@ -274,23 +276,6 @@ final class SettingsController
         self::back('test', 'test_removed');
     }
 
-    /** The filters of the Scan history tab, checked, plus the rows of the asked page. */
-    private static function historyData(): array
-    {
-        $shift = Shift::current();
-        $date = (string) ($_GET['date'] ?? $shift['date']); // the shift running now unless asked; empty = every date
-        $f = [
-            'date'  => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : '',
-            'shift' => in_array($_GET['shift'] ?? '', ['day', 'night'], true) ? $_GET['shift'] : '',
-            'group' => isset(ScanService::HISTORY_GROUPS[$_GET['group'] ?? '']) ? $_GET['group'] : '', // the result chip
-            'q'     => mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 60), // machine, part code or user
-        ];
-        $page = max(1, (int) ($_GET['page'] ?? 1));
-        [$rows, $total, $counts] = ScanService::history($f, $page);
-
-        return ['filters' => $f, 'page' => $page, 'rows' => $rows, 'total' => $total, 'counts' => $counts];
-    }
-
     /** Alerts: date (default the shift running now; empty = every date), shift, line; the alert cards of the asked page. */
     private static function alertsData(): array
     {
@@ -303,9 +288,9 @@ final class SettingsController
             'line'  => in_array($_GET['line'] ?? '', $lines, true) ? $_GET['line'] : '',
         ];
         $page = max(1, (int) ($_GET['page'] ?? 1));
-        [$rows, $total] = ScanService::alerts($f, $page);
+        [$rows, $total] = ScanService::alerts($f, $page, ScanService::ALERTS_PAGE);
 
-        return ['filters' => $f, 'lines' => $lines, 'page' => $page, 'rows' => $rows, 'total' => $total];
+        return ['filters' => $f, 'lines' => $lines, 'pageNo' => $page, 'rows' => $rows, 'total' => $total];
     }
 
     /** Machine log (every admin): the machine list by line, the picked machine (default the first), date and shift. */

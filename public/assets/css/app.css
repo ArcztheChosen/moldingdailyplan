@@ -616,26 +616,33 @@ a.line-tab { text-decoration: none; }
 /* Settings > Users: an add form, then one row (its own form) per user */
 .user-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; gap: 0.75rem; padding: 1rem; margin: 1rem 0; max-width: 60rem; } /* like the General rows: not the full page width (the user, 2026-12-04) */
 .user-add > div { display: grid; gap: 0.25rem; }
-.user-list { padding: 0 1rem 0.25rem; margin-bottom: 0.5rem; max-width: 60rem; max-height: min(65vh, 34rem); overflow-y: auto; scrollbar-width: thin; } /* scrolls inside the card (the user, 2026-12-04) */
-.user-list .user-head { position: sticky; top: 0; z-index: 1; padding-top: 0.75rem; background: var(--card); } /* the column names stay on top while it scrolls */
-.user-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 9rem auto; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.user-table { max-width: 60rem; margin-bottom: 0.5rem; overflow: hidden; }
+.user-list { max-height: min(65vh, 34rem); overflow-y: auto; scrollbar-width: thin; } /* scrolls inside the card (the user, 2026-12-04) */
+.user-list .user-head { position: sticky; top: 0; z-index: 1; background: var(--muted); color: var(--foreground); font-weight: 600; } /* the column names stay on top while it scrolls */
+.user-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 9rem auto; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
 .user-row:last-child { border-bottom: 0; }
 .user-row[hidden] { display: none; }
-.user-filter { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; } /* Users -> Show one role (2026-12-04) */
+.user-filter { justify-content: flex-start; } /* Users -> Show one role (2026-12-04), the bar on top of the table */
 .user-filter .input { width: auto; height: 2rem; font-size: 0.8125rem; }
 .user-list.with-sub .user-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 9rem auto 4.5rem 9rem; } /* + Sub admin, Admin of (super admin only; was Can verify until 2026-12-01) */
 .user-row .input { height: 2rem; font-size: 0.8125rem; }
-.user-row.is-off > span:first-of-type { color: var(--muted-foreground); text-decoration: line-through; }
-@media (max-width: 639px) {
-  .user-head { display: none; }
-  .user-row, .user-list.with-sub .user-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .user-row .input { grid-column: 1; }
+.user-row.is-off > .user-name { color: var(--muted-foreground); text-decoration: line-through; }
+@media (max-width: 1023px) { /* a card per user, each value with its name (the user, 2026-12-08) */
+  .user-table { border: 0; background: none; box-shadow: none; }
+  .user-table .table-bar { padding: 0 0 0.5rem; border: 0; }
+  .user-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.75rem; max-height: none; overflow: visible; }
+  .user-head { display: none !important; }
+  .user-row, .user-list.with-sub .user-row { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
+  .user-row:last-child { border-bottom: 1px solid var(--border); }
+  .user-row[hidden] { display: none; }
+  .user-cell { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: 0.5rem; }
+  .user-cell::before { content: attr(data-label); color: var(--muted-foreground); font-size: 0.75rem; }
+  .user-row > span:empty { display: none; }
 }
-/* Settings > Scan history: filters, a table (cards on a phone), the result in the Dashboard's colors */
+/* Settings > Alerts and Machine log: filters, a table (cards on a phone), the result in the Dashboard's colors */
 .history-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
 .history-filters .input { width: auto; height: 2rem; font-size: 0.8125rem; }
 .history-filters { align-items: center; }
-.history-unreg { color: var(--warning); font-weight: 600; cursor: help; } /* part not registered for the machine, like the board */
 .history { overflow-x: auto; }
 .history-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
 .history-table th { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font-size: 0.75rem; font-weight: 500; text-align: left; }
@@ -650,11 +657,24 @@ a.line-tab { text-decoration: none; }
 .history-result[data-tone="ok"] { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
 .history-result[data-tone="part"] { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .history-result[data-tone="material"] { background: color-mix(in srgb, var(--warning) 16%, transparent); color: color-mix(in srgb, var(--warning) 70%, #000); }
-.history-pages { margin-top: 0.5rem; }
+.history-table .is-bad { color: var(--danger); font-weight: 700; } /* Alerts: what differs from the plan */
+.history-table .is-over { color: var(--warning); font-weight: 700; }
+/* Settings > Alerts and Approvals tables (option A, 2026-12-08): a bar on top of the table, a gray header, initials */
+.table-card { margin-top: 1rem; }
+.table-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--border); }
+.table-bar .history-filters { margin: 0; }
+.table-pager { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; }
+.table-pager > * { min-width: 1.5rem; padding: 0.25rem; text-align: center; }
+.table-pager a, .table-pager [aria-hidden] { color: var(--foreground); font-size: 1.25rem; line-height: 1; text-decoration: none; } /* the arrows were too small to see */
+.table-pager [aria-hidden] { opacity: 0.35; }
+.table-pager [aria-current] { color: var(--foreground); font-weight: 600; }
+.table-empty { margin: 0; padding: 0.75rem; }
+.table-card th { background: var(--muted); color: var(--foreground); font-weight: 600; }
+.who { display: inline-flex; align-items: center; gap: 0.5rem; }
+.who-initials { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 9999px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); font-size: 0.6875rem; font-weight: 600; }
 /* Settings -> Machine log (2026-11-20): the totals line and one title per run */
 .log-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; margin: 0 0 0.75rem; font-size: 0.875rem; }
 .log-run { margin: 1rem 0 0.375rem; font-size: 0.8125rem; font-weight: 600; }
-.history-pages a { color: var(--brand); }
 @media (max-width: 639px) {
   .history-table thead { display: none; }
   .history-table tr { display: block; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
@@ -855,14 +875,13 @@ a.line-tab { text-decoration: none; }
 .board-tile[data-status="noplan"] { border-left-color: color-mix(in srgb, var(--muted-foreground) 30%, transparent); }
 /* Settings -> Approvals: parts run on a machine they are not registered for (the user's request, 2026-11-19) */
 .tab-count { display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; margin-left: 0.375rem; padding: 0 0.375rem; border-radius: 9999px; background: var(--danger); color: #fff; font-size: 0.6875rem; font-weight: 700; }
-.approval-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 1rem 0 0.75rem; } /* option A, 2026-11-19 */
 .approval-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .approval-chip { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 6px; color: var(--muted-foreground); font-size: 0.8125rem; text-decoration: none; }
 .approval-chip:hover { background: var(--muted); }
 .approval-chip[aria-current="true"] { border-color: var(--brand); color: var(--brand); font-weight: 600; }
 .approval-chip span { font-weight: 600; }
 .approval-search { width: 14rem; height: 2rem; margin-left: auto; font-size: 0.8125rem; }
-.approval-table { padding: 0; overflow: hidden; } /* a table + select many (option B, 2026-12-01) */
+.approval-table { padding: 0; } /* a table + select many (option B, 2026-12-01) */
 .approval-table .approval-check { width: 2rem; padding-right: 0; }
 .approval-4m { margin-left: 0.25rem; } /* the 4M status chip, in its Excel yellow */
 .approval-table td.approval-actions { white-space: nowrap; text-align: right; }
@@ -1018,7 +1037,6 @@ a.line-tab { text-decoration: none; }
 .alert-pop-test { margin-left: 0.5rem; padding: 0.125rem 0.5rem; border-radius: 0.375rem; background: #fff; color: var(--danger); font-size: 0.875rem; }
 
 /* Settings -> Alerts (option B, 2026-11-23): one small card per "not same" scan, the look of the /board popup */
-.alert-history { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem; }
 .alert-card { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 .alert-card-head { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.375rem 0.75rem; background: var(--danger); color: #fff; font-size: 0.8125rem; font-weight: 600; }
 .alert-card-body { padding: 0.625rem 0.75rem 0.75rem; }
