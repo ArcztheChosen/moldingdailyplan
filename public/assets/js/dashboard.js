@@ -1032,6 +1032,22 @@ document.addEventListener('click', (e) => { // a click outside closes the bell's
   }
 });
 
+// Same as plan: something of the plan was checked as right (a ✓ on the card) and nothing on the machine differs.
+const isSame = (m) => !(WALL ? wallWrong(m) : m.status === 'wrong')
+  && (m.status === 'ok' || m.items.some((i) => i.scan === 'ok' || (i.run_scan && !i.run_scan.why)));
+
+// One header box: the big number and its words; above 0 it lights up (data-status).
+function drawPill(selector, count, mark, words, status) {
+  const pill = document.querySelector(selector);
+  pill.hidden = false;
+  pill.textContent = '';
+  const num = document.createElement('strong');
+  num.className = 'diff-pill-num';
+  num.textContent = `${count ? `${mark} ` : ''}${count}`;
+  pill.append(num, ` ${words}`);
+  if (count) pill.dataset.status = status; else delete pill.dataset.status;
+}
+
 function renderBoard() {
   // Redrawing empties the board for a moment, which pulled the page back to the top on every 30 s refresh (the user
   // noticed, 2026-11-18): keep the scroll position and put it back at the end.
@@ -1055,16 +1071,11 @@ function renderBoard() {
     opener = [...boardLines.querySelectorAll('.mpair.is-clickable')].find((p) => p.dataset.code === openCode) ?? null;
     openView(openCode, document.activeElement?.dataset?.role ?? 'close');
   }
-  { // all lines: how many machines are different from plan, in the top right (the user 2026-11-28)
-    const pill = document.querySelector('#board_diff');
+  { // all lines: how many machines are the same as the plan and how many differ, in the top right (the user 2026-11-28; Same 2026-12-08)
+    const machines = boardData.lines.flatMap((l) => l.machines);
     const wrong = boardData.lines.reduce((sum, l) => sum + countsOf(l).wrong, 0);
-    pill.hidden = false;
-    pill.textContent = '';
-    const num = document.createElement('strong');
-    num.className = 'diff-pill-num';
-    num.textContent = `${wrong ? '✗ ' : ''}${wrong}`;
-    pill.append(num, ' different from plan');
-    if (wrong) pill.dataset.status = 'wrong'; else delete pill.dataset.status;
+    drawPill('#board_same', machines.filter(isSame).length, '✓', 'same as plan', 'ok');
+    drawPill('#board_diff', wrong, '✗', 'different from plan', 'wrong');
   }
   if (boardData.live === false) {
     boardUpdated.dataset.past = '';

@@ -11,6 +11,7 @@
       <p class="page-date text-sm text-muted" id="page_day"><?= e(Shift::current()['title']) ?></p>
     </div>
     <div class="board-head-pills"><?php // every line's "different from plan" in one pill, left of Live (the user 2026-11-28) ?>
+      <span class="diff-pill is-same text-xs" id="board_same" hidden></span>
       <span class="diff-pill text-xs" id="board_diff" hidden></span>
       <span class="live live-pill text-xs" id="board_updated"></span>
     </div>

@@ -15,7 +15,7 @@ moldingdailyplan/
 │   ├── .htaccess           Companion to the root .htaccess — DO NOT DELETE
 │   ├── assets/
 │   │   ├── css/app.css     The single stylesheet: tokens + components (shadcn-style). Edited directly.
-│   │   ├── js/             per-page JS (login.js, dashboard.js, planner-machine.js (the Plan page), planner-notes.js, planner-preview.js) and modules/ (line-tabs.js)
+│   │   ├── js/             per-page JS (login.js, dashboard.js, planner-machine.js (the Plan page), planner-masterlist.js, planner-notes.js, planner-preview.js, stock.js, stock-loaded.js) and modules/ (line-tabs.js, table-pager.js)
 │   │   ├── images/         Compressed images (logo, ...)
 │   │   ├── sounds/         the /board alert sounds (alert-horn, alert-intruder, alert-red, alert-klaxon .wav; built by hand from tones, no download; list in app/Config/alert_sounds.php)
 │   │   └── fonts/
@@ -25,27 +25,26 @@ moldingdailyplan/
 │   ├── bootstrap.php       Loaded first by every entry point: helpers, .env, Database
 │   ├── Config/             app.php (system name), database.php (reads .env: app DB, resin DB molding_resin, machines DB molding_machines, parts DB production_monitoring), machine_statuses.php (the 12 Excel statuses), yellow_machines.php (machines yellow in the Excel), part_weights.php (PW / RW / cavity per part + mold for the Mats formula, generated from the PLANNER MASTERLIST)
 │   ├── Core/               Env.php (.env reader), Database.php (PDO), Auth.php (session, CSRF), Shift.php (day/night shift)
-│   ├── Controllers/        Receive the request, return a view/JSON (AuthController, DashboardController (also the public /board), PlannerController, SettingsController (the super admin, and a limited Settings for the sub admins it chooses))
+│   ├── Controllers/        Receive the request, return a view/JSON (AuthController, DashboardController (also the public /board), PlannerController, SettingsController (the super admin, and a limited Settings for the sub admins it chooses), StockController (Production stock, Loaded, History and its Excel))
 │   ├── Models/             Database queries per table (User: login lookup, list, add, update; no delete)
-│   ├── Services/           Business logic (ScanService: machine lookup, plan, board, alerts; StockService: the Production stock pages (read only: pools, movements, loads); PlanSignoff: Verified by / Received by; Masterlist: the planner's masterlist (planner_masterlist); MasterlistRequests: Masterlist requests (new part, material change; table masterlist_requests) and the part's material in molding_resin.part_resins; PlannerService: the plan per machine and part search; PlanExcel: the plan as an .xlsx with the TOTAL/RUNNING block, the notes and the CRITICAL stars; AppSettings: the switches of the Settings page, table app_settings; PartApprovals: parts run on a machine they are not registered for, table part_approvals)
+│   ├── Services/           Business logic (ScanService: machine lookup, plan, board, alerts; StockService: the Production stock pages (read only: pools, movements, loads, history); TableExcel: a plain .xlsx table (History); DataBrowser: Settings -> Data (every table, editable by the super admin); TestData: the Lab; PlannerActivity: who is on a line and who edited it; PlanSignoff: Verified by / Received by; Masterlist: the planner's masterlist (planner_masterlist); MasterlistRequests: Masterlist requests (new part, material change; table masterlist_requests) and the part's material in molding_resin.part_resins; PlannerService: the plan per machine and part search; PlanExcel: the plan as an .xlsx with the TOTAL/RUNNING block, the notes and the CRITICAL stars; AppSettings: the switches of the Settings page, table app_settings; PartApprovals: parts run on a machine they are not registered for, table part_approvals)
 │   ├── Middleware/         Empty (auth and CSRF checks live in Core/Auth.php)
 │   └── Helpers/            functions.php: e(), url(), asset()
 │
 ├── views/                  HTML templates (PHP)
 │   ├── layouts/            auth.php (login, errors), app.php (pages behind login: Arc-style header, no sidebar), wall.php (the public TV board /board: no user, no menu)
-│   ├── partials/           head.php (meta, canonical, CSS link), plan-rail.php (the Teams rail of the Plan pages: Board, Plan, Notes, Preview)
+│   ├── partials/           head.php (meta, canonical, CSS link), plan-rail.php (the Teams rail of the Plan pages: Board, Plan, Notes, Preview), stock-rail.php (Board, Stock, Loaded, History), account-links.php (the initials badge menu), settings-data.php (the Settings -> Data tab)
 │   ├── components/         Reusable: alert.php, skeleton.php (loading shapes of the Dashboard and Plan page)
-│   ├── pages/              One file per page — holds the single H1 (login, dashboard, planner, planner-machine, planner-notes, planner-preview, settings)
+│   ├── pages/              One file per page — holds the single H1 (login, dashboard, planner-machine, planner-masterlist, planner-notes, planner-preview, settings, stock, stock-loaded, stock-history)
 │   └── errors/             403, 404, 500
 │
 ├── routes/web.php          URL → controller map: 'METHOD /path' => [Controller, method]
 ├── resources/images/       Original images before compression
 ├── resources/labels/       Printable TEST sack labels (resin-labels-test.pdf and its .html), not served by the web
-├── database/               migrations/ (SQL files the user runs in phpMyAdmin: 000 base tables up to 030 part_resins boot rubber; 025 part_resins lives in molding_resin; each must be run before the code that reads it) and seeds/ (data dumps, e.g. molding_resin_masterlist_2026-12-01.sql: the masterlist with its PRIMARY KEY inside CREATE)
-├── storage/                cache/, logs/, sessions/ — contents are safe to delete; test-data.json = the ids Settings → Test data made (do NOT delete while test data exists)
+├── database/               migrations/ (SQL files the user runs in phpMyAdmin: 000 base tables up to 042 plan_items draft, table below; 025 part_resins lives in molding_resin; each must be run before the code that reads it) and seeds/ (data dumps, e.g. molding_resin_masterlist_2026-12-01.sql: the masterlist with its PRIMARY KEY inside CREATE)
+├── storage/                cache/, logs/, sessions/ — contents are safe to delete; test-data.json = the ids Settings → Lab made (do NOT delete while test data exists)
 ├── scripts/                Maintenance scripts (sitemap, image compression) — none yet
-├── tests/                  material_check.php, material_link_check.php, planned_by_check.php, tc22_loads_check.php (READ ONLY checks; run with C:
-mppphpphp.exe tests<name>.php, exit 0 = pass)
+├── tests/                  copy_day_check.php, data_edit_check.php, material_check.php, material_link_check.php, planned_by_check.php, tc22_loads_check.php (checks that change nothing; run with C:\xampp\php\php.exe tests\<name>.php, exit 0 = pass)
 └── docs/                   CHECKLIST.md, STRUCTURE.md, DOMAIN.md, CODEMAP.md (where each route/function lives), DEPLOY.md (setting up another PC or server), MATERIAL_LINKS.md (material names to make the same as a resin name, to confirm), features/ (one spec per page), archive/ (the old CLAUDE.md)
 ```
 
@@ -102,3 +101,9 @@ Each must be run BEFORE the code that reads it is used.
 | `033_scan_logs_sack_fields.sql` | scan_logs.sack_no, kg, form, stock_tx_id | Scanner, stock |
 | `035_clear_real_tests_2026_12_02.sql` | local only: undoes the REAL Scanner tests on 4S3B (runs 985, 990, scans, stock rows, balances) | — |
 | `036_plan_items_sort_order.sql` | plan_items.sort_order (the dragged run order) | Plan, Scanner, Dashboard, Excel (every run list) |
+| `037_remove_material_test_runs.sql` | local only: removes 3 test runs of 2026-12-02 | — |
+| `038_plan_items_circled.sql` | plan_items circled flag (the red ring) | Plan, Excel, Sheet preview |
+| `039_plan_line_edits_every_editor.sql` | plan_line_edits: one row per shift, line and user | Excel PLANNED BY |
+| `040_users_role_mh_logistics.sql` | user roles MH and Logistics | Settings -> Users |
+| `041_masterlist_requests.sql` | masterlist_requests | Plan -> Masterlist, Approvals |
+| `042_plan_items_draft.sql` | plan_items.is_draft (Copy all drafts) | Plan, Dashboard, Excel |

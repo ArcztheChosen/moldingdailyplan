@@ -108,6 +108,11 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 - **`scan_logs` stays** (the user first said delete it, then "wag nalang"): its history and the last scans are still read.
 - **PLANNED BY** = every editor of a line, option B (horizontal: a gray row LINE 1..4, the names under each "A / B", top-left); migration 039.
 - **The Masterlist sets a part's material in molding_resin.part_resins** (the user: "Do what's best"; changing a material needs the super admin or a sub admin): the Material is picked from molding_resin.masterlist; the super admin and sub admins add parts and change materials at once; anyone else's NEW part + mold ("Send request") and material CHANGE wait in Settings → Approvals (`masterlist_requests`, migration 041); an added part is linked in part_resins so the Plan lists it. New materials are never added to molding_resin.masterlist (its id is the sack QR number). The app now writes part_resins: the server's DB user needs INSERT + UPDATE on it.
+## Decisions 2026-12-08 (details in `docs/features/`)
+- **Settings → Data** (the user): one page with every table the system reads, super admin only, and **every table is editable** there (picked over "all but history"), straight to the database, with no change log. Only machines can be added; nothing is deleted.
+- **Stock → History** (the user): every molding area movement of a date range in a table, with an Excel download.
+- **Production stock**: a pressed Virgin / Recycled / Mixed card lists what came in; Movements show what is taken away and the stock after; the pools columns are dropdowns.
+
 ## What the planner's Excel looks like
 
 - One sheet per day inside a monthly workbook ("MOLDING INFORMATION <MONTH> <YEAR>"). That workbook also has a `PLANNER LIST` sheet (master data: column B part name, column C part code, column G material, other columns unknown), a `Sheet5` and a `CANNOT USE MOLD` sheet. `Book1.xlsx` is a copy of one day's sheet, named "11.11 DUMMY" and dated 2026-11-11 (an example, not real data).

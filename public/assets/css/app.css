@@ -1298,7 +1298,11 @@ button.teams-item { width: 100%; border: 0; background: none; font: inherit; tex
 .diff-pill[data-status="wrong"] { border: 2px solid transparent; background: linear-gradient(color-mix(in srgb, var(--danger) 10%, var(--background)), color-mix(in srgb, var(--danger) 10%, var(--background))) padding-box, conic-gradient(from var(--diff-angle), var(--danger), color-mix(in srgb, var(--danger) 15%, transparent) 35%, color-mix(in srgb, var(--danger) 15%, transparent) 65%, var(--danger)) border-box; color: var(--danger); font-weight: 700; animation: diff-spin 2s linear infinite, plan-pulse-red 1.6s ease-out infinite; }
 @keyframes diff-spin { to { --diff-angle: 360deg; } }
 @keyframes plan-pulse-red { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 45%, transparent); } 70% { box-shadow: 0 0 0 0.5rem transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-@media (prefers-reduced-motion: reduce) { .diff-pill[data-status="wrong"] { animation: none; } }
+/* "same as plan" beside it, the same running light and pulse in green (the user 2026-12-08) */
+.diff-pill.is-same .diff-pill-num { color: var(--success); }
+.diff-pill[data-status="ok"] { border: 2px solid transparent; background: linear-gradient(color-mix(in srgb, var(--success) 10%, var(--background)), color-mix(in srgb, var(--success) 10%, var(--background))) padding-box, conic-gradient(from var(--diff-angle), var(--success), color-mix(in srgb, var(--success) 15%, transparent) 35%, color-mix(in srgb, var(--success) 15%, transparent) 65%, var(--success)) border-box; color: var(--success); font-weight: 700; animation: diff-spin 2s linear infinite, pulse-green 1.6s ease-out infinite; }
+@keyframes pulse-green { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 45%, transparent); } 70% { box-shadow: 0 0 0 0.5rem transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .diff-pill[data-status] { animation: none; } }
 
 /* Plan -> Masterlist (option A, the user 2026-12-01): the table on the left, the edit panel on the right (stacked on a phone) */
 .ml-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
