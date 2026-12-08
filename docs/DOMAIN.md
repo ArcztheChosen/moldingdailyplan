@@ -111,6 +111,7 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 ## Decisions 2026-12-08 (details in `docs/features/`)
 - **Settings → Data** (the user): one page with every table the system reads, super admin only, and **every table is editable** there (picked over "all but history"), straight to the database, with no change log. Only machines can be added; nothing is deleted.
 - **Stock → History** (the user): every molding area movement of a date range in a table, with an Excel download.
+- **Dashboard and `/board`** (the user): a green "same as plan" box beside "different from plan", animated like it.
 - **Production stock**: a pressed Virgin / Recycled / Mixed card lists what came in; Movements show what is taken away and the stock after; the pools columns are dropdowns.
 
 ## What the planner's Excel looks like
