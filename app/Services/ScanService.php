@@ -693,26 +693,17 @@ final class ScanService
             }
             // The material stays in the machine until another sack is loaded (the user, 2026-12-02): the run running now with
             // no scan of its own gets the machine's last loaded sack ("carried", even from an earlier shift), checked against
-            // this run's material; the same material makes the run done, another one is Different from plan.
-            // "Basta kung ano material ang ma scan sa machine yun na yun" (the user, 2026-12-02): EVERY run with no scan of
-            // its own gets it, not only the run now. Only the run now is marked different: another run is still waiting, so
-            // it shows the material in the machine with no ✗ until it runs ('ahead'; the user, 2026-12-08).
+            // its material. A waiting run gets nothing until it runs (the user, 2026-12-09: "hindi pa naman nag rurun").
             $nowCarry = null;
             foreach (isset($inMachine[$id]) ? $planned[$id] ?? [] : [] as $p) {
-                if (isset($runScans[$p['run']])) {
+                if ($p['run'] !== ($now['run'] ?? null) || isset($runScans[$p['run']])) {
                     continue;
                 }
                 $c = $inMachine[$id];
-                $runScans[$p['run']] = $carried = ['id' => $c['id'], 'sack' => $c['sack'], 'name' => $c['name'], 'time' => $c['at'], 'part_wrong' => false, // time with the date: it may be from another day
-                    'part' => $p['part_code'], 'mold' => $p['mold'], 'unchecked' => false, 'run' => $p['run'], 'by' => $c['by'], 'carried' => $c['at']];
-                $isNow = $p['run'] === ($now['run'] ?? null);
+                $runScans[$p['run']] = $nowCarry = ['id' => $c['id'], 'sack' => $c['sack'], 'name' => $c['name'], 'time' => $c['at'], 'part_wrong' => false, // time with the date: it may be from another day
+                    'part' => $p['part_code'], 'mold' => $p['mold'], 'unchecked' => false, 'run' => $p['run'], 'by' => $c['by'], 'carried' => $c['at'], 'carried_ts' => $c['ts']]; // carried_ts: when it was loaded (seconds), for "N days in the machine"
                 if (in_array($c['id'], $p['ids'], true)) {
                     $doneRuns[] = $p['run'];
-                } elseif (!$isNow) {
-                    $runScans[$p['run']]['ahead'] = true;
-                }
-                if ($isNow) {
-                    $nowCarry = $carried;
                 }
             }
             $lastScan = $nowCarry ?? $lastScan;
@@ -756,6 +747,9 @@ final class ScanService
                     },
                     'why' => $status === 'wrong' && !$i['status_only'] && $lastScan['run'] === $i['id'] && !in_array($i['id'], $doneRuns, true) ? $why : null, // what is wrong on this run
                     // This run's own last scan, for the Running column under it on /board (the user, 2026-11-18): null when none.
+                    // A waiting run only shows what is in the machine, muted, so the next run's material can be seen (the user,
+                    // 2026-12-09): no check, no MH, not counted.
+                    'in_machine' => $i['status_only'] || isset($runScans[$i['id']]) || !isset($inMachine[$id]) ? null : ['name' => $inMachine[$id]['name'], 'sack' => $inMachine[$id]['sack']],
                     'run_scan' => $i['status_only'] || !isset($runScans[$i['id']]) ? null : self::runScan($runScans[$i['id']], $planned[$id] ?? [], $plan[$id] ?? [], $partNames) + ['approved' => self::approvedOn($approvals, $row['code'], $runScans[$i['id']]['part'], $runScans[$i['id']]['mold']), 'pending' => self::approvedOn($pending, $row['code'], $runScans[$i['id']]['part'])],
                     'waiting' => in_array($i['id'], $okIds, true) ? null : (self::approvedOn($pending, $row['code'], $i['part_code']) ? 'pending' : 'not_approved'),
                 ], $plan[$id] ?? []),
@@ -922,7 +916,7 @@ final class ScanService
             $stamp[(int) $r['machine_id']] = $at;
             $in[(int) $r['machine_id']] = [
                 'id' => (int) $r['material_id'], 'sack' => $r['form'] ?? (self::parseResinQr((string) $r['qr_code'])['type'] ?? null),
-                'name' => $r['name'] === null ? null : (string) $r['name'], 'time' => date('H:i', $at), 'at' => date('M j, H:i', $at),
+                'name' => $r['name'] === null ? null : (string) $r['name'], 'time' => date('H:i', $at), 'at' => date('M j, H:i', $at), 'ts' => $at,
                 'by' => $r['scanned_by'] === null ? null : (string) $r['scanned_by'],
             ];
         }
@@ -943,7 +937,7 @@ final class ScanService
                 if ($at >= ($stamp[(int) $r['machine_id']] ?? 0)) {
                     $in[(int) $r['machine_id']] = [
                         'id' => (int) $r['resin_id'], 'sack' => $r['form'] === null ? null : (string) $r['form'],
-                        'name' => $r['name'] === null ? null : (string) $r['name'], 'time' => date('H:i', $at), 'at' => date('M j, H:i', $at),
+                        'name' => $r['name'] === null ? null : (string) $r['name'], 'time' => date('H:i', $at), 'at' => date('M j, H:i', $at), 'ts' => $at,
                         'by' => $r['employee_name'] === null ? null : (string) $r['employee_name'],
                     ];
                 }
@@ -982,7 +976,7 @@ final class ScanService
     {
         [$why, $checked] = self::lastWrong(array_values(array_filter($planned, fn (array $p) => $p['run'] === $scan['run'])) ?: $planned, $scan, []);
 
-        return $checked + ['why' => empty($scan['ahead']) ? $why : null, 'part_name' => self::scannedName($scan, $items, $partNames)];
+        return $checked + ['why' => $why, 'part_name' => self::scannedName($scan, $items, $partNames)];
     }
 
     /**

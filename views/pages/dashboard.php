@@ -10,14 +10,17 @@
 <?php else: ?>
       <h1 class="page-title">Dashboard</h1>
 <?php endif; ?>
-      <p class="page-date text-sm text-muted" id="page_day"><?= e(Shift::current()['title']) ?></p>
+      <div class="board-day"><?php // Live beside "… · Day shift" (the user, 2026-12-09) ?>
+        <p class="page-date text-sm text-muted" id="page_day"><?= e(Shift::current()['title']) ?></p>
+        <span class="live live-pill text-xs" id="board_updated"></span>
+      </div>
     </div>
     <div class="board-head-pills"><?php // every line's "different from plan" in one pill, left of Live (the user 2026-11-28) ?>
 <?php if (empty($diffPage)): // the red box opens the Different from plan page, on /board its public twin (2026-12-08) ?>
       <span class="diff-pill is-same text-xs" id="board_same" hidden></span>
       <a class="diff-pill text-xs" id="board_diff" href="<?= e(url(!empty($allLines) ? 'board/different' : 'dashboard/different')) ?>" title="See these machines" hidden></a>
 <?php endif; ?>
-      <span class="live live-pill text-xs" id="board_updated"></span>
+
     </div>
   </div>
 <?php if (empty($diffPage)): // the Different from plan page has no legend, date box or Alert history (the user, 2026-12-08) ?>
@@ -37,7 +40,7 @@
 
 <aside class="history-panel" id="history_panel" aria-label="Alert history" hidden><?php // the shift's alerts, a side panel at the right (option A, the user 2026-11-23); filled by dashboard.js renderHistory ?>
   <div class="history-panel-head"><h2>Alert history</h2><button class="btn btn-outline btn-sm" type="button" id="history_close">Close</button><?php // a text button, not ✕ (the user, 2026-11-23) ?></div>
-  <p class="text-xs text-muted" id="history_sub"></p>
+  <div class="history-filters" id="history_filters" hidden></div>
   <div class="history-panel-list" id="history_list"></div>
 </aside>
 

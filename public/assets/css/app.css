@@ -570,10 +570,10 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .mrun .mrun-foot { margin-top: auto; }
 .card-view .mrun { margin: 0; border-width: 1px 0 0; border-radius: 0; } /* the eye view: the Running part joined under the plan, its columns lined up */
 /* Dashboard and /board: a click on a machine (Plan + Running) opens it large in a dialog, while the Settings switch
-   "Enlarge a card on click" is on (data-card-view). It replaced the eye button (the user, 2026-11-23). A blue line on hover. */
+   "Enlarge a card on click" is on (data-card-view). It replaced the eye button (the user, 2026-11-23). A soft shadow on hover. */
 .mcard-head { position: relative; }
-.mpair.is-clickable { cursor: pointer; border-radius: var(--radius-card); transition: box-shadow 150ms; }
-.mpair.is-clickable:hover { box-shadow: 0 0 0 2px var(--brand); }
+.mpair.is-clickable { position: relative; cursor: pointer; border-radius: var(--radius-card); transition: box-shadow 220ms ease-in-out, transform 220ms ease-in-out; }
+.mpair.is-clickable:hover { z-index: 1; transform: scale(1.02); box-shadow: 0 6px 18px rgb(0 0 0 / 0.14); } /* a plain lift, no blue border (the user, 2026-12-09); the keyboard focus keeps its blue ring */
 .mpair.is-clickable:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brand); }
 .card-view { width: min(64rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; border: 0; border-radius: var(--radius-card); background: var(--background); color: var(--foreground); box-shadow: 0 24px 64px rgb(0 0 0 / 0.3); overflow: auto; }
 /* The sacks of the machine this shift, in the modal only (option A, 2026-11-24) */
@@ -586,8 +586,8 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .sack-table .sack-type { margin-left: 0; }
 .card-view:has(.mcard[data-items="3"]), .card-view:has(.mcard[data-items="4"]) { width: min(96rem, calc(100vw - 2rem)); } /* 3 or 4 runs side by side */
 .card-view::backdrop { background: rgb(0 0 0 / 0.45); }
-.card-view-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 0.25rem; padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--border); background: var(--background); }
-.card-view-pos { flex: 1; text-align: center; }
+.card-view-bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: flex-end; align-items: center; gap: 0.25rem; padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--border); background: var(--background); }
+.card-view-pos { position: absolute; left: 50%; transform: translateX(-50%); } /* the line name, centered over the machine */
 .card-view-bar [data-role="close"] { margin-left: 0.25rem; } /* "Close" text (the user, 2026-11-23; it was a big ×) */
 .card-view .mcard { border: 0; border-radius: 0; font-size: 1rem; }
 .card-view .mcard-head { padding: 0.75rem; font-size: 1.5rem; }
@@ -705,6 +705,8 @@ a.line-tab { text-decoration: none; }
 .app-wide .board-header .live-pill { min-height: 2.125rem; padding: 0 0.75rem; font-size: 0.8125rem; } /* the Live pill as tall as them */
 /* Board header (the user, 2026-11-23): the look of option C with the line of option A between its two rows */
 .board-header { margin-bottom: 1rem; }
+.board-day { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.board-day .page-date { margin-block: 0; }
 .board-head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .board-head-tools { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent); } /* darker than --border so the line shows */
 .board-header .board-key { margin: 0; }
@@ -792,6 +794,24 @@ a.line-tab { text-decoration: none; }
 .item-body { min-width: 0; flex: 1; }
 .item-fields { display: grid; grid-template-columns: 5rem 1fr; gap: 0.125rem 0.75rem; margin: 0; }
 .item-fields dd { margin: 0; overflow-wrap: anywhere; }
+/* One line per row on the cards (option C, the user 2026-12-09): fitText() in dashboard.js shrinks a long value, then "…" */
+:is(.mcard, .mrun) .item-fields > :is(dt, dd.text-sm):not(.prod-row) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+/* A 2+ run Plan as tall as a one-run Plan (the user, 2026-12-09: "bat merong malaking space"): its status row is the same
+   strip as the one-run band, so equalize() has no extra height to give the other cards. A shrunk value keeps its row height. */
+:is(#board, .card-view) .mcard.has-wide .mcard-wide:not(.mrun-cols) { padding-block: 0; }
+:is(#board, .card-view) .mcard.has-wide .mcard-wide:not(.mrun-cols) > * { min-height: 2.375rem; align-content: center; }
+:is(#board, .card-view) .mcard.has-wide .mplan-cols .mrun-col { padding-block: 0; }
+:is(#board, .card-view) .mcard.has-wide .mcard-wide.mplan-cols { padding-block: 0.875rem; }
+.card-view .mrun .mrun-cols .item-fields { padding-inline: 0.875rem; } /* the eye view: Running under its Plan column */
+:is(#board, .card-view) :is(.mcard, .mrun) .item-fields > dd.text-sm { min-height: 1.625rem; }
+/* Run columns the same width (the user, 2026-12-09: "hindi pantay kapag dalawa na"): Run 1 no longer also takes the label
+   column. Plan, status cells and Running share the same equal columns; "PLAN" sits inside the first status column. */
+:is(#board, .card-view) .mcard.has-wide .mcard-wide, :is(#board, .card-view) .mrun .mrun-wide.mrun-cols { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); padding-inline: 0; }
+:is(#board, .card-view) .mrun-cols > :first-child { grid-column: auto; }
+:is(#board, .card-view) .mcard.has-wide .mplan-cols .mrun-col, :is(#board, .card-view) .mcard.has-wide .mplan-cols .mrun-col:first-child { padding-inline: 0.875rem; }
+:is(#board, .card-view) .mcard.has-wide .mcard-wide:not(.mrun-cols) { position: relative; padding-right: 0.875rem; }
+:is(#board, .card-view) .mcard.has-wide .mcard-wide:not(.mrun-cols) > :first-child { position: absolute; left: 0.875rem; top: 0; bottom: 0; }
+:is(#board, .card-view) .mcard.has-wide .mcard-wide:not(.mrun-cols) > :nth-child(2) { margin-left: 4.5rem; }
 .modal-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .run-grip { flex: none; display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 2rem; margin-left: -0.375rem; padding: 0; border: 0; border-radius: 0.375rem; background: none; color: var(--muted-foreground); cursor: grab; } /* drag a run into order (the user, 2026-12-02) */
 .run-grip:hover { background: var(--accent); color: var(--foreground); }
@@ -1234,7 +1254,7 @@ a.line-tab { text-decoration: none; }
 @media (max-width: 899px) { .teams-page.notes-layout { grid-template-columns: 1fr; } .notes-layout > .teams-side { grid-column: auto; } }
 /* The one Plan page (2026-11-28): a top bar (title, shift, date + shift picker, activity, Preview, Excel), then the Teams
    panels: rail | lines | machine tiles | the picked machine. */
-.plan-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.plan-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
 .plan-top-title { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; } /* option A: Plan, the last edit under it */
 .plan-top { justify-content: space-between; }
 .plan-top-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-left: auto; }
@@ -1259,7 +1279,8 @@ button.teams-item { width: 100%; border: 0; background: none; font: inherit; tex
 /* a green dot like the header badge: these planners are on the line now (the user 2026-12-01: "dapat nakikita na active din") */
 .teams-avatar:not(.is-more) { position: relative; }
 .teams-avatar:not(.is-more)::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 0.5625rem; height: 0.5625rem; border-radius: 9999px; background: #16a34a; border: 2px solid var(--card, #fff); }
-.teams-main-head { margin: 0 0 0.75rem; }
+.teams-main-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.75rem; }
+.teams-main-head p { margin: 0; }
 .plan-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 8.5rem)); gap: 0.5rem; } /* short tiles, not stretched across the panel ("wag masyado habaan", 2026-11-28) */
 .plan-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; min-width: 0; padding: 0.625rem 0.75rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--card); font: inherit; text-align: left; cursor: pointer; }
 .plan-tile:hover { background: var(--muted); }
@@ -1296,10 +1317,10 @@ button.teams-item { width: 100%; border: 0; background: none; font: inherit; tex
 a.diff-pill { text-decoration: none; }
 a.diff-pill[hidden] { display: none; }
 a.diff-pill:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.diff-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; } /* the Different from plan page's line boxes */
+.diff-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; } /* the Different from plan page's line boxes */
 #board[data-diff] .mcards > * { flex-grow: 0; max-width: 100%; } /* a lone machine keeps its Dashboard width, not the whole screen */
-.diff-line { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); color: var(--foreground); font: inherit; font-size: 0.875rem; cursor: pointer; }
-.diff-line b { font-size: 1.5rem; line-height: 1.1; color: var(--muted-foreground); }
+.diff-line { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1.125rem 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--background); color: var(--foreground); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; } /* a card: the line at the left, how many machines differ at the right (the user, 2026-12-09) */
+.diff-line b { font-size: 1.5rem; line-height: 1.1; font-weight: 700; color: var(--muted-foreground); }
 .diff-line b.is-bad { color: var(--danger); }
 .diff-line[aria-pressed="true"] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
 .diff-line:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -1486,3 +1507,95 @@ a.stock-kpi:hover .stock-kpi-icon, a.stock-kpi[aria-current] .stock-kpi-icon { b
 .history-pick input[type="search"] { flex: 1 1 15rem; max-width: 22rem; }
 .stock-table td.is-in { color: var(--success); font-weight: 600; }
 .stock-table td.is-out { color: var(--danger); font-weight: 600; }
+/* The badge never makes its row taller than the rows without one, at any size (the user, 2026-12-09: "pag malaki hindi na pantay") */
+:is(.mcard, .mrun) .item-fields .sack-type { margin-block: -0.5em; }
+/* /board: the floating line bar (the user, 2026-12-09, option B): a red dot = a machine different from the plan, dark = the line in view */
+.line-jump { position: fixed; left: 0.5rem; top: 50%; z-index: 20; display: flex; flex-direction: column; gap: 0.375rem; transform: translateY(-50%); }
+.line-jump-btn { position: relative; width: 2.75rem; padding: 0.4375rem 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--background); color: var(--foreground); font-size: 0.875rem; font-weight: 500; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); cursor: pointer; }
+.line-jump-btn:hover { background: var(--muted); }
+.line-jump-btn.is-here { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
+.line-jump-dot { position: absolute; top: -0.1875rem; right: -0.1875rem; width: 0.625rem; height: 0.625rem; border-radius: 9999px; background: var(--danger); }
+#board[data-all]:not([data-diff]) { padding-left: 3.5rem; } /* the bar does not cover the first column */
+@media (max-width: 639px) { .line-jump { display: none; } #board[data-all]:not([data-diff]) { padding-left: 0; } }
+#board[data-all]:not([data-diff]) .board-line > .board-sum { display: none; } /* the chips are hidden on /board (the user, 2026-12-09: "tanggalin muna"); the machine count is in the line band, the line bar shows the dot */
+.board-line-count { margin-left: 0.75rem; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 500; }
+/* Alert history filter: a dropdown, All by default (the user, 2026-12-09) */
+.history-filters[hidden] { display: none; }
+.history-filters { display: flex; gap: 0.5rem; }
+.history-filters .input { flex: 1; min-width: 0; }
+/* The Plan + Running pair has a green border while they match (the user, 2026-12-09); the thin line between them stays gray */
+.mpair[data-same] > .mcard, .mpair[data-same] > .mrun { border-color: var(--success); }
+.mpair[data-same] > .mrun { border-top-color: var(--border); }
+@media (prefers-reduced-motion: reduce) { .mpair.is-clickable, .mpair.is-clickable:hover { transform: none; transition: none; } }
+.item-fields dd.is-ahead { opacity: 0.5; } /* the machine's material on a run that has not started: looks disabled (the user, 2026-12-09) */
+/* The line boxes of the Different from plan page: the same hover as the machine cards (the user, 2026-12-09) */
+.diff-line { transition: box-shadow 220ms ease-in-out, transform 220ms ease-in-out, border-color 220ms ease-in-out; }
+.diff-line:hover { transform: scale(1.04); box-shadow: 0 6px 18px rgb(0 0 0 / 0.14); }
+@media (prefers-reduced-motion: reduce) { .diff-line, .diff-line:hover { transform: none; transition: none; } }
+.bell-filters { display: flex; gap: 0.375rem; padding: 0.5rem 0.5rem 0; }
+.bell-filters[hidden] { display: none; }
+.bell-filters .input { flex: 1; min-width: 0; height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; } /* the bell's dropdowns (the user, 2026-12-09) */
+/* Cancel Line N: an iPhone-style alert (the user, 2026-12-09): centered card, hairline-split buttons, fade + scale ease-in-out */
+.ios-alert { width: min(17.5rem, calc(100vw - 3rem)); padding: 0; border: 0; border-radius: 0.875rem; overflow: hidden; background: rgb(255 255 255 / 0.92); color: var(--foreground); box-shadow: 0 12px 40px rgb(0 0 0 / 0.25); text-align: center;
+  opacity: 0; transform: scale(1.12); transition: opacity 220ms ease-in-out, transform 220ms ease-in-out; }
+.ios-alert.is-open { opacity: 1; transform: scale(1); }
+.ios-alert::backdrop { background: rgb(0 0 0 / 0); transition: background 220ms ease-in-out; }
+.ios-alert.is-open::backdrop { background: rgb(0 0 0 / 0.35); }
+.ios-alert-body { padding: 1.125rem 1rem 1rem; }
+.ios-alert h2 { margin: 0 0 0.25rem; font-size: 1.0625rem; font-weight: 600; }
+.ios-alert p { margin: 0; font-size: 0.8125rem; color: var(--muted-foreground); }
+.ios-alert-actions { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid rgb(0 0 0 / 0.12); }
+.ios-alert-actions button { min-height: 2.75rem; border: 0; background: none; font: inherit; font-size: 1.0625rem; color: var(--brand); cursor: pointer; }
+.ios-alert-actions button + button { border-left: 1px solid rgb(0 0 0 / 0.12); font-weight: 600; }
+.ios-alert-actions button.is-danger { color: var(--danger); }
+.ios-alert-actions button:hover, .ios-alert-actions button:focus-visible { background: rgb(0 0 0 / 0.05); outline: none; }
+@media (prefers-reduced-motion: reduce) { .ios-alert, .ios-alert::backdrop { transition: none; } }
+/* A toast: the Copy result (the user, 2026-12-09). White card at the bottom, slides up + fades ease-in-out; tap to close. */
+.toast { position: fixed; z-index: 60; left: 50%; bottom: 1.5rem; max-width: min(30rem, calc(100vw - 2rem)); padding: 0.875rem 1.125rem; border-radius: 0.875rem; background: #fff; color: var(--foreground); border: 1px solid rgb(0 0 0 / 0.18); font-size: 0.9375rem; font-weight: 500; line-height: 1.4; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.04), 0 12px 36px rgb(0 0 0 / 0.3); cursor: pointer;
+  opacity: 0; transform: translate(-50%, 1rem); transition: opacity 260ms ease-in-out, transform 260ms ease-in-out; }
+.toast.is-open { opacity: 1; transform: translate(-50%, 0); }
+.toast.is-success { border-left-width: 6px; border-left-style: solid; border-left-color: var(--success); }
+.toast.is-warning { border-left-width: 6px; border-left-style: solid; border-left-color: var(--warning); }
+.toast.is-error { border-left-width: 6px; border-left-style: solid; border-left-color: var(--danger); }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+/* Production pools: the search sits right after the title at the left, the pager at the right (the user, 2026-12-09) */
+.table-bar:has(#stock_search) { justify-content: flex-start; gap: 0.75rem; }
+.table-bar #stock_search { margin-left: 0; }
+.table-bar #stock_pager { margin-left: auto; }
+.table-bar #stock_search, #load_search, #ml_search { padding-left: 2rem; background: var(--background) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 0.625rem 50%; } /* a search icon inside the box (the user, 2026-12-09) */
+/* The clickable stock cards: hover and press ease in and out (the user, 2026-12-09) */
+a.stock-kpi, a.stock-kpi .stock-kpi-icon { transition: background-color 220ms ease-in-out, transform 220ms ease-in-out, box-shadow 220ms ease-in-out; }
+a.stock-kpi:hover { box-shadow: 0 6px 18px rgb(0 0 0 / 0.1); }
+a.stock-kpi:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { a.stock-kpi, a.stock-kpi .stock-kpi-icon { transition: none; } a.stock-kpi:active { transform: none; } }
+.ml-left { min-width: 0; }
+.ml-left > .ml-tools { justify-content: flex-end; margin-bottom: 0.5rem; }
+
+.part-warn { color: var(--warning); font-weight: 600; } /* a part with no Cavity / PW / RW in the part list (the user, 2026-12-09) */
+
+.ios-alert-actions.is-single { grid-template-columns: 1fr; } /* a notice: one OK */
+/* The edit form's Status / Priority / Critical row follows the width of its own column (the user, 2026-12-09: "flexible"):
+   too narrow for one row, Critical + Circle go under them instead of running off the edge */
+.edit-run { container-type: inline-size; }
+@container (max-width: 32rem) { .edit-run .status-row { grid-template-columns: minmax(0, 1fr) 7rem; } .edit-run .status-row .crit-cell { grid-column: 1 / -1; justify-self: start; } }
+
+.ios-alert.is-wide { width: min(26rem, calc(100vw - 2rem)); text-align: left; } /* the sacks modal: a table, not a one-line notice */
+.ios-alert.is-wide .sack-table { margin-top: 0.5rem; }
+.sacks-open { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; } /* the Sacks value opens the modal */
+.sacks-open:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.ios-alert .sacks-count { margin: 0.125rem 0 0; font-size: 0.9375rem; font-weight: 600; color: var(--foreground); }
+
+.ios-alert .sacks-days { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--warning); font-weight: 600; } /* how many days the material has been in the machine */
+/* The sacks modal on the TV (browser zoom 80%): bigger text and width so it reads from a distance (the user, 2026-12-09) */
+.ios-alert.is-wide { width: min(34rem, calc(100vw - 2rem)); }
+.ios-alert.is-wide h2 { font-size: 1.375rem; }
+.ios-alert.is-wide .sacks-count { font-size: 1.125rem; }
+.ios-alert.is-wide .sacks-days { font-size: 1rem; }
+.ios-alert.is-wide p { font-size: 1rem; }
+.ios-alert.is-wide .sack-table { font-size: 1.125rem; }
+.ios-alert.is-wide .sack-table th { font-size: 0.875rem; }
+.ios-alert.is-wide .ios-alert-actions button { min-height: 3.25rem; font-size: 1.25rem; }
+/* Verify / receive reminder toast (the user, 2026-12-09): text left, Open and Dismiss at the right */
+.signoff-toast { display: flex; align-items: center; gap: 0.75rem; }
+.signoff-toast .btn { flex: none; }

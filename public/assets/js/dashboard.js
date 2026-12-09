@@ -1,5 +1,6 @@
 // Board: every machine of each line as a card, like a column of the planner's Excel (name, code, material, target,
 // mats), colored by its last resin scan today compared with the current plan. Read only.
+import { filterAlerts, kindsOf } from './modules/alert-filter.js?v=1'; // the two dropdowns of every alert list (bell, Alert history, the Plan bell); bump ?v= when it changes
 import { pickLine, renderLineTabs } from './modules/line-tabs.js?v=3'; // shortcut: bump ?v= when line-tabs.js changes (a static import cannot use asset()), until there is a build step
 
 const board = document.querySelector('#board');
@@ -58,7 +59,7 @@ function statusText(node, production) {
 }
 
 // A click on a machine card (it was an eye button until 2026-11-23; Settings switch "Enlarge a card on click"):
-// it opens the card large in a dialog, with ‹ › to the machine before or after in the same line. Works with a tap too.
+// it opens the card large in a dialog (no ‹ › since 2026-12-09). Works with a tap too.
 // The dialog always exists; the Settings switch only makes the cards clickable or not, and it comes with
 // every refresh (card_view), so an open TV follows it without a reload (the user, 2026-11-19).
 const cardView = el('dialog', 'card-view', undefined, document.body);
@@ -76,32 +77,24 @@ const BELL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 function openView(code, focusRole) {
   const line = boardData.lines.find((l) => l.machines.some((m) => m.code === code));
   if (!line) { cardView.close(); return; } // the machine left the board
-  const i = line.machines.findIndex((m) => m.code === code);
+  const machine = line.machines.find((m) => m.code === code);
   openCode = code;
   cardView.textContent = '';
   cardView.setAttribute('aria-label', `Machine ${code}`);
   const bar = el('div', 'card-view-bar', undefined, cardView);
-  const step = (role, target, text) => {
-    const b = el('button', 'btn btn-ghost btn-sm', text, bar);
-    b.type = 'button';
-    b.dataset.role = role;
-    b.disabled = !target;
-    b.addEventListener('click', () => openView(target.code, role));
-  };
-  step('prev', line.machines[i - 1], `‹ ${line.machines[i - 1]?.code ?? ''}`);
-  el('span', 'card-view-pos text-xs text-muted', `${i + 1} of ${line.machines.length} · ${line.name}`, bar);
-  step('next', line.machines[i + 1], `${line.machines[i + 1]?.code ?? ''} ›`);
+  el('span', 'card-view-pos text-xs text-muted', line.name, bar); // only the line, no ‹ › (the user, 2026-12-09)
   const close = el('button', 'btn btn-outline btn-sm', 'Close', bar); // a text button, not × (the user, 2026-11-23)
   close.type = 'button';
   close.dataset.role = 'close';
   close.addEventListener('click', () => cardView.close());
-  renderCard(line.machines[i], cardView, false);
+  renderCard(machine, cardView, false);
   if (WALL) {
-    renderRunning(line.machines[i], cardView);
-    sackList(cardView, line.machines[i]); // every sack, only here (option A, 2026-11-24)
+    renderRunning(machine, cardView);
+    sackList(cardView, machine); // every sack, only here (option A, 2026-11-24)
   }
-  alignRows(cardView);
   if (!cardView.open) cardView.showModal();
+  fitText(cardView); // after showModal: a closed dialog has no widths to measure
+  alignRows(cardView);
   cardView.querySelector(`[data-role="${focusRole}"]:not(:disabled)`)?.focus();
 }
 
@@ -122,8 +115,7 @@ function planMarks(m, item, runs) {
 }
 // A mark on the compared rows (Name, Code, Material); Mats gets a ✗ once the sacks pass its max (2026-11-26); blank otherwise.
 function markOrBlank(parent, tag, bad, key, item) {
-  if (key === 'material' && item.run_scan?.ahead) el(tag, 'run-mark', '', parent); // not compared until this run runs
-  else if (['name', 'code', 'material'].includes(key)) markRow(parent, tag, bad, key);
+  if (['name', 'code', 'material'].includes(key)) markRow(parent, tag, bad, key);
   else if (key === 'kls' && overMats(item)) overMark(parent, tag, item);
   else el(tag, 'run-mark', '', parent);
 }
@@ -286,7 +278,7 @@ function renderRunning(m, parent) {
     if (wait) hourglass(fields, 'dd');
     else markRow(fields, 'dd', bad, key);
   }
-  sacksRow(fields, m.items[0]);
+  sacksRow(fields, m.items[0], s, { code: m.code });
   produced(fields, m.items[0]);
   diffNote(box, [[m.items[0] ?? {}, s, bad, '']]);
   // The part that runs is not registered for this machine (part_machine_approvals; the user, 2026-11-19).
@@ -349,16 +341,69 @@ function overMats(item) {
 function overMark(parent, tag, item) {
   el(tag, 'run-mark is-x', '✗', parent).setAttribute('aria-label', `More than the Mats max (${matsMax(item.kls)} kg)`);
 }
-function sacksRow(fields, item) {
-  if (!loaded(item?.sacks).length) { // no loaded sack: the row stays empty, so every Running part has the same rows (2026-12-02)
-    el('dt', 'text-xs text-muted', 'Sacks', fields); el('dd', 'text-sm', '', fields); el('dd', 'run-mark', '', fields);
-    return;
-  }
-  const over = overMats(item);
+function sacksRow(fields, item, scan, ctx = {}) {
+  const have = loaded(item?.sacks).length;
+  const over = have && overMats(item);
   el('dt', 'text-xs text-muted', 'Sacks', fields);
-  el('dd', over ? 'text-sm is-bad' : 'text-sm', sacksText(item.sacks), fields);
+  // this shift's sacks: "3 sacks · 69.4 kg · last 13:40"; none: empty, so every Running part has the same rows (2026-12-02),
+  // or when the material in the machine was loaded (the user, 2026-12-09)
+  const dd = el('dd', over ? 'text-sm is-bad' : 'text-sm', have ? sacksText(item.sacks) : scan?.carried ? `Loaded ${scan.carried}` : '', fields);
+  if (have || scan?.carried) { // a tap opens the list of the sacks put in (an iPhone-style modal, the user 2026-12-09)
+    dd.classList.add('sacks-open');
+    dd.tabIndex = 0;
+    dd.setAttribute('role', 'button');
+    dd.setAttribute('aria-label', `Show the sacks of ${ctx.code ?? 'this machine'}`);
+    const open = (e) => { e.stopPropagation(); showSacks(ctx, item, scan); };
+    dd.addEventListener('click', open);
+    dd.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
+  }
   if (over) overMark(fields, 'dd', item);
   else el('dd', 'run-mark', '', fields);
+}
+// The sacks put in, in a small iPhone-style modal (fades and scales ease-in-out): every sack of this shift (time, number, kg,
+// type), or the one loaded earlier that is still in the machine. OK, Esc or a tap outside closes it.
+function showSacks(ctx, item, scan) {
+  let box = document.querySelector('#sacks_dialog');
+  if (!box) {
+    box = el('dialog', 'ios-alert is-wide', undefined, document.body);
+    box.id = 'sacks_dialog';
+    box.addEventListener('click', (e) => { if (e.target === box) closeSacks(); });
+    box.addEventListener('cancel', (e) => { e.preventDefault(); closeSacks(); });
+  }
+  box.textContent = '';
+  const body = el('div', 'ios-alert-body', undefined, box);
+  el('h2', undefined, `${ctx.code ?? ''}${ctx.run ? ` · ${ctx.run}` : ''} · Sacks`, body);
+  // how long the material has been in the machine (the user, 2026-12-09), counted in calendar days from the load
+  if (!loaded(item?.sacks).length && scan?.carried_ts) {
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(scan.carried_ts * 1000).setHours(0, 0, 0, 0)) / 86400000);
+    el('p', 'sacks-days', days < 1 ? 'In the machine since today' : `In the machine for ${days} ${days === 1 ? 'day' : 'days'}`, body);
+  }
+  const rows = loaded(item?.sacks).length ? [...item.sacks].filter((s) => s.same).reverse().map((s) => [s.time, s.no ?? '—', s.kg == null ? '—' : kgText(s.kg), s.type])
+    : [[scan?.carried, '—', '—', scan?.sack]];
+  // how many were put in (the user, 2026-12-09); a material loaded earlier: only its last load is known
+  el('p', 'sacks-count', loaded(item?.sacks).length ? sacksText(item.sacks).replace(/ · last .*$/, '') : '1 sack · loaded earlier, still in the machine', body);
+  const table = el('table', 'sack-table', undefined, body);
+  const head = el('tr', undefined, undefined, el('thead', undefined, undefined, table));
+  ['Time', 'Sack no.', 'kg', 'Type'].forEach((t) => el('th', undefined, t, head));
+  const tbody = el('tbody', undefined, undefined, table);
+  for (const [time, no, kg, type] of rows) {
+    const tr = el('tr', undefined, undefined, tbody);
+    el('td', undefined, time ?? '—', tr); el('td', undefined, no, tr); el('td', undefined, kg, tr);
+    sackType(el('td', undefined, undefined, tr), type);
+  }
+  const actions = el('div', 'ios-alert-actions is-single', undefined, box);
+  const ok = el('button', undefined, 'OK', actions);
+  ok.type = 'button';
+  ok.addEventListener('click', closeSacks);
+  box.showModal();
+  requestAnimationFrame(() => box.classList.add('is-open'));
+  ok.focus();
+}
+function closeSacks() {
+  const box = document.querySelector('#sacks_dialog');
+  if (!box?.open) return;
+  box.classList.remove('is-open');
+  setTimeout(() => box.close(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
 }
 // The modal (a click on the machine): every sack of each run, newest first: time, sack number, kg, type, ✓ / ✗.
 function sackList(parent, m) {
@@ -385,11 +430,11 @@ function sackList(parent, m) {
 function produced(fields, item) {
   el('dt', 'text-xs text-muted', 'Total Produced', fields);
   if (item?.produced == null) { // no box yet: an empty value and the hourglass in the mark column
-    el('dd', 'text-sm', '', fields);
+    el('dd', 'text-sm prod-row', '', fields);
     hourglass(fields, 'dd');
     return;
   }
-  producedValue(el('dd', 'text-sm', undefined, fields), item);
+  producedValue(el('dd', 'text-sm prod-row', undefined, fields), item);
   el('dd', 'run-mark', '', fields);
 }
 // The Target in pieces (the user, 2026-11-24): "25 000 / CONT" = 25,000 then continue past it; "25 000 / 100 000" =
@@ -484,11 +529,15 @@ function renderRunColumns(m, box, head) {
       const dd = el('dd', bad.includes(key) ? 'text-sm is-bad' : 'text-sm', s && !wait ? value(s) : '', fields);
       if (key === 'name' && !s && item.produced == null && item.scan != null) dd.textContent = 'Not scanned yet';
       if (!s && boxValue(item, key)) dd.textContent = boxValue(item, key);
+      if (key === 'material' && !s && item.in_machine) { // the machine's material on a waiting run: muted, no mark (the user, 2026-12-09)
+        dd.classList.add('is-ahead');
+        dd.title = 'In the machine now; this run has not started';
+        dd.textContent = item.in_machine.name ?? 'Unknown material';
+        sackType(dd, item.in_machine.sack);
+      }
       if (key === 'material' && !s && item.unscanned) noScanChip(dd); // the chip on the Material row only (the user, 2026-12-02)
       if (key === 'material' && s) sackType(dd, s.sack);
-      const ahead = key === 'material' && s?.ahead; // the machine's material, another than this waiting run's: no mark yet
-      if (wait || (ahead && item.produced == null)) hourglass(fields, 'dd');
-      else if (ahead) el('dd', 'run-mark', '', fields);
+      if (wait) hourglass(fields, 'dd');
       else if (s) markRow(fields, 'dd', bad, key); // a ✓ or ✗ only on a run that was scanned
       else if (boxValue(item, key)) mark(fields, 'dd', false);
       else el('dd', 'run-mark', '', fields);
@@ -496,11 +545,11 @@ function renderRunColumns(m, box, head) {
     // A run carrying the machine's material shows the machine's loaded sacks of this shift (the user, 2026-12-02: "Sacks ng
     // machine sa bawat run"), with no ✗ for Mats: they were loaded for another run.
     const machineSacks = s?.carried && !loaded(item.sacks).length ? m.items.flatMap((x) => x.sacks ?? []).sort((a, b) => String(a.at).localeCompare(String(b.at))) : [];
-    if (loaded(item.sacks).length) sacksRow(fields, item);
-    else if (loaded(machineSacks).length) { el('dt', 'text-xs text-muted', 'Sacks', fields); el('dd', 'text-sm', sacksText(machineSacks), fields); el('dd', 'run-mark', '', fields); }
-    else { el('dt', 'text-xs text-muted', 'Sacks', fields); el('dd', 'text-sm', '', fields); el('dd', 'run-mark', '', fields); }
+    if (loaded(item.sacks).length) sacksRow(fields, item, s, { code: m.code, run: `Run ${index + 1}` });
+    else if (loaded(machineSacks).length) sacksRow(fields, { sacks: machineSacks }, s, { code: m.code, run: `Run ${index + 1}` }); // the machine's sacks of this shift, loaded for another run
+    else sacksRow(fields, item, s, { code: m.code, run: `Run ${index + 1}` }); // empty, or "Loaded Dec 9, 06:04" for the material carried in the machine
     if (s || item.produced != null) produced(fields, item); // the hourglass only once scanned; boxes also before the scan (the user, 2026-11-24)
-    else { el('dt', 'text-xs text-muted', 'Total Produced', fields); el('dd', 'text-sm', '', fields); el('dd', 'run-mark', '', fields); }
+    else { el('dt', 'text-xs text-muted', 'Total Produced', fields); el('dd', 'text-sm prod-row', '', fields); el('dd', 'run-mark', '', fields); }
     diffNote(col, [[item, s, bad, '']]); // "Different from plan" in its own run column, always there (the user, 2026-12-02)
     scannedBy(col, [s], [item]);
   });
@@ -563,8 +612,12 @@ function badgeOf(count) {
 
 function renderLine(line) {
   const section = el('div', 'board-line', undefined, boardLines);
+  section.dataset.line = line.name;
   const head = section;
-  if (ALL_LINES) el('h2', 'board-line-name', line.name, head); // no tab says which line it is
+  if (ALL_LINES) { // no tab says which line it is; the machine count sits in the same band (the user, 2026-12-09)
+    const title = el('h2', 'board-line-name', line.name, head);
+    if (!DIFF) el('span', 'board-line-count', `${line.machines.length} ${line.machines.length === 1 ? 'machine' : 'machines'}`, title);
+  }
   const count = countsOf(line);
   const totals = el('div', 'board-sum', undefined, DIFF ? undefined : head); // the line in four colored numbers (the Different page has its own line boxes)
   if (WALL) { // /board: only how many machines the line has, no OK / WRONG / No plan (the user, 2026-11-18)
@@ -614,6 +667,7 @@ function renderLine(line) {
     pair.dataset.items = String(Math.min(m.items.length || 1, 4)); // the pair is as wide as the plan card
     renderCard(m, pair);
     renderRunning(m, pair);
+    if (isSame(m)) pair.dataset.same = ''; // Plan and Running match: a green border (the user, 2026-12-09)
     if (cardViewOn) clickToView(pair, m.code);
   });
 }
@@ -937,6 +991,10 @@ function stackAlerts(open) {
 }
 
 // Dashboard: only a bell in the header with a red dot and the count; a click lists them and opens that machine's line.
+const bellFilters = el('div', 'bell-filters');
+const bellFilter = { kind: 'all', line: 'all' };
+// the bell's items: a Part Code or Material row in red = that difference; "No material" and "Over produced" have their own kind
+const bellKinds = (a) => (['noscan', 'over'].includes(a.kind) ? [a.kind] : [...new Set(a.rows.filter((r) => r.bad).map((r) => (/Material/.test(r.label) ? 'material' : 'part')))]);
 function renderAlerts() {
   const list = notSameList();
   const keys = new Set(list.map((a) => a.key));
@@ -954,14 +1012,16 @@ function renderAlerts() {
   dot.textContent = String(list.length);
   alertBell.setAttribute('aria-label', list.length ? `${list.length} ${list.length === 1 ? 'alert' : 'alerts'}` : 'No alerts');
   const menu = document.querySelector('#alert_menu');
+  if (menu.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; // a dropdown is open: the next refresh redraws
   const keep = menu.scrollTop; // the 15 s refresh keeps the open list where the reader was (bug fixed 2026-11-23)
-  menu.textContent = '';
-  requestAnimationFrame(() => { menu.scrollTop = keep; });
+  menu.textContent = '';  requestAnimationFrame(() => { menu.scrollTop = keep; });
   // option C (the user, 2026-11-23): a card with a head "Alerts" + count, one item per machine with Plan next to Scanned
   const head = el('div', 'bell-head', undefined, menu);
   el('span', undefined, 'Alerts', head);
   if (list.length) el('b', 'bell-count', String(list.length), head);
   if (!list.length) el('p', 'text-sm text-muted bell-empty', 'No alerts this shift.', menu);
+  menu.append(bellFilters); // the same two dropdowns as the Alert history (the user, 2026-12-09)
+  const shown = filterAlerts(bellFilters, list, bellKinds, bellFilter, renderAlerts);
   // a NEW alert opens the list by itself, with "New" (the user, 2026-12-01, like the Plan page); the keys this browser
   // already showed are remembered, so a reload or the 15 s refresh does not open it again
   // key -> when it was shown (ms); a red one still there after "Alert again" minutes opens the list again (2026-12-01)
@@ -980,7 +1040,7 @@ function renderAlerts() {
     const times = Object.fromEntries(list.map((a) => [a.key, fresh.has(a.key) ? now : seen[a.key]]));
     try { localStorage.setItem('plan_board_bell_keys', JSON.stringify(times)); } catch { /* opens again after a reload, still works */ }
   }
-  for (const a of list) {
+  for (const a of shown) {
     const item = el('button', `bell-item${amber(a) ? ' is-over' : ''}${fresh.has(a.key) ? ' is-new' : ''}`, undefined, menu);
     item.type = 'button';
     const top = el('span', 'bell-top', undefined, item);
@@ -1070,6 +1130,29 @@ function drawPill(selector, count, mark, words, status) {
   if (count) pill.dataset.status = status; else delete pill.dataset.status;
 }
 
+// /board: a floating bar at the left with one button per line, to jump to it without scrolling (the user, 2026-12-09, option B);
+// a red dot on a line that has a machine different from the plan, the dark button is the line in view.
+const lineJump = ALL_LINES && !DIFF ? el('nav', 'line-jump', undefined, document.body) : null;
+lineJump?.setAttribute('aria-label', 'Jump to a line');
+function markLineJump() {
+  let here = null;
+  boardLines.querySelectorAll('.board-line').forEach((s) => { if (s.getBoundingClientRect().top <= window.innerHeight * 0.35) here = s.dataset.line; });
+  lineJump.querySelectorAll('button').forEach((b) => b.classList.toggle('is-here', b.dataset.line === (here ?? lineJump.firstChild?.dataset.line)));
+}
+function drawLineJump(lines) {
+  lineJump.textContent = '';
+  lines.forEach((line) => {
+    const b = el('button', 'line-jump-btn', line.name.replace(/^Line\s*/i, 'L'), lineJump);
+    b.type = 'button';
+    b.dataset.line = line.name;
+    b.title = line.name;
+    if (countsOf(line).wrong) el('i', 'line-jump-dot', undefined, b);
+    b.addEventListener('click', () => [...boardLines.querySelectorAll('.board-line')].find((s) => s.dataset.line === line.name)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  });
+  markLineJump();
+}
+if (lineJump) window.addEventListener('scroll', markLineJump, { passive: true });
+
 function renderBoard() {
   // Redrawing empties the board for a moment, which pulled the page back to the top on every 30 s refresh (the user
   // noticed, 2026-11-18): keep the scroll position and put it back at the end.
@@ -1080,6 +1163,7 @@ function renderBoard() {
     renderDifferent(lines);
   } else if (ALL_LINES) {
     lines.forEach(renderLine); // /board: every line one under the other, no tabs (the user, 2026-11-20)
+    drawLineJump(lines);
   } else { // Dashboard: one tab per line
     selected = pickLine(lines.map((l) => l.name), selected, LINE_KEY);
     renderLineTabs(boardLines, lines.map((l) => ({ name: l.name, badge: badgeOf(countsOf(l)) })), selected, LINE_KEY, (name) => { selected = name; renderBoard(); }, WALL);
@@ -1125,19 +1209,21 @@ function renderBoard() {
 // right with one card per "not same" scan of the shown shift (board data `alerts`, newest first, up to 50).
 const historyBtn = document.querySelector('#history_btn');
 const historyPanel = document.querySelector('#history_panel');
+// The filter buttons (the user, 2026-12-09): one per kind of alert that is in the list, with its count; "All" shows everything.
+const historyFilter = { kind: 'all', line: 'all' };
 function renderHistory() {
   if (!historyBtn || !boardData) return;
   const alerts = boardData.alerts ?? [];
   const count = historyBtn.querySelector('.history-count');
   count.hidden = !alerts.length;
   count.textContent = String(alerts.length);
-  document.querySelector('#history_sub').textContent = `${boardData.day} · ${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'}`;
+  const shown = filterAlerts(document.querySelector('#history_filters'), alerts, kindsOf, historyFilter, renderHistory);
   const list = document.querySelector('#history_list');
   const keep = list.scrollTop; // the 15 s refresh keeps the panel where the reader was (bug fixed 2026-11-23)
   list.textContent = '';
   requestAnimationFrame(() => { list.scrollTop = keep; });
   if (!alerts.length) el('p', 'text-sm text-muted', 'No alerts: every scan was the same as the plan.', list);
-  for (const a of alerts) { // the card of Settings -> Alerts
+  for (const a of shown) { // the card of Settings -> Alerts
     const over = a.kind === 'over'; // Over produced (ScanService::overMax, 2026-11-24): amber, Max next to Produced
     const noscan = a.kind === 'noscan'; // Not scanned (ScanService::noScan, 2026-11-25): amber, Produced next to "No scan"
     const stockLow = a.kind === 'stock'; // Not enough stock (ScanService::noStock, 2026-12-04): amber, Had next to Took
@@ -1205,7 +1291,14 @@ if (historyBtn) {
   historyBtn.addEventListener('click', () => showHistory(historyPanel.hidden));
   document.querySelector('#history_close').addEventListener('click', () => showHistory(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !historyPanel.hidden) showHistory(false); });
-}
+  // A click anywhere outside the panel closes it, and does nothing else (the user, 2026-12-09: "pindutin kahit saan"); the
+  // button that opens it keeps toggling it.
+  document.addEventListener('click', (e) => {
+    if (historyPanel.hidden || e.composedPath().includes(historyPanel) || e.composedPath().includes(historyBtn)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    showHistory(false);
+  }, true);}
 
 // Every Plan part of the open line as tall as the tallest Plan part, and every Running part as the tallest Running part
 // (the user, 2026-11-19: equal boxes), so the line between Plan and Running is at the same height on every card.
@@ -1225,7 +1318,54 @@ function alignRows(root) {
     }
   });
 }
+// One line per row (option C, the user 2026-12-09: "fix nato sa lahat height and width"): a value or label too long for its
+// column gets smaller letters, down to 60%, then "…" (CSS); the Total Produced rows all take the tallest one's height.
+function fitText(root) {
+  root.querySelectorAll(':is(.mcard, .mrun) .item-fields > :is(dt, dd.text-sm)').forEach((n) => {
+    n.style.fontSize = '';
+    if (n.classList.contains('prod-row') || !n.clientWidth || n.scrollWidth <= n.clientWidth) return;
+    const base = parseFloat(getComputedStyle(n).fontSize);
+    for (let size = base - 0.5; size >= base * 0.6 && n.scrollWidth > n.clientWidth; size -= 0.5) n.style.fontSize = `${size}px`;
+    if (n.scrollWidth > n.clientWidth) n.title = n.textContent; // still cut with "…": the whole name on hover
+  });
+  const rows = [...root.querySelectorAll('dd.prod-row')];
+  rows.forEach((n) => { n.style.minHeight = ''; });
+  const tallest = Math.max(0, ...rows.map((n) => n.offsetHeight));
+  rows.forEach((n) => { n.style.minHeight = `${tallest}px`; });
+}
+
+// Equal columns that fill the row (the user, 2026-12-09: "may space sa gilid"): as many --col wide columns as fit, a card
+// one column per run. A row that closes because the next card does not fit (a 2+ run card) stretches its cards over the
+// whole row, option C (the user, 2026-12-09: "C siguro"); the last row keeps the normal width. The grid has lcm(1..n)
+// tracks so every row splits evenly.
+function columns() {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  boardLines.querySelectorAll('.mcards').forEach((grid) => {
+    const style = getComputedStyle(grid);
+    const px = (name) => parseFloat(style.getPropertyValue(name)) * rem;
+    const n = Math.max(1, Math.floor((grid.clientWidth + px('--gap')) / (px('--col') + px('--gap'))));
+    const unit = Array.from({ length: n }, (_, i) => i + 1).reduce((a, b) => (a * b) / gcd(a, b)); // lcm(1..n)
+    const rows = [[]];
+    let used = 0;
+    [...grid.children].forEach((card) => {
+      const span = Math.min(Number(card.dataset.items) || 1, n);
+      if (used + span > n) { rows.push([]); used = 0; }
+      rows.at(-1).push([card, span]);
+      used += span;
+    });
+    grid.style.display = 'grid';
+    grid.style.gridTemplateColumns = `repeat(${unit}, minmax(0, 1fr))`;
+    rows.forEach((row, i) => {
+      const total = row.reduce((sum, [, span]) => sum + span, 0);
+      const per = unit / (i < rows.length - 1 && row.length > 1 ? total : n);
+      row.forEach(([card, span]) => { card.style.gridColumn = `span ${span * per}`; });
+    });
+  });
+}
 function equalize() {
+  columns();
+  fitText(boardLines);
   alignRows(boardLines);
   // The whole line, every card with or without content (the user, 2026-12-09: "pantay lahat ... kahit may laman or wala";
   // per row and one-run cards at their own size were tried that day and dropped).

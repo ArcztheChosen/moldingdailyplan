@@ -135,11 +135,12 @@ final class PlannerController
             $_SESSION['copy_flash'] = ['error', 'A past shift is read only.'];
         } else {
             $from = self::copySources($shift)[$_POST['from']];
-            $done = PlannerService::copyShift($from, $shift);
+            $line = is_string($_POST['line'] ?? null) && $_POST['line'] !== '' ? $_POST['line'] : null; // Copy Line N (the user, 2026-12-09)
+            $done = PlannerService::copyShift($from, $shift, $line);
             foreach ($done['machines'] as $id) {
                 PlannerActivity::edited($id, 'add', (int) Auth::user()['id'], $shift); // voids a sign-off like any add
             }
-            $name = 'the ' . $from['label'] . ' of ' . date('M j', strtotime($from['date']));
+            $name = 'the ' . $from['label'] . ' of ' . date('M j', strtotime($from['date'])) . ($line === null ? '' : ' on ' . $line);
             $one = $done['copied'] === 1;
             $said = $done['copied'] === 0 ? 'Nothing new to copy from ' . $name . '.' : 'Copied ' . $done['copied'] . ($one ? ' run' : ' runs') . ' from ' . $name . '. Check ' . ($one ? 'it' : 'them') . ', then save ' . ($one ? 'its line to put it' : 'each line to put them') . ' on the Board.';
             $_SESSION['copy_flash'] = $done['failed'] === []
@@ -238,8 +239,26 @@ final class PlannerController
             $error = PlanSignoff::request($shift, (int) Auth::user()['id'], $kind === 'request');
             redirect('planner/preview?signed=' . ($error ?? ($kind === 'request' ? 'sent' : 'cancelled')));
         }
+        if ($kind === 'unverify') { // Cancel my verify (the user, 2026-12-09)
+            $error = PlanSignoff::unsign($shift, (int) Auth::user()['id']);
+            redirect('planner/preview?signed=' . ($error ?? 'unverified'));
+        }
         $error = PlanSignoff::sign($kind, $shift, (int) Auth::user()['id']);
         redirect('planner/preview?signed=' . ($error ?? 'ok'));
+    }
+
+    /** GET /signoff/waiting (JSON): what waits for this person to verify or receive, polled by the pop-up on every page (2026-12-09). */
+    public static function signoffWaiting(): void
+    {
+        self::guardApi(false);
+        $items = array_map(fn (array $w) => [
+            'kind'  => $w['kind'],
+            'title' => 'Plan ' . date('D M j', strtotime($w['shift']['date'])) . ' · ' . $w['shift']['label'],
+            'by'    => $w['by'],
+            'key'   => $w['kind'] . '|' . $w['shift']['date'] . '|' . $w['shift']['key'] . '|' . $w['at'],
+            'url'   => url('planner/preview?date=' . $w['shift']['date'] . '&shift=' . $w['shift']['key']),
+        ], PlanSignoff::waiting((int) Auth::user()['id']));
+        json_response(['ok' => true, 'items' => $items]);
     }
 
     public static function excel(): void

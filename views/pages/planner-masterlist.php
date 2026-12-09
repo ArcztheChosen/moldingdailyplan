@@ -14,9 +14,6 @@ $gaps = count(array_filter($rows, fn (array $r) => $r['cavity'] === null || $r['
     <h1 class="page-title">Masterlist</h1>
     <p class="text-sm text-muted"><?= count($rows) ?> part + mold<?php if ($gaps): ?> · <button class="ml-gap-count" type="button" id="ml_gaps" title="Show only these"><?= $gaps ?> missing Cavity / PW / RW</button><?php endif; ?><?= $noMachine ? ' · ' . $noMachine . ' with no machine' : '' ?> · Cavity, PW and RW give the Plan's Mats</p>
   </div>
-  <div class="ml-tools">
-    <input class="input ml-search" type="search" id="ml_search" value="<?= e((string) ($_GET['q'] ?? '')) ?>" placeholder="Search part, name, material or machine" aria-label="Search the masterlist">
-  </div>
 </div>
 
 <?php
@@ -29,6 +26,10 @@ require __DIR__ . '/../components/alert.php';
 ?>
 
 <div class="ml-body">
+  <div class="ml-left"><?php // the search sits above the table, at its right (the user, 2026-12-09: "sa taas neto" = over the Machines column) ?>
+  <div class="ml-tools">
+    <input class="input ml-search" type="search" id="ml_search" value="<?= e((string) ($_GET['q'] ?? '')) ?>" placeholder="Search part, name, material or machine" aria-label="Search the masterlist">
+  </div>
   <div class="card ml-list">
     <table class="history-table ml-table">
       <thead><tr><th>Part Code</th><th>Mold</th><th>Part Name</th><th>Material</th><th>Cav.</th><th title="Part Weight, grams per piece">PW (g)</th><th title="Runner Weight, grams per shot">RW (g)</th><th>Machines</th></tr></thead>
@@ -65,6 +66,7 @@ require __DIR__ . '/../components/alert.php';
     </table>
     <p class="text-sm text-muted ml-none" id="ml_none" hidden>Nothing matches. <button class="btn btn-sm btn-outline" type="button" id="ml_add">Add it as a new part</button></p><?php // search only, no Add part button (the user 2026-12-01): a new part starts from a search that finds nothing ?>
   </div>
+  </div>
   <div class="notes-split" id="ml_split" role="separator" aria-orientation="vertical" aria-label="Resize the edit panel (arrow keys)" aria-valuemin="256" tabindex="0"></div><?php // drag to widen the edit panel (the user 2026-12-01), like the Notes page ?>
 
   <form class="card ml-edit" method="post" action="<?= e(url('planner/masterlist')) ?>" id="ml_form" data-add-label="<?= $boss ? 'Add to masterlist' : 'Send request' ?>"<?= $typed && $error ? ' data-typed="' . e(json_encode($typed)) . '"' : '' ?>>
@@ -83,7 +85,7 @@ require __DIR__ . '/../components/alert.php';
       <label class="ml-field"><span class="label" title="Runner Weight: grams of the runner of one shot (shared by every cavity)">RW · g per shot</span><input class="input" name="rw" inputmode="decimal"></label>
       <label class="ml-field ml-wide"><span class="label">Machines</span><textarea class="input ml-machines-input" name="machines" rows="3" maxlength="600" placeholder="1NEX6, 2NEX6, 2S5A"></textarea></label>
     </div>
-    <p class="text-xs text-muted">Type the machine codes this part + mold may run on, comma separated (1NEX6, 2S5A), then Save. A machine listed here is Registered: its runs are no longer 4M and need no approval. A machine not listed makes the run 4M, which waits in Settings → Approvals.<br>Material: pick it from the list.<?php if (!$boss): ?> A new part + mold: fill it in, then Send request; the super admin or a sub admin approves it in Settings → Approvals before it is in the masterlist and on the Plan. Changing the material of a part waits for them too.<?php else: ?> A new part is added and linked to its material at once, so it shows on the Plan.<?php endif; ?></p><?php // how to register, the user 2026-12-04: "lagyan mo nalang dito para malaman nila" ?>
+    <p class="text-xs text-muted"><b>Machines:</b> where this part + mold may run, comma separated. Listed = Registered. Not listed = the run is 4M and waits for approval.<br><b>Material:</b> pick it from the list.<?php if (!$boss): ?> New part or new material: Send request, an admin approves it.<?php else: ?> A new part shows on the Plan at once.<?php endif; ?></p><?php // how to register, the user 2026-12-04: "lagyan mo nalang dito para malaman nila" ?>
     <div class="ml-actions"><button class="btn btn-sm" type="submit" id="ml_save" disabled>Save</button><button class="btn btn-sm btn-outline" type="button" id="ml_cancel">Cancel</button></div>
   </form>
 </div>

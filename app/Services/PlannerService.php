@@ -25,7 +25,7 @@ final class PlannerService
                 'weights'   => $i['part_code'] === null ? null : self::weights((string) $i['part_code']), // PW / RW / cavity by mold, for the Mats formula
                 'resin'     => $i['resin'], // null: the material is not linked to a resin yet
                 'status'    => $i['status'], // the key of the run's Excel status, or null
-                'priority'  => $i['priority'], // 1 to 7, or null (the blue circle of the Excel)
+                'priority'  => $i['priority'], // 1 to 20, or null (the blue circle of the Excel)
                 'critical'  => $i['critical'], // the red star: the CRITICAL status or the ★ Critical button (2026-11-25)
                 'critical_flag' => $i['critical_flag'], // the button alone (plan_items.is_critical), for the edit form
                 'circled'   => $i['circled'], // the Circle button (plan_items.is_circled, migration 038)
@@ -61,8 +61,8 @@ final class PlannerService
         $lines = [];
         $cols = 23;
         $total = $running = $conversion = 0;
-        // CONVERSION in the Excel = how many runs have one of these statuses (the user 2026-12-03; D.S. CONVERSION is not counted)
-        $converting = ['ns_conversion', 'advance_conversion', 'ok_after_conversion_wait', 'ok_after_conversion'];
+        // CONVERSION in the Excel = how many runs have one of these statuses (the user 2026-12-03; D.S. CONVERSION joined the count on 2026-12-09: "kasama yung DS and NS sa bilang")
+        $converting = ['ds_conversion', 'ns_conversion', 'advance_conversion', 'ok_after_conversion_wait', 'ok_after_conversion'];
         $editors = PlannerActivity::forShift(['date' => $date, 'key' => $shift], 0)['editors']; // everyone who added / edited / removed a run of each line (PLANNED BY)
         $yellow = array_map('strtoupper', require __DIR__ . '/../Config/yellow_machines.php'); // black on yellow in the Excel
         foreach (self::day($date, $shift, false)['lines'] as $line) { // only the approved runs are printed
@@ -246,7 +246,7 @@ final class PlannerService
      * @param array{date:string,key:string} $to
      * @return array{copied:int,failed:list<string>,machines:list<int>} failed = machine codes of runs that could not be added
      */
-    public static function copyShift(array $from, array $to): array
+    public static function copyShift(array $from, array $to, ?string $onlyLine = null): array
     {
         $night = []; // the runs $to already has, per machine code
         foreach (self::day($to['date'], $to['key'])['lines'] as $line) {
@@ -257,6 +257,9 @@ final class PlannerService
         $done = ['copied' => 0, 'failed' => [], 'machines' => []];
         $draft = Database::connection()->prepare('UPDATE plan_items SET is_draft = 1 WHERE id = ?');
         foreach (self::day($from['date'], $from['key'])['lines'] as $line) {
+            if ($onlyLine !== null && $line['name'] !== $onlyLine) {
+                continue; // Copy Line N: the other lines stay as they are
+            }
             foreach ($line['machines'] as $m) {
                 $machine = $m['items'] === [] ? null : ScanService::findMachine($m['code']);
                 foreach (self::markThere($m['items'], $night[$m['code']] ?? []) as $i) {
@@ -400,10 +403,10 @@ final class PlannerService
         return $n > 0 && $name !== '' ? "$name #$n" : $name;
     }
 
-    /** A run's priority, 1 to 7 (the user, 2026-11-20; optional): anything else is none. */
+    /** A run's priority, 1 to 20 (the user, 2026-11-20; 1 to 7 until 2026-12-09; optional): anything else is none. */
     private static function priority(?int $p): ?int
     {
-        return $p !== null && $p >= 1 && $p <= 7 ? $p : null;
+        return $p !== null && $p >= 1 && $p <= 20 ? $p : null;
     }
 
     public static function removeItem(int $id): void

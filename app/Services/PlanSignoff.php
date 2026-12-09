@@ -105,7 +105,11 @@ final class PlanSignoff
                     $ok[$userId] = $all[$userId];
                 }
             }
-            $out[substr((string) $r['name'], strrpos((string) $r['name'], ' ') + 1)] = ['by' => implode(' / ', $ok ?: $all), 'valid' => $ok !== [], 'ids' => array_keys($ok)];
+            $shown = array_values($ok ?: $all); // signing order: the first signer first
+            if (count($shown) === 2 && count($ok) === 2) {
+                $shown[0] .= ' (first)'; // two verifiers: who signed first is named (the user, 2026-12-09)
+            }
+            $out[substr((string) $r['name'], strrpos((string) $r['name'], ' ') + 1)] = ['by' => implode(' / ', $shown), 'valid' => $ok !== [], 'ids' => array_keys($ok), 'at' => (string) (self::entries((string) $r['value'])[count(self::entries((string) $r['value'])) - 1][1] ?? '')];
         }
         if ($out['received'] !== null && !($out['verified']['valid'] ?? false)) {
             $out['received']['valid'] = false; // received on a plan that is not verified (any more) does not count
@@ -147,6 +151,32 @@ final class PlanSignoff
             }
         }
         AppSettings::set(self::key($shift, $kind), $value, $userId);
+
+        return null;
+    }
+
+    /**
+     * Cancel MY verify (the user, 2026-12-09): only my own signature goes; a second verifier stays. Received on a plan
+     * that is no longer verified stops counting by itself (forShift).
+     * @return string|null error code: off | denied | not_ready | not_signed
+     */
+    public static function unsign(array $shift, int $userId): ?string
+    {
+        if (!self::on()) {
+            return 'off';
+        }
+        if (!self::can('verified', $userId)) {
+            return 'denied';
+        }
+        if (!self::forShift($shift)['ready']) {
+            return 'not_ready';
+        }
+        $key = self::key($shift, 'verified');
+        $keep = array_values(array_filter(self::entries((string) AppSettings::get($key)), fn (array $e) => $e[0] !== $userId));
+        if (count($keep) === count(self::entries((string) AppSettings::get($key)))) {
+            return 'not_signed';
+        }
+        AppSettings::set($key, implode(';', array_map(fn (array $e) => $e[0] . '|' . $e[1], $keep)), $userId); // '' = nobody (forShift skips it)
 
         return null;
     }
@@ -204,9 +234,9 @@ final class PlanSignoff
         foreach ([Shift::current(), Shift::next()] as $shift) {
             $s = self::forShift($shift);
             if ($verify && ($s['requested']['valid'] ?? false) && !($s['verified']['valid'] ?? false)) {
-                $out[] = ['kind' => 'verify', 'shift' => $shift, 'by' => $s['requested']['by']];
+                $out[] = ['kind' => 'verify', 'shift' => $shift, 'by' => $s['requested']['by'], 'at' => $s['requested']['at']];
             } elseif ($receive && ($s['verified']['valid'] ?? false) && !($s['received']['valid'] ?? false)) {
-                $out[] = ['kind' => 'receive', 'shift' => $shift, 'by' => $s['verified']['by']];
+                $out[] = ['kind' => 'receive', 'shift' => $shift, 'by' => $s['verified']['by'], 'at' => $s['verified']['at']];
             }
         }
 

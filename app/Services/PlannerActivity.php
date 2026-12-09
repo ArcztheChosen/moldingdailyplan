@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 final class PlannerActivity
 {
-    public const FRESH_SECONDS = 60; // a page sends its heartbeat every 20 s; older than this = the person left
+    public const FRESH_SECONDS = 150; // a page sends its heartbeat every 20 s (a minimized one about once a minute); older than this = the person left
 
     /** The heartbeat of an open Plan page (a line) or machine page (a machine, its line follows). */
     public static function here(int $userId, array $shift, ?string $lineName, ?string $machineCode): void

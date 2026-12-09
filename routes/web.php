@@ -31,6 +31,7 @@ return [
     'POST /planner/masterlist'  => [PlannerController::class, 'saveMasterlist'],
     'POST /planner/masterlist/delete' => [PlannerController::class, 'deleteMasterlist'], // slide + confirm (2026-12-03)
     'GET /planner/sheet'        => [PlannerController::class, 'sheet'], // the same sheet alone, for the Notes page's preview (2026-11-28)
+    'GET /signoff/waiting'      => [PlannerController::class, 'signoffWaiting'], // the verify / receive pop-up (2026-12-09)
     'POST /planner/signoff'     => [PlannerController::class, 'signoff'], // Verify plan / Receive on the Sheet preview (2026-11-25)
     'POST /planner/copy'        => [PlannerController::class, 'copyDay'], // Copy all from one of the 2 shifts before (2026-12-07, menu 2026-12-08)
     'POST /planner/save-line'   => [PlannerController::class, 'saveLine'], // Save Line N / Save all: copied drafts go on the Board (2026-12-07)

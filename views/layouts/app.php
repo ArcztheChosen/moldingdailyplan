@@ -87,13 +87,8 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
   </script>
   <main class="container">
     <div class="page-content">
-<?php // Send for verify (option B, the user 2026-11-26): an amber banner for the admins a plan waits for; not on the Sheet preview itself ?>
-<?php foreach (in_array($user['role'] ?? '', ['admin', 'planner'], true) && $page !== 'pages/planner-preview' ? PlanSignoff::waiting((int) $user['id']) : [] as $w): ?>
-      <div class="alert signoff-banner" data-type="warning" role="status">
-        <span class="text-sm">Plan <?= e(date('D M j', strtotime($w['shift']['date']))) ?> · <?= e($w['shift']['label']) ?> <?= $w['kind'] === 'verify' ? 'is waiting for your verify · sent by ' : 'is verified and waiting for your receive · verified by ' ?><?= e($w['by']) ?></span>
-        <a class="btn btn-sm btn-outline" href="<?= e(url('planner/preview?date=' . $w['shift']['date'] . '&shift=' . $w['shift']['key'])) ?>">Open</a>
-      </div>
-<?php endforeach; ?>
+<?php // Send for verify (the user, 2026-12-09): a pop-up then a toast instead of the amber banner; js/modules/signoff-notice.js asks /signoff/waiting. Not on the Sheet preview itself. ?>
+<?php if (in_array($user['role'] ?? '', ['admin', 'planner'], true) && $page !== 'pages/planner-preview'): ?><script type="module" src="<?= e(asset('js/modules/signoff-notice.js')) ?>" data-url="<?= e(url('signoff/waiting')) ?>"></script><?php endif; ?>
 <?php require __DIR__ . '/../' . $page . '.php'; ?>
     </div>
     <footer class="app-footer"><?= e($app['brand'] . ' ' . $app['name'] . ' · Developed by ' . $app['credit']) ?></footer>

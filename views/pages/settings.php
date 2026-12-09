@@ -66,7 +66,7 @@ $tabIcons = [
   <p class="set-group">Machine board</p>
   <div class="card set-card"><?php // each group in its own card (the user, 2026-12-04: "Gawin mo tong Card") ?>
   <div class="set-row" id="set_card_view">
-    <div class="set-label"><b><label for="board_card_view">Enlarge a card on click</label></b><span>On the Dashboard and the TV board (/board), a click on a machine opens it large, with the machine before and after. Target and Mats show only there.</span></div>
+    <div class="set-label"><b><label for="board_card_view">Enlarge a card on click</label></b><span>On the Dashboard and the TV board (/board), a click on a machine opens it large. Target and Mats show only there.</span></div>
     <div class="set-control"><input class="switch" type="checkbox" role="switch" id="board_card_view" name="board_card_view" value="1"<?= $cardView ? ' checked' : '' ?>></div>
   </div>
   </div>

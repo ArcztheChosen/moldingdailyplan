@@ -28,7 +28,7 @@
 <?php if ($signoff !== null): ?>
 <aside class="card signoff" aria-labelledby="signoff_title"><?php // Verified by / Received by in the system, no time shown (the user, 2026-11-25); PlanSignoff ?>
   <h2 class="signoff-title" id="signoff_title">Sign-off</h2>
-<?php $msg = ['ok' => ['Signed.', 'success'], 'denied' => ['You cannot sign this. Settings → Users chooses who signs.', 'error'], 'not_verified' => ['The plan is verified first, then received.', 'warning'], 'not_ready' => ['Sign-off cannot be saved: the settings table is missing.', 'warning'], 'stale' => ['The shift changed in another tab. Check the sheet, then sign again.', 'warning'], 'csrf' => ['The page expired. Sign again.', 'warning'], 'off' => ['Sign-off is switched off in Settings.', 'warning'], 'sent' => ['Sent. The admins who can verify see it on top of every page.', 'success'], 'cancelled' => ['Send cancelled.', 'success'], 'verified' => ['The plan is already verified.', 'warning'], 'full' => ['Two admins already verified this plan.', 'warning']][$_GET['signed'] ?? ''] ?? null; ?>
+<?php $msg = ['ok' => ['Signed.', 'success'], 'denied' => ['You cannot sign this. Settings → Users chooses who signs.', 'error'], 'not_verified' => ['The plan is verified first, then received.', 'warning'], 'not_ready' => ['Sign-off cannot be saved: the settings table is missing.', 'warning'], 'stale' => ['The shift changed in another tab. Check the sheet, then sign again.', 'warning'], 'csrf' => ['The page expired. Sign again.', 'warning'], 'off' => ['Sign-off is switched off in Settings.', 'warning'], 'sent' => ['Sent. The admins who can verify get a pop-up.', 'success'], 'unverified' => ['Your verify was cancelled.', 'success'], 'not_signed' => ['You have not verified this plan.', 'warning'], 'cancelled' => ['Send cancelled.', 'success'], 'verified' => ['The plan is already verified.', 'warning'], 'full' => ['Two admins already verified this plan.', 'warning']][$_GET['signed'] ?? ''] ?? null; ?>
 <?php if ($msg): ?>
   <p class="alert text-sm" data-type="<?= $msg[1] ?>" role="status"><?= e($msg[0]) ?></p>
 <?php endif; ?>
@@ -74,6 +74,12 @@ if ($signoff[$can] && (!($s['valid'] ?? false) || $second) && ($kind === 'verifi
     <form method="post" action="<?= e(url('planner/signoff')) ?>">
       <?= csrf_field() ?><input type="hidden" name="kind" value="<?= $kind ?>"><input type="hidden" name="shift" value="<?= e($shift['date'] . ' ' . $shift['key']) ?>">
       <button class="btn btn-sm signoff-btn" type="submit"><?= $button ?></button>
+    </form>
+<?php endif; ?>
+<?php if ($kind === 'verified' && in_array($signoff['me'], $s['ids'] ?? [], true)): // take back my own verify; a second verifier stays (the user, 2026-12-09) ?>
+    <form method="post" action="<?= e(url('planner/signoff')) ?>">
+      <?= csrf_field() ?><input type="hidden" name="kind" value="unverify"><input type="hidden" name="shift" value="<?= e($shift['date'] . ' ' . $shift['key']) ?>">
+      <button class="btn btn-sm btn-ghost" type="submit">Cancel my verify</button>
     </form>
 <?php endif; ?>
   </div>

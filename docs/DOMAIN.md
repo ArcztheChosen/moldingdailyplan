@@ -122,7 +122,11 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 
 ## Decisions 2026-12-09 (details in `docs/features/`)
 - **The run running now follows the loaded material** (the user, 2AS15iA): when the material in the machine is a run's material, that run is the one running (before: the run with boxes, else Run 1, which gave Run 1 a ✗ after Run 2's material was poured). No run of that material = the old rule.
-- **Level run columns, no carried note** (the user): the rows of side-by-side runs line up; the "Material loaded … · not scanned for this run" line is gone. Every card of a line stays as tall as the tallest, with or without content.
+- **Level run columns, no carried note** (the user): the rows of side-by-side runs line up; the "Material loaded … · not scanned for this run" line is gone. Every card of a line stays as tall as the tallest, with or without content. Option C: every row one line, a long value in smaller letters; cards keep one width.
+- **Plan: Copy and Cancel per line, Save all gone, toasts and iPhone-style dialogs** (the user): Copy Line N, Cancel Line N and the "no Cavity / PW / RW" warning ask in an iPhone-style dialog (ease in-out); the Copy result is a white toast. CONVERSION counts D.S. and N.S. Priority is 1 to 20 (was 1 to 7).
+- **Bells and Alert history filter** (the user): the Dashboard bell, the Plan bell and Alert history share two dropdowns, kind and line (`alert-filter.js`); the date line of the history is gone.
+- **Sacks on /board** (the user): a card shows the sacks put in with the time; tap it for a modal (count, days the material has been in the machine), large for the TV at 80% zoom. A waiting run shows the machine's material muted.
+- **Sign-off** (the user): Send for verify opens a pop-up then a toast for the admin planners (no banner); "Cancel my verify" takes back one's own signature; with two verifiers the first is named "A (first) / B". PLANNED BY keeps every editor only after migration 039 is run (run by the user 2026-12-09); names overwritten before are lost. Presence stays while a page is minimized (10 min, 150 s window).
 
 ## What the planner's Excel looks like
 

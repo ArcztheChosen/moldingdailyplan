@@ -7,29 +7,21 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
 <div class="plan-top"><?php // option A (the user 2026-11-28): Plan + the last edit under it on the left; the shift pill and picker on the right ?>
   <div class="plan-top-title">
     <h1 class="page-title">Plan</h1>
+    <div class="board-day"><?php // the same top as the Dashboard: the date and shift, the pill beside it (the user, 2026-12-09, option B) ?>
+      <p class="page-date text-sm text-muted"><?= e($shift['title']) ?></p>
+<?php if ($other): ?>
+      <span class="badge badge-warning"><?= e($badge) ?></span>
+<?php else: ?>
+      <span class="live live-pill text-xs">Today · editable</span>
+<?php endif; ?>
+    </div>
     <p class="plan-activity text-xs text-muted" id="plan_activity" hidden></p>
   </div>
   <div class="plan-top-tools">
-<?php if ($other): ?>
-    <span class="badge badge-warning"><?= e($badge) ?></span>
-<?php else: ?>
-    <span class="live live-pill text-xs">Today · editable</span>
-<?php endif; ?>
     <form class="shift-pick plan-shift" method="get" action="<?= e(url('planner')) ?>" data-autosubmit><?php // a date (today or earlier: read only) and Day or Night; the session keeps it (the user, 2026-11-19) ?>
       <span class="pick-seg"><input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required><select class="input" name="shift" aria-label="Shift"><option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
       <noscript><button class="btn btn-outline btn-sm" type="submit">Show</button></noscript>
     </form>
-<?php if (!PlannerController::readOnly($shift)): // Copy all: a menu of the 2 shifts before, a pick copies (option A, the user 2026-12-08) ?>
-    <form class="copy-menu" method="post" action="<?= e(url('planner/copy')) ?>" data-once>
-      <?= csrf_field() ?><input type="hidden" name="shown" value="<?= e($shift['date'] . ' ' . $shift['key']) ?>">
-      <button class="btn btn-outline btn-sm" type="button" id="copy_btn" aria-haspopup="true" aria-expanded="false" aria-controls="copy_menu">Copy all <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="arc-menu" id="copy_menu" hidden>
-<?php foreach (PlannerController::copySources($shift) as $key => $from): ?>
-        <button class="arc-menu-link" type="submit" name="from" value="<?= e($key) ?>">From <?= e($from['label']) ?> · <?= e(date('M j', strtotime($from['date']))) ?></button>
-<?php endforeach; ?>
-      </div>
-    </form>
-<?php endif; ?>
   </div>
 </div>
 <?php if (!empty($flash)): [$alertType, $alertMessage] = $flash; ?>
@@ -39,6 +31,10 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
 <p class="test-banner" role="status"><b><?= e($test) ?></b><span>Clear it in Settings → Lab.</span></p>
 <?php endif; ?>
 
+<dialog class="ios-alert" id="cancel_dialog" aria-labelledby="cancel_title"><?php // Cancel Line N: an iPhone-style alert (the user, 2026-12-09) ?>
+  <div class="ios-alert-body"><h2 id="cancel_title"></h2><p id="cancel_text"></p></div>
+  <div class="ios-alert-actions"><button type="button" id="cancel_no">Keep</button><button type="button" id="cancel_yes" class="is-danger">Remove</button></div>
+</dialog>
 <section id="machine"
          data-code="<?= e($code ?? '') ?>"
          data-token="<?= e(Auth::csrfToken()) ?>"
@@ -60,12 +56,24 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
   </aside>
   <div class="teams-mid"><?php // the line's tiles, and under them the picked machine's runs (the user 2026-11-28: "nasa baba ng Line") ?>
   <div class="teams-main">
-    <p class="teams-main-head"><b id="line_title">Line</b> <span class="text-sm text-muted" id="line_sum"></span></p>
+    <div class="teams-main-head"><?php // Copy Line N sits in the line's own head (the user, 2026-12-09) ?>
+      <p><b id="line_title">Line</b> <span class="text-sm text-muted" id="line_sum"></span></p>
+<?php if (!PlannerController::readOnly($shift)): // Copy all: a menu of the 2 shifts before, a pick copies (option A, the user 2026-12-08) ?>
+    <form class="copy-menu" method="post" action="<?= e(url('planner/copy')) ?>" data-once>
+      <?= csrf_field() ?><input type="hidden" name="shown" value="<?= e($shift['date'] . ' ' . $shift['key']) ?>"><input type="hidden" name="line" value="">
+      <button class="btn btn-outline btn-sm" type="button" id="copy_btn" aria-haspopup="true" aria-expanded="false" aria-controls="copy_menu">Copy line <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="arc-menu" id="copy_menu" hidden>
+<?php foreach (PlannerController::copySources($shift) as $key => $from): ?>
+        <button class="arc-menu-link" type="submit" name="from" value="<?= e($key) ?>">From <?= e($from['label']) ?> · <?= e(date('M j', strtotime($from['date']))) ?></button>
+<?php endforeach; ?>
+      </div>
+    </form>
+<?php endif; ?>
+    </div>
     <p class="text-sm text-muted" id="machine_message" role="status">Loading…</p>
     <div class="draft-bar" id="draft_bar" role="status" hidden><?php // copied runs not on the Board yet (option B, 2026-12-07) ?>
       <span id="draft_text"></span>
       <button class="btn btn-sm" type="button" id="draft_save_line"></button>
-      <button class="btn btn-outline btn-sm" type="button" id="draft_save_all"></button>
       <button class="btn btn-ghost btn-sm" type="button" id="draft_cancel_line"></button>
     </div>
     <div class="plan-tiles" id="machine_tiles"></div>
@@ -109,7 +117,7 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
       </div>
       <div>
         <label class="text-sm" for="priority">Priority</label>
-        <select class="input" id="priority"><option value="">None</option><?php for ($p = 1; $p <= 7; $p++): ?><option value="<?= $p ?>"><?= $p ?></option><?php endfor; ?></select>
+        <select class="input" id="priority"><option value="">None</option><?php for ($p = 1; $p <= 20; $p++): ?><option value="<?= $p ?>"><?= $p ?></option><?php endfor; ?></select>
       </div>
       <div class="crit-cell mark-group" role="group" aria-label="Marks"><button class="btn btn-outline crit-btn" type="button" id="critical" aria-pressed="false">Critical</button><button class="btn btn-outline crit-btn circle-btn" type="button" id="circled" aria-pressed="false">Circle</button></div><?php // Marks (option B, the user 2026-12-03): ★ Critical (any status, 2026-11-25) + Circle (the red ring on the sheet); drawn by criticalButton / circleButton ?>
     </div>

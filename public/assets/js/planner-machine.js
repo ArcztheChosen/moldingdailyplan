@@ -1,3 +1,4 @@
+import { filterAlerts, kindsOf } from './modules/alert-filter.js?v=1'; // the same two dropdowns as the Dashboard bell (the user, 2026-12-09)
 // The Plan page (one page since 2026-11-28, option A, the user): the lines on the left, the open line's machines as tiles
 // in the middle, the picked machine on the right (its runs: edit, remove; and Add a run). No reload when a line or a machine
 // is picked (the address keeps ?code=). The server validates everything (PlannerService); this file only talks to it.
@@ -50,6 +51,9 @@ function setPart(p) {
       el('dd', 'text-sm', value, chosen);
     }
   }
+  // No Cavity / PW / RW in the Masterlist: said the moment the part is picked (the user, 2026-12-09), Mats is typed by hand
+  if (p && !p.weights) askRemove('No Cavity / PW / RW', `${p.code} has no Cavity, PW or RW in the Masterlist, so Mats cannot be computed. Fill them on Plan → Masterlist, or type Mats by hand.`, 'OK', null, false); // the iPhone-style notice, the moment it is picked (the user, 2026-12-09)
+  if (p && !p.weights) el('dd', 'part-unreg text-xs', '⚠ No Cavity / PW / RW in the Masterlist · Mats cannot be computed · fill them on Plan → Masterlist, or type Mats by hand', chosen);
   // A part not registered for this machine gets 4M picked for it, but the planner may still choose another status (the
   // user, 2026-11-26; was locked to 4M since 2026-11-19); another part clears it again.
   if (p?.registered === false) {
@@ -79,8 +83,8 @@ function priorityLabel(node, p) {
 
 // The 12 Excel statuses as a dropdown with color squares (option B, the user's choice, 2026-11-17).
 const fillStatus = (select, selected) => fillPick(select, selected, [null, ...data.statuses].map((s) => ({ value: s?.key ?? '', text: s?.name ?? '—', item: s })), statusLabel);
-// The priority, None or 1 to 7, the same kind of dropdown, each number in its blue circle (the user, 2026-11-20).
-const fillPriority = (select, selected) => fillPick(select, selected, [null, 1, 2, 3, 4, 5, 6, 7].map((p) => ({ value: p ? String(p) : '', text: p ? String(p) : 'None', item: p })), priorityLabel);
+// The priority, None or 1 to 20, the same kind of dropdown, each number in its blue circle (the user, 2026-11-20).
+const fillPriority = (select, selected) => fillPick(select, selected, [null, ...Array.from({ length: 20 }, (_, i) => i + 1)].map((p) => ({ value: p ? String(p) : '', text: p ? String(p) : 'None', item: p })), priorityLabel);
 
 // The "★ Critical" button beside Priority (option B, the user 2026-11-25): a run may be CRITICAL with any status.
 // On = red star. The CRITICAL status turns it on by itself and locks it (it always has the star).
@@ -245,8 +249,8 @@ function autoMats(target, kls, mold, weights, note) {
     if (kls.dataset.auto !== undefined && kls.value === kls.dataset.auto) kls.value = ''; // a computed value no longer valid
     delete kls.dataset.auto;
     const list = molds.map((m) => '#' + m).join(', ');
-    if (note && weights !== undefined) el('span', 'mats-none', !molds.length ? 'This part is not in the Masterlist, or has no Cavity / PW / RW there. Fill it on Plan → Masterlist, or type Mats by hand.'
-      : typed === null ? `Type the Mold # to compute Mats (molds with PW / RW: ${list}).`
+    // no weights at all is said under the chosen part the moment it is picked (setPart); here only the mold cases
+    if (note && weights !== undefined && molds.length) el('span', 'mats-none', typed === null ? `Type the Mold # to compute Mats (molds with PW / RW: ${list}).`
       : `Mold #${typed} needs all three of Cavity, PW and RW in the Masterlist (only ${list} has them). Fill the missing one on Plan → Masterlist, or type Mats by hand.`, note);
     return;
   }
@@ -374,6 +378,7 @@ function renderEdit(parent, item) {
   note.hidden = true;
   for (const key of ['target', 'mold']) inputs[key].addEventListener('input', () => autoMats(inputs.target, inputs.kls, inputs.mold, item.part_code ? item.weights : undefined, note));
   if (item.part_code) autoMats(inputs.target, inputs.kls, inputs.mold, item.weights, note); // the formula (or why not) from the start
+  if (item.part_code && !item.weights) el('p', 'part-unreg text-xs', '⚠ No Cavity / PW / RW in the Masterlist · Mats cannot be computed · fill them on Plan → Masterlist, or type Mats by hand', form);
   const pair = el('div', 'status-row', undefined, form); // status wide, priority narrow, side by side (the user, 2026-11-20)
   const left = el('div', undefined, undefined, pair);
   const right = el('div', undefined, undefined, pair);
@@ -465,15 +470,38 @@ function renderDraftBar(line) {
     : `${all} copied run${all > 1 ? 's' : ''} on other lines ${all > 1 ? 'are' : 'is'} not on the Board yet.`;
   $('draft_save_line').hidden = !here;
   $('draft_save_line').textContent = `Save ${line.name}`;
-  $('draft_save_all').textContent = `Save all (${all})`;
   $('draft_cancel_line').hidden = !here; // Cancel Line N: removes this line's copied runs (the user, 2026-12-09)
   $('draft_cancel_line').textContent = `Cancel ${line.name}`;
 }
 
+// An iPhone-style alert (the user, 2026-12-09): fades and scales in and out (ease-in-out), Esc or Keep closes it.
+function askRemove(title, text, yes = 'Remove', no = 'Keep', danger = true) {
+  const box = $('cancel_dialog');
+  $('cancel_title').textContent = title;
+  $('cancel_text').textContent = text;
+  $('cancel_yes').textContent = yes;
+  $('cancel_no').textContent = no ?? '';
+  $('cancel_no').hidden = no === null; // no = null: a notice with one OK button
+  $('cancel_yes').parentElement.classList.toggle('is-single', no === null);
+  $('cancel_yes').classList.toggle('is-danger', danger);
+  return new Promise((resolve) => {
+    const done = (yes) => {
+      box.classList.remove('is-open');
+      setTimeout(() => { box.close(); resolve(yes); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+    };
+    $('cancel_yes').onclick = () => done(true);
+    $('cancel_no').onclick = () => done(false);
+    box.oncancel = (e) => { e.preventDefault(); done(false); };
+    box.onclick = (e) => { if (e.target === box) done(false); }; // a tap on the dim area
+    box.showModal();
+    requestAnimationFrame(() => box.classList.add('is-open'));
+    (no === null ? $('cancel_yes') : $('cancel_no')).focus();
+  });
+}
 async function saveDrafts(button, line, cancel = false) {
   if (cancel) {
     const n = draftsIn(data.lines.find((l) => l.name === line));
-    if (!window.confirm(`Remove the ${n} copied run${n > 1 ? 's' : ''} on ${line}? ${n > 1 ? 'They are' : 'It is'} not on the Board yet.`)) return;
+    if (!await askRemove(`Remove ${n} copied run${n > 1 ? 's' : ''}?`, `${n > 1 ? 'They are' : 'It is'} on ${line} and not on the Board yet. This cannot be undone.`)) return;
   }
   button.disabled = true;
   const { status } = await call(root.dataset.saveLineUrl, { line, shown: root.dataset.shown, cancel }); // 409 = another tab picked another shift
@@ -484,7 +512,6 @@ async function saveDrafts(button, line, cancel = false) {
     : `${cancel ? 'Not removed' : 'Not saved'}. Reload the page and try again.`;
 }
 $('draft_save_line').addEventListener('click', (e) => saveDrafts(e.currentTarget, lineName));
-$('draft_save_all').addEventListener('click', (e) => saveDrafts(e.currentTarget, null));
 $('draft_cancel_line').addEventListener('click', (e) => saveDrafts(e.currentTarget, lineName, true));
 
 // Top bar: the OTHER planners on the open line now ("Also here", option C 2026-11-23). The line's last edit is still
@@ -518,6 +545,7 @@ function openMachine(c) {
 }
 
 function render() {
+  const copyLabel = $('copy_btn')?.firstChild; if (copyLabel) copyLabel.textContent = `Copy ${lineName} `;
   renderLines();
   renderTiles();
   renderActivity();
@@ -571,7 +599,8 @@ function searchParts(delay) {
       const line = el('span', 'part-line text-sm', undefined, b);
       el('span', undefined, `${p.code} · ${p.name}`, line);
       if (p.registered !== null && p.registered !== undefined) el('span', p.registered ? 'part-tag is-reg' : 'part-tag is-unreg', p.registered ? '✓ Registered' : `⚠ Not registered on ${code}`, line);
-      el('span', 'text-xs text-muted', `${p.material || 'no material'} · Material ID: ${p.resin ?? 'no matching material name'}`, b);
+      const info = el('span', 'text-xs text-muted', `${p.material || 'no material'} · Material ID: ${p.resin ?? 'no matching material name'}`, b);
+      if (!p.weights) el('span', 'part-warn', ' · ⚠ No Cavity / PW / RW', info); // the same warning in the list, before it is picked
       b.addEventListener('click', () => { setPart(p); box.hidden = true; $('part_q').value = ''; fillMats(); });
     }
   }, delay);
@@ -604,8 +633,12 @@ load().then(beat);
 
 // "I am on this line / machine" every 20 s while the page is in front (option C, the user 2026-11-23); the answer redraws
 // the initials and the last edit. shortcut: leaving sends nothing, the initials go after 60 s (PlannerActivity::FRESH_SECONDS).
+// A minimized or background page keeps beating for 10 minutes (browsers slow it to about once a minute), so the person stays
+// on the line while they check something else (the user, 2026-12-09: presence disappears when minimized); then they are away.
+let hiddenSince = 0;
 async function beat() {
-  if (document.hidden || !data) return;
+  if (!data) return;
+  if (document.hidden) { hiddenSince ||= Date.now(); if (Date.now() - hiddenSince > 600000) return; } else hiddenSince = 0;
   try {
     const res = await fetch(root.dataset.presenceUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': root.dataset.token }, body: JSON.stringify({ line: lineName, machine: code || null }) });
     const body = await res.json();
@@ -624,12 +657,33 @@ for (const form of document.querySelectorAll('form[data-autosubmit]')) form.addE
 for (const form of document.querySelectorAll('form[data-once]')) {
   form.addEventListener('submit', (e) => { if (form.dataset.sent) e.preventDefault(); form.dataset.sent = '1'; });
 }
-// The green Copy all result goes away after 10 s (the user, 2026-12-08); an amber or red one stays, it asks for action.
-const copied = document.querySelector('.plan-flash [data-type="success"]');
-if (copied) setTimeout(() => copied.parentElement.remove(), 10000);
-// The Copy all menu (option A, 2026-12-08): the header account menu's open / close rules.
+// The Copy result is a toast now, not a banner (the user, 2026-12-09): it slides up from the bottom (ease-in-out) and a
+// green one goes away after 8 s; an amber or red one stays until it is tapped, it asks for action.
+const flash = document.querySelector('.plan-flash .alert');
+if (flash) {
+  const type = flash.dataset.type;
+  const toast = el('div', `toast is-${type}`, flash.querySelector('[data-alert-message]').textContent, document.body);
+  toast.setAttribute('role', 'status');
+  flash.parentElement.remove();
+  const hide = () => { toast.classList.remove('is-open'); setTimeout(() => toast.remove(), 260); };
+  toast.addEventListener('click', hide);
+  requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('is-open')));
+  if (type === 'success') setTimeout(hide, 8000);
+}// The Copy all menu (option A, 2026-12-08): the header account menu's open / close rules.
 const copyBtn = $('copy_btn'), copyMenu = $('copy_menu');
 if (copyBtn) {
+  // Copy Line N (the user, 2026-12-09: "per line para hindi magkamali"): only the open line is copied
+  const copyForm = copyBtn.closest('form');
+  let confirmed = false;
+  copyForm.addEventListener('submit', async (e) => {
+    if (confirmed) { confirmed = false; copyForm.elements.line.value = lineName; return; }
+    e.preventDefault();
+    delete copyForm.dataset.sent; // the data-once guard already ran: let the confirmed submit through
+    const pick = e.submitter;
+    if (!pick || !await askRemove(`Copy ${lineName}?`, `${pick.textContent.trim().replace(/^From /, 'From the ')}. Runs already on ${lineName} are skipped. The copied runs stay unsaved until you save the line.`, 'Copy', 'Cancel', false)) return;
+    confirmed = true;
+    copyForm.requestSubmit(pick);
+  });
   const toggleCopy = (open) => { copyMenu.hidden = !open; copyBtn.setAttribute('aria-expanded', String(open)); };
   copyBtn.addEventListener('click', () => toggleCopy(copyMenu.hidden));
   document.addEventListener('click', (e) => { if (!copyMenu.hidden && !e.target.closest('.copy-menu')) toggleCopy(false); });
@@ -656,6 +710,8 @@ function setBell(open) {
   bellMenu.hidden = !open;
   bell.setAttribute('aria-expanded', String(open));
 }
+const bellFilters = el('div', 'bell-filters');
+const bellFilter = { kind: 'all', line: 'all' };
 async function loadBell() {
   if (!bell) return;
   let board;
@@ -669,13 +725,16 @@ async function loadBell() {
   dot.hidden = !alerts.length;
   dot.textContent = String(alerts.length);
   bell.setAttribute('aria-label', alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'}` : 'No alerts');
+  if (bellMenu.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; // a dropdown is open: the next round redraws
   const keep = bellMenu.scrollTop;
   bellMenu.textContent = '';
   const head = el('div', 'bell-head', undefined, bellMenu);
   el('span', undefined, 'Alerts', head);
   if (alerts.length) el('b', 'bell-count', String(alerts.length), head);
   if (!alerts.length) el('p', 'text-sm text-muted bell-empty', 'No alerts this shift.', bellMenu);
-  for (const a of alerts) {
+  bellMenu.append(bellFilters);
+  const shown = filterAlerts(bellFilters, alerts, kindsOf, bellFilter, loadBell);
+  for (const a of shown) {
     const amber = a.kind === 'over' || a.kind === 'noscan' || a.kind === 'stock';
     const item = el('button', `bell-item${amber ? ' is-over' : ''}${fresh.includes(a) ? ' is-new' : ''}`, undefined, bellMenu);
     item.type = 'button';
