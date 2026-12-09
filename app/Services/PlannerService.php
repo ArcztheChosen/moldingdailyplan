@@ -22,7 +22,8 @@ final class PlannerService
                 'material'  => $i['material'],
                 'target'    => $i['target'],
                 'kls'       => $i['kls'],
-                'weights'   => $i['part_code'] === null ? null : self::weights((string) $i['part_code']), // PW / RW / cavity by mold, for the Mats formula
+                'extra'     => self::extraOf($i['part_id']), // SHAFT / ELASTOMER of a code with two parts, else null
+                'weights'   => $i['part_code'] === null ? null : self::weights((string) $i['part_code'], self::extraOf($i['part_id'])), // PW / RW / cavity by mold, for the Mats formula
                 'resin'     => $i['resin'], // null: the material is not linked to a resin yet
                 'status'    => $i['status'], // the key of the run's Excel status, or null
                 'priority'  => $i['priority'], // 1 to 20, or null (the blue circle of the Excel)
@@ -165,16 +166,24 @@ final class PlannerService
         $registered = $machineCode === '' ? [] : array_flip(array_map(fn (array $p) => ScanService::normPart($p['code']), ScanService::approvedParts($machineCode)));
         $found = [];
         foreach (self::parts() as $key => $p) {
-            if ($want === '' || str_contains(mb_strtolower(str_replace('-', '', $p['code'] . ' ' . $p['name'])), $want)) {
-                $found[] = [
-                    'id'       => $p['id'],
-                    'code'     => $p['code'],
-                    'name'     => $p['name'],
-                    'material' => $p['material'],
-                    'resin'    => $p['material'] === '' ? null : $p['material'],
-                    'registered' => $machineCode === '' ? null : isset($registered[$key]),
-                    'weights'  => self::weights($p['code']),
-                ];
+            $hit = fn (string $name) => $want === '' || str_contains(mb_strtolower(str_replace('-', '', $p['code'] . ' ' . $name)), $want);
+            if ($p['variants'] ? array_filter($p['variants'], fn (array $v) => $hit($v['name'])) !== [] : $hit($p['name'])) {
+                // a code with two parts (SHAFT / ELASTOMER) is one entry for each, never mixed (the user, 2026-12-09)
+                foreach ($p['variants'] ?: [null] as $v) {
+                    if ($v !== null && !$hit($v['name'])) {
+                        continue; // searching ELASTOMER lists only the ELASTOMER part of a code with two
+                    }
+                    $found[] = [
+                        'id'       => $v['id'] ?? $p['id'],
+                        'code'     => $p['code'],
+                        'name'     => $v['name'] ?? $p['name'],
+                        'extra'    => $v['extra'] ?? null,
+                        'material' => $v['material'] ?? $p['material'],
+                        'resin'    => ($v['material'] ?? $p['material']) === '' ? null : ($v['material'] ?? $p['material']),
+                        'registered' => $machineCode === '' ? null : isset($registered[$key]),
+                        'weights'  => self::weights($p['code'], $v['extra'] ?? null),
+                    ];
+                }
             }
         }
         usort($found, fn (array $a, array $b) => [!$a['registered'], $a['code']] <=> [!$b['registered'], $b['code']]);
@@ -197,12 +206,16 @@ final class PlannerService
         }
         $db = Database::connection();
         $look = ScanService::resinLookups();
-        $names = [];
+        $names = $variants = [];
         try {
-            foreach ($db->query('SELECT id, part_key, part_code, part_name, mold FROM planner_masterlist ORDER BY mold, id') as $r) {
+            foreach ($db->query('SELECT id, part_key, part_code, part_name, mold, extra, material FROM planner_masterlist ORDER BY mold, id') as $r) {
                 $name = trim((string) preg_replace(['/\s*#\s*\d+\b/', '/\s+/'], ['', ' '], (string) $r['part_name'])); // "PGU LEFT B S15 #2" -> "PGU LEFT B S15", also mid-name: the Mold # is its own column (the user, 2026-12-01)
                 $names[$r['part_key']] ??= [(string) $r['part_code'], $name, (int) $r['id'], []];
                 $names[$r['part_key']][3][(int) $r['mold']] ??= [$name, (int) $r['id']];
+                $v = &$variants[$r['part_key']][(string) $r['extra']];
+                $v ??= ['extra' => (string) $r['extra'], 'name' => $name, 'id' => (int) $r['id'], 'material' => trim((string) $r['material']), 'molds' => []];
+                $v['molds'][(int) $r['mold']] ??= [$name, (int) $r['id']];
+                unset($v);
             }
         } catch (PDOException) {
             // no planner_masterlist (migration 027): codes as part_resins keeps them, no names
@@ -210,7 +223,7 @@ final class PlannerService
         $parts = [];
         foreach ($db->query('SELECT partcode, resin_id FROM ' . str_replace('`masterlist`', '`part_resins`', ScanService::resinTable())) as $r) {
             $key = ScanService::normPart((string) $r['partcode']);
-            $parts[$key] ??= ['id' => $names[$key][2] ?? 0, 'code' => $names[$key][0] ?? self::sheetCode((string) $r['partcode'], null), 'name' => $names[$key][1] ?? '', 'molds' => $names[$key][3] ?? [], 'material' => []];
+            $parts[$key] ??= ['id' => $names[$key][2] ?? 0, 'code' => $names[$key][0] ?? self::sheetCode((string) $r['partcode'], null), 'name' => $names[$key][1] ?? '', 'molds' => $names[$key][3] ?? [], 'variants' => count($variants[$key] ?? []) > 1 ? $variants[$key] : [], 'material' => []];
             $parts[$key]['material'][] = $look['byId'][(int) $r['resin_id']] ?? '';
         }
         foreach ($parts as &$p) {
@@ -228,8 +241,13 @@ final class PlannerService
      * null = the part has no weights: Mats is typed by hand.
      * @return array<int,array{pw:float,rw:float,cavity:int}>|null mold => weights
      */
-    public static function weights(string $partCode): ?array
+    public static function weights(string $partCode, ?string $extra = null): ?array
     {
+        if ($extra !== null && ($byExtra = Masterlist::weights(true)) !== null) { // a part with SHAFT / ELASTOMER versions: the weights of that version only
+            $molds = $byExtra[ScanService::normPart($partCode)][$extra] ?? null;
+
+            return $molds === null ? null : array_map(fn (array $w) => ['pw' => $w[1], 'rw' => $w[2], 'cavity' => $w[0]], $molds);
+        }
         static $all = null;
         // Plan -> Masterlist (migration 027, 2026-12-01); the old Excel copy only until that table exists
         $all ??= Masterlist::weights() ?? require __DIR__ . '/../Config/part_weights.php';
@@ -266,7 +284,7 @@ final class PlannerService
                     if ($i['there']) {
                         continue;
                     }
-                    if ($machine === null || self::addItem($to['date'], $to['key'], $machine, $i['part_code'], $i['target'], $i['kls'], $i['status'], $i['mold'], $i['priority'], (bool) $i['critical_flag'], (bool) $i['circled']) !== null) {
+                    if ($machine === null || self::addItem($to['date'], $to['key'], $machine, $i['part_code'], $i['target'], $i['kls'], $i['status'], $i['mold'], $i['priority'], (bool) $i['critical_flag'], (bool) $i['circled'], $i['extra']) !== null) {
                         $done['failed'][] = $m['code'];
                         continue;
                     }
@@ -324,7 +342,7 @@ final class PlannerService
 
     /** @return string|null an error code, or null when saved */
     /** @param string|null $partCode a part of self::parts() (molding_resin.part_resins); null = a status-only run */
-    public static function addItem(string $date, string $shift, array $machine, ?string $partCode, ?string $target, ?string $kls, ?string $status, ?string $mold = null, ?int $priority = null, bool $critical = false, bool $circled = false): ?string
+    public static function addItem(string $date, string $shift, array $machine, ?string $partCode, ?string $target, ?string $kls, ?string $status, ?string $mold = null, ?int $priority = null, bool $critical = false, bool $circled = false, ?string $extra = null): ?string
     {
         $known = require __DIR__ . '/../Config/machine_statuses.php';
         if ($status !== null && !isset($known[$status])) {
@@ -338,8 +356,13 @@ final class PlannerService
             if ($p === null) {
                 return 'unknown_part';
             }
-            $partId = ($p['molds'][(int) ltrim((string) $mold, '#')] ?? [1 => $p['id']])[1]; // the picked mold's planner_masterlist row; only "has a part" (not null) is read
-            $part = ['partcode' => $p['code'], 'partname' => self::nameWithMold($p['name'], $mold), 'material' => $p['material']];
+            $v = $p['variants'][(string) $extra] ?? null; // SHAFT / ELASTOMER of one code: its own name, material and masterlist row
+            if ($p['variants'] && $v === null) {
+                return 'unknown_part'; // two parts on this code: which one must be said
+            }
+            $molds = $v['molds'] ?? $p['molds'];
+            $partId = ($molds[(int) ltrim((string) $mold, '#')] ?? [1 => $v['id'] ?? $p['id']])[1]; // the picked mold's planner_masterlist row; the run's version is read back from it (extraOf)
+            $part = ['partcode' => $p['code'], 'partname' => self::nameWithMold($v['name'] ?? $p['name'], $mold), 'material' => $v['material'] ?? $p['material']];
             if (!ScanService::isApproved($machine['code'], (string) $part['partcode'], $mold)) {
                 $status ??= 'four_m'; // not registered for this machine: 4M unless the planner picked another status (the user, 2026-11-26)
             }
@@ -372,7 +395,7 @@ final class PlannerService
         if ($status !== null && !isset($known[$status])) {
             return 'unknown_status';
         }
-        $stmt = Database::connection()->prepare('SELECT machine_code, part_code FROM plan_items WHERE id = ?');
+        $stmt = Database::connection()->prepare('SELECT machine_code, part_code, part_id FROM plan_items WHERE id = ?');
         $stmt->execute([$id]);
         $run = $stmt->fetch();
         if ($run && $run['part_code'] !== null && !ScanService::isApproved((string) $run['machine_code'], (string) $run['part_code'], $mold)) {
@@ -387,7 +410,8 @@ final class PlannerService
             return 'no_status'; // required (the user, 2026-11-19)
         }
         // the name follows the Mold # ("PGU LEFT B S15 #2"); a part not in the list keeps its name
-        $base = $run && $run['part_code'] !== null ? (self::parts()[ScanService::normPart((string) $run['part_code'])]['name'] ?? null) : null;
+        $part = $run && $run['part_code'] !== null ? (self::parts()[ScanService::normPart((string) $run['part_code'])] ?? null) : null;
+        $base = $part === null ? null : ($part['variants'][(string) self::extraOf($run['part_id'] === null ? null : (int) $run['part_id'])]['name'] ?? $part['name']);
         $name = $base === null ? null : self::nameWithMold($base, $mold);
         Database::connection()->prepare('UPDATE plan_items SET mold = IF(part_id IS NULL, NULL, ?), part_name = COALESCE(?, part_name), target = ?, kls = ?, status = ?, status_name = ?, priority = ?, is_critical = ?, is_circled = ? WHERE id = ?')
             ->execute([$mold, $name, $target, $kls, $status, $status === null ? null : $known[$status]['name'], self::priority($priority), (int) $critical, (int) $circled, $id]);
@@ -401,6 +425,25 @@ final class PlannerService
         $n = (int) ltrim(trim((string) $mold), '#');
 
         return $n > 0 && $name !== '' ? "$name #$n" : $name;
+    }
+
+    /** The version (extra) of a run whose code has two parts, from the masterlist row its part_id points to; null = one part per code. */
+    public static function extraOf(?int $partId): ?string
+    {
+        static $map = null;
+        if ($map === null) {
+            $map = [];
+            foreach (self::parts() as $part) {
+                foreach ($part['variants'] as $v) {
+                    foreach ($v['molds'] as [, $id]) {
+                        $map[$id] = $v['extra'];
+                    }
+                    $map[$v['id']] = $v['extra'];
+                }
+            }
+        }
+
+        return $partId === null ? null : ($map[$partId] ?? null);
     }
 
     /** A run's priority, 1 to 20 (the user, 2026-11-20; 1 to 7 until 2026-12-09; optional): anything else is none. */

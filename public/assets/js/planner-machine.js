@@ -620,7 +620,7 @@ $('machine_form').addEventListener('submit',async (event) => {
   event.preventDefault();
   if (!$('status').value) { showError('Choose the status of this run.'); return; } // required (the user, 2026-11-19)
   showError('');
-  const { status, data: res } = await call(root.dataset.itemUrl, { machine: code, part_code: part?.code ?? null, target: formatTarget($('target').value), kls: formatKls($('kls').value), status: $('status').value, mold: $('mold').value, priority: $('priority').value, critical: $('critical').critical(), circled: $('circled').circled() });
+  const { status, data: res } = await call(root.dataset.itemUrl, { machine: code, part_code: part?.code ?? null, extra: part?.extra ?? null, target: formatTarget($('target').value), kls: formatKls($('kls').value), status: $('status').value, mold: $('mold').value, priority: $('priority').value, critical: $('critical').critical(), circled: $('circled').circled() });
   if (status === 200 && res?.ok) {
     resetForm(); // stay on the machine: the planner may add another run
     load();

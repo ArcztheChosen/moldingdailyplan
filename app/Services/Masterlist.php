@@ -26,16 +26,16 @@ final class Masterlist
     }
 
     /** part key => mold => [cavity, PW, RW], only rows with all three (the first ELASTOMER / SHAFT row wins). null = no table yet. */
-    public static function weights(): ?array
+    public static function weights(bool $byExtra = false): ?array
     {
         try {
-            $rows = Database::connection()->query('SELECT part_key, mold, cavity, pw, rw FROM planner_masterlist WHERE cavity > 0 AND pw IS NOT NULL AND rw IS NOT NULL ORDER BY id')->fetchAll();
+            $rows = Database::connection()->query('SELECT part_key, extra, mold, cavity, pw, rw FROM planner_masterlist WHERE cavity > 0 AND pw IS NOT NULL AND rw IS NOT NULL ORDER BY id')->fetchAll();
         } catch (PDOException) {
             return null;
         }
         $all = [];
         foreach ($rows as $r) {
-            $all[$r['part_key']][(int) $r['mold']] ??= [(int) $r['cavity'], (float) $r['pw'], (float) $r['rw']];
+            $byExtra ? $all[$r['part_key']][(string) $r['extra']][(int) $r['mold']] ??= [(int) $r['cavity'], (float) $r['pw'], (float) $r['rw']] : $all[$r['part_key']][(int) $r['mold']] ??= [(int) $r['cavity'], (float) $r['pw'], (float) $r['rw']];
         }
 
         return $all;

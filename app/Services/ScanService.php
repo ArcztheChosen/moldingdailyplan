@@ -505,6 +505,7 @@ final class ScanService
                 'part_code' => $row['partcode'],
                 'part_name' => $row['partname'] === null ? null : trim((string) $row['partname']),
                 'mold'      => $row['part_id'] === null ? null : $row['mold'], // the mold number ("#3")
+                'part_id'   => $row['part_id'] === null ? null : (int) $row['part_id'], // the masterlist row: tells SHAFT from ELASTOMER (PlannerService::extraOf)
                 'priority'  => $row['priority'] === null ? null : (int) $row['priority'], // 1 to 7 (the user, 2026-11-20), or null
                 // the red star: the CRITICAL status, or the ★ Critical button on any status (migration 024, the user 2026-11-25)
                 'critical'  => $row['status'] === 'critical' || (int) $row['is_critical'] === 1,

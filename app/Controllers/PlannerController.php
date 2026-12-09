@@ -345,7 +345,7 @@ final class PlannerController
         }
 
         $shift = self::shift();
-        $error = PlannerService::addItem($shift['date'], $shift['key'], $machine, $partCode, self::text($body, 'target', 100), self::text($body, 'kls', 50), self::text($body, 'status', 40), self::text($body, 'mold', 10), self::int($body, 'priority'), ($body['critical'] ?? false) === true, ($body['circled'] ?? false) === true); // ★ Critical (2026-11-25), Circle (2026-12-03)
+        $error = PlannerService::addItem($shift['date'], $shift['key'], $machine, $partCode, self::text($body, 'target', 100), self::text($body, 'kls', 50), self::text($body, 'status', 40), self::text($body, 'mold', 10), self::int($body, 'priority'), ($body['critical'] ?? false) === true, ($body['circled'] ?? false) === true, self::text($body, 'extra', 20)); // ★ Critical (2026-11-25), Circle (2026-12-03), extra = SHAFT / ELASTOMER (2026-12-09)
         if ($error === null) {
             PlannerActivity::edited((int) $machine['id'], 'add', (int) Auth::user()['id'], $shift);
         }
