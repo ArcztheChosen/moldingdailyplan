@@ -461,7 +461,6 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .mcards .mcard-foot, .mcards .mcard-alert { margin-top: auto; } /* "No plan" and the last scan stay at the bottom of a taller card */
 @media (min-width: 640px) {
   .mcards { align-items: stretch; } /* the cards of a row as tall as the tallest; equalize() in dashboard.js lines up the whole line (2026-11-18) */
-  .mpair:has(> .mcard[data-items="1"]) { align-self: flex-start; } /* a one-run card keeps its own size (the user, 2026-12-09) */
   .mcards > [data-items="2"], .mcards > [data-items="3"], .mcards > [data-items="4"] { --span: 2; }
   .mcard.has-wide .mcard-wide { display: grid; }
   .mcard.has-wide .mcard-stack { display: none; }

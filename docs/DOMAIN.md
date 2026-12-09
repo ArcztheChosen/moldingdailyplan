@@ -122,7 +122,7 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 
 ## Decisions 2026-12-09 (details in `docs/features/`)
 - **The run running now follows the loaded material** (the user, 2AS15iA): when the material in the machine is a run's material, that run is the one running (before: the run with boxes, else Run 1, which gave Run 1 a ✗ after Run 2's material was poured). No run of that material = the old rule.
-- **Level run columns, no carried note** (the user): the rows of side-by-side runs line up; the "Material loaded … · not scanned for this run" line is gone. A one-run card keeps its own size (not stretched to the line's tallest card).
+- **Level run columns, no carried note** (the user): the rows of side-by-side runs line up; the "Material loaded … · not scanned for this run" line is gone. Every card of a line stays as tall as the tallest, with or without content.
 
 ## What the planner's Excel looks like
 

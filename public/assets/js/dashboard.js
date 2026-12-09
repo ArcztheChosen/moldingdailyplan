@@ -1227,9 +1227,10 @@ function alignRows(root) {
 }
 function equalize() {
   alignRows(boardLines);
+  // The whole line, every card with or without content (the user, 2026-12-09: "pantay lahat ... kahit may laman or wala";
+  // per row and one-run cards at their own size were tried that day and dropped).
   const lines = [...boardLines.querySelectorAll('.board-line')].map((line) => [
-    // a one-run card keeps its own size (the user, 2026-12-09: "If isa naka plan edi yun lang ang size")
-    [...line.querySelectorAll('.mpair > .mcard:not([data-items="1"])')], [...line.querySelectorAll('.mpair > .mcard:not([data-items="1"]) + .mrun')]]);
+    [...line.querySelectorAll('.mpair > .mcard')], [...line.querySelectorAll('.mpair > .mrun')]]);
   lines.flat(2).forEach((n) => { n.style.minHeight = ''; });
   if (!window.matchMedia('(min-width: 640px)').matches) return;
   boardLines.classList.add('is-measuring');
