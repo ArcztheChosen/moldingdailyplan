@@ -280,9 +280,10 @@ final class PlannerService
 
     /**
      * Save Line N / Save all (option B, 2026-12-07): the shift's draft runs of one line (null = every line) go on the Board.
-     * @return list<int> the machine ids saved (each counts as an edit of its line)
+     * $cancel (Cancel Line N, the user 2026-12-09): they are deleted instead; they were never on the Board.
+     * @return list<int> the machine ids saved or cancelled (a save counts as an edit of its line)
      */
-    public static function saveDrafts(string $date, string $shift, ?string $line): array
+    public static function saveDrafts(string $date, string $shift, ?string $line, bool $cancel = false): array
     {
         $db = Database::connection();
         $sql = 'SELECT DISTINCT p.machine_id FROM plan_items p JOIN ' . ScanService::machinesTable() . ' m ON m.id = p.machine_id JOIN production_lines l ON l.id = m.line_id
@@ -291,7 +292,7 @@ final class PlannerService
         $stmt->execute($line === null ? [$date, $shift] : [$date, $shift, $line]);
         $machines = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
         if ($machines !== []) {
-            $db->prepare('UPDATE plan_items SET is_draft = 0 WHERE plan_date = ? AND shift = ? AND is_draft = 1 AND machine_id IN (' . implode(',', $machines) . ')')
+            $db->prepare(($cancel ? 'DELETE FROM plan_items' : 'UPDATE plan_items SET is_draft = 0') . ' WHERE plan_date = ? AND shift = ? AND is_draft = 1 AND machine_id IN (' . implode(',', $machines) . ')')
                 ->execute([$date, $shift]); // ids from the query above, ints only
         }
 

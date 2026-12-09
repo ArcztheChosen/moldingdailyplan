@@ -333,7 +333,7 @@ final class PlannerController
         json_response($error === null ? ['ok' => true] : ['ok' => false, 'error' => $error], $error === null ? 200 : 422);
     }
 
-    /** Save Line N / Save all on the Plan (option B, 2026-12-07): {line} = a line name, null = every line; its copied drafts go on the Board. */
+    /** Save Line N / Save all on the Plan (option B, 2026-12-07): {line} = a line name, null = every line; its copied drafts go on the Board. {cancel: true} = Cancel Line N: they are deleted (2026-12-09). */
     public static function saveLine(): void
     {
         self::guardApi(true);
@@ -346,8 +346,12 @@ final class PlannerController
         if ((self::body()['shown'] ?? null) !== $shift['date'] . ' ' . $shift['key']) {
             json_response(['ok' => false, 'error' => 'stale'], 409); // the remembered shift changed (Preview, another tab): save only what the page shows
         }
-        $saved = PlannerService::saveDrafts($shift['date'], $shift['key'], $line === null ? null : mb_substr($line, 0, 60));
-        foreach ($saved as $id) {
+        $cancel = (self::body()['cancel'] ?? false) === true;
+        if ($cancel && $line === null) {
+            json_response(['ok' => false, 'error' => 'invalid'], 422); // Cancel is per line only
+        }
+        $saved = PlannerService::saveDrafts($shift['date'], $shift['key'], $line === null ? null : mb_substr($line, 0, 60), $cancel);
+        foreach ($cancel ? [] : $saved as $id) { // a cancelled draft was never on the Board: nothing to sign again
             PlannerActivity::edited($id, 'edit', (int) Auth::user()['id'], $shift); // now on the Board: voids a sign-off like any edit
         }
         json_response(['ok' => true, 'machines' => count($saved)]);

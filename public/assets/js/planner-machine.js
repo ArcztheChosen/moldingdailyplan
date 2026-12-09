@@ -466,19 +466,26 @@ function renderDraftBar(line) {
   $('draft_save_line').hidden = !here;
   $('draft_save_line').textContent = `Save ${line.name}`;
   $('draft_save_all').textContent = `Save all (${all})`;
+  $('draft_cancel_line').hidden = !here; // Cancel Line N: removes this line's copied runs (the user, 2026-12-09)
+  $('draft_cancel_line').textContent = `Cancel ${line.name}`;
 }
 
-async function saveDrafts(button, line) {
+async function saveDrafts(button, line, cancel = false) {
+  if (cancel) {
+    const n = draftsIn(data.lines.find((l) => l.name === line));
+    if (!window.confirm(`Remove the ${n} copied run${n > 1 ? 's' : ''} on ${line}? ${n > 1 ? 'They are' : 'It is'} not on the Board yet.`)) return;
+  }
   button.disabled = true;
-  const { status } = await call(root.dataset.saveLineUrl, { line, shown: root.dataset.shown }); // 409 = another tab picked another shift
+  const { status } = await call(root.dataset.saveLineUrl, { line, shown: root.dataset.shown, cancel }); // 409 = another tab picked another shift
   button.disabled = false;
   if (status === 200) load();
   else $('draft_text').textContent = status === 409 // said in the bar itself: #plan_error is hidden while no machine is picked
-    ? 'Not saved: the shift changed in another tab. Reload the page, check the shift, then save.'
-    : 'Not saved. Reload the page and try again.';
+    ? `${cancel ? 'Not removed' : 'Not saved'}: the shift changed in another tab. Reload the page, check the shift, then try again.`
+    : `${cancel ? 'Not removed' : 'Not saved'}. Reload the page and try again.`;
 }
 $('draft_save_line').addEventListener('click', (e) => saveDrafts(e.currentTarget, lineName));
 $('draft_save_all').addEventListener('click', (e) => saveDrafts(e.currentTarget, null));
+$('draft_cancel_line').addEventListener('click', (e) => saveDrafts(e.currentTarget, lineName, true));
 
 // Top bar: the OTHER planners on the open line now ("Also here", option C 2026-11-23). The line's last edit is still
 // recorded (plan_line_edits, the sign-off uses it) but not shown here (the user 2026-11-28).

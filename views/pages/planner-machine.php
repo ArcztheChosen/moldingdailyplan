@@ -66,6 +66,7 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
       <span id="draft_text"></span>
       <button class="btn btn-sm" type="button" id="draft_save_line"></button>
       <button class="btn btn-outline btn-sm" type="button" id="draft_save_all"></button>
+      <button class="btn btn-ghost btn-sm" type="button" id="draft_cancel_line"></button>
     </div>
     <div class="plan-tiles" id="machine_tiles"></div>
   </div>
