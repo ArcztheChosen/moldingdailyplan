@@ -308,7 +308,7 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .arc-menu-role { margin: 0 0 0.5rem; padding: 0 0.5rem 0.5rem; border-bottom: 1px solid #e5e7eb; font-size: 0.75rem; color: #6b7280; }
 .arc-menu-logout { width: 100%; }
 /* The circle at the bottom of the rail (option B, the user 2026-12-10; moved there by the layout's script from 900px) */
-.teams-rail > .arc-account { align-self: center; margin: auto 0 0.25rem; }
+.teams-rail > .arc-account { align-self: center; margin: auto 0 0.5rem; } /* rail 5.25rem and items padded 0.5rem (wider again, the user 2026-12-10): "Masterlist" no longer touched the edges in another browser (2026-12-10) */
 /* Settings sits at the bottom of the rail, right above the account circle (the user 2026-12-10) */
 .teams-rail > a.rail-bottom { margin-top: auto; }
 .teams-rail > a.rail-bottom ~ .arc-account { margin-top: 0.5rem; }
@@ -316,6 +316,8 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .app-body .teams-rail:has(> .arc-account) { overflow: visible; position: relative; top: auto; z-index: 20; } /* top auto: the sticky 1rem would push a relative rail down */ /* the menu shows past the rail, over the page */
 @media (min-width: 900px) { .app-body:has(.teams-rail) .arc-header .arc-account { visibility: hidden; } } /* no flash in the header before it moves */
 .arc-menu-link { display: flex; align-items: center; min-height: 2rem; margin-bottom: 0.25rem; padding: 0 0.5rem; border-radius: 0.375rem; font-size: 0.875rem; color: inherit; text-decoration: none; }
+.copy-group { margin: 0.25rem 0.5rem 0.125rem; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); } /* Copy menu: "Line 1 only" / "All lines" (2026-12-10) */
+.copy-group:not(:first-child) { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
 @media (hover: hover) { .arc-menu-link:hover { background: #f3f4f6; } }
 .arc-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid #d1d5db; border-radius: 0.375rem; background: #fff; font: inherit; font-size: 0.875rem; font-weight: 600; color: #111827; cursor: pointer; user-select: none; }
 .arc-btn:hover { background: #f3f4f6; }
@@ -1212,7 +1214,7 @@ a.line-tab { text-decoration: none; }
 #machine.teams { max-width: none; display: grid; grid-template-columns: 16rem minmax(0, 1fr) minmax(30rem, 0.8fr); gap: 1rem; align-items: start; } /* full width; the Add panel wider, about 4/9 of the runs + Add space (the user 2026-11-28) */
 .teams-rail, .teams-list, .teams-main, .teams-side { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 .teams-rail { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem 0; position: sticky; top: 1rem; }
-.teams-rail > a { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: 0.375rem 0; font-size: 0.6875rem; color: var(--muted-foreground); text-decoration: none; border-left: 3px solid transparent; text-align: center; line-height: 1.15; } /* a 2-word label ("Machine Board") centered under its icon (2026-12-10) */
+.teams-rail > a { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: 0.375rem 0.5rem; font-size: 0.6875rem; color: var(--muted-foreground); text-decoration: none; border-left: 3px solid transparent; text-align: center; line-height: 1.15; } /* a 2-word label ("Machine Board") centered under its icon (2026-12-10) */
 .teams-rail > a svg { width: 1.25rem; height: 1.25rem; }
 .teams-rail > a:hover { color: var(--foreground); }
 .teams-rail > a[aria-current] { color: var(--brand); border-left-color: var(--brand); }
@@ -1264,10 +1266,10 @@ a.line-tab { text-decoration: none; }
 .teams-rail, .teams-list, .teams-main, .teams-side, .teams .status-list, .teams .part-results { scrollbar-width: none; }
 .teams-rail::-webkit-scrollbar, .teams-list::-webkit-scrollbar, .teams-main::-webkit-scrollbar, .teams-side::-webkit-scrollbar, .teams .status-list::-webkit-scrollbar, .teams .part-results::-webkit-scrollbar { display: none; } /* every scroll area of the machine page scrolls without a visible bar (the user 2026-11-28) */
 /* Notes (and later other Plan pages) with the same Teams rail on the left (the user 2026-11-28) */
-.teams-page { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.teams-page { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); gap: 1rem; align-items: start; }
 .teams-page > .teams-rail { position: sticky; top: 1rem; }
 /* the Dashboard with its area's rail (2026-12-10); not .teams-page, so the page keeps its own scroll */
-.rail-page { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.rail-page { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); gap: 1rem; align-items: start; }
 .rail-page > .teams-rail { position: sticky; top: 1rem; }
 /* From 900px the Dashboard fits the window like the Plan page: the rail stands still at full height and only the board
    scrolls (the user 2026-12-10: "nagagalaw kapag nag scroll"). A phone keeps the page scroll and no rail. */
@@ -1285,7 +1287,7 @@ a.line-tab { text-decoration: none; }
 @media (max-width: 899px) { .rail-page { grid-template-columns: 1fr; } .rail-page > .teams-rail { display: none; } }
 @media (max-width: 899px) { .teams-page { grid-template-columns: 1fr; } .teams-page > .teams-rail { display: none; } }
 /* Notes: rail | the board (chips stay draggable, + note per line) | a preview of the notes on the right (the user 2026-11-28) */
-.teams-page.notes-layout { grid-template-columns: 4.25rem var(--notes-board, minmax(24rem, 0.75fr)) 0 minmax(0, 1.25fr); } /* the board needs little width; the Excel preview gets the rest; --notes-board is set by dragging the splitter */
+.teams-page.notes-layout { grid-template-columns: 5.25rem var(--notes-board, minmax(24rem, 0.75fr)) 0 minmax(0, 1.25fr); } /* the board needs little width; the Excel preview gets the rest; --notes-board is set by dragging the splitter */
 .notes-split { align-self: stretch; width: 1rem; margin-inline: -0.5rem; cursor: col-resize; position: relative; touch-action: none; }
 .notes-split::after { content: ""; position: absolute; inset: 0 auto 0 50%; width: 3px; transform: translateX(-50%); border-radius: 3px; background: var(--border); transition: background 0.15s; }
 .notes-split:hover::after, .notes-split:focus-visible::after, .notes-split.is-dragging::after { background: var(--brand); }
@@ -1293,7 +1295,7 @@ a.line-tab { text-decoration: none; }
 .notes-layout > .teams-side { position: sticky; top: 1rem; }
 .notes-sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
 .notes-sheet .sheet-view { max-height: calc(100vh - 12rem); }
-@media (max-width: 1099px) { .teams-page.notes-layout { grid-template-columns: 4.25rem minmax(0, 1fr); } .notes-layout > .teams-side { grid-column: 2; position: static; } .notes-split { display: none; } }
+@media (max-width: 1099px) { .teams-page.notes-layout { grid-template-columns: 5.25rem minmax(0, 1fr); } .notes-layout > .teams-side { grid-column: 2; position: static; } .notes-split { display: none; } }
 @media (max-width: 899px) { .teams-page.notes-layout { grid-template-columns: 1fr; } .notes-layout > .teams-side { grid-column: auto; } }
 /* The one Plan page (2026-11-28): a top bar (title, shift, date + shift picker, activity, Preview, Excel), then the Teams
    panels: rail | lines | machine tiles | the picked machine. */

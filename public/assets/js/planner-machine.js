@@ -586,7 +586,7 @@ function openMachine(c) {
 }
 
 function render() {
-  const copyLabel = $('copy_btn')?.firstChild; if (copyLabel) copyLabel.textContent = `Copy ${lineName} `;
+  const copyHead = $('copy_line_head'); if (copyHead) copyHead.textContent = `${lineName} only`; // the Copy menu's first group (2026-12-10)
   renderLines();
   renderTiles();
   renderActivity();
@@ -713,15 +713,18 @@ if (flash) {
 }// The Copy all menu (option A, 2026-12-08): the header account menu's open / close rules.
 const copyBtn = $('copy_btn'), copyMenu = $('copy_menu');
 if (copyBtn) {
-  // Copy Line N (the user, 2026-12-09: "per line para hindi magkamali"): only the open line is copied
+  // Copy: the open line ("per line para hindi magkamali", 2026-12-09) or every line (Copy all back, the user 2026-12-10)
   const copyForm = copyBtn.closest('form');
   let confirmed = false;
   copyForm.addEventListener('submit', async (e) => {
-    if (confirmed) { confirmed = false; copyForm.elements.line.value = lineName; return; }
+    if (confirmed) { confirmed = false; return; }
     e.preventDefault();
     delete copyForm.dataset.sent; // the data-once guard already ran: let the confirmed submit through
     const pick = e.submitter;
-    if (!pick || !await askRemove(`Copy ${lineName}?`, `${pick.textContent.trim().replace(/^From /, 'From the ')}. Runs already on ${lineName} are skipped. The copied runs stay unsaved until you save the line.`, 'Copy', 'Cancel', false)) return;
+    const all = pick?.dataset.scope === 'all';
+    const where = all ? 'every line' : lineName;
+    copyForm.elements.line.value = all ? '' : lineName;
+    if (!pick || !await askRemove(all ? 'Copy all lines?' : `Copy ${lineName}?`, `${pick.textContent.trim().replace(/^From /, 'From the ')}. Runs already on ${where} are skipped. The copied runs stay unsaved until you save each line.`, 'Copy', 'Cancel', false)) return;
     confirmed = true;
     copyForm.requestSubmit(pick);
   });

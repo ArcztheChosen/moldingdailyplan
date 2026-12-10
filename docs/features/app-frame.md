@@ -36,3 +36,5 @@ Current behavior. History and reasons: vault `10 Projects/molding-daily-plan/dec
 ## Other
 - `Database.php` sets the DB session time zone from `APP_TIMEZONE` (`.env`, default Asia/Manila), so "today" and scan times agree.
 - Logo `public/assets/images/trc-logo.png` (280px, transparent); favicon `public/assets/images/favicon.png` (64px), linked in `views/partials/head.php`.
+
+- Sidebar size (2026-12-10, another browser cut the labels): 5.25rem wide, items padded 0.375rem 0.5rem, the circle 0.5rem off the bottom; every full-window page sets `height: 100vh` before `100dvh` (a browser without dvh made the rail as tall as the page).

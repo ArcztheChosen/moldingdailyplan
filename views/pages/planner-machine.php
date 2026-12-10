@@ -63,10 +63,13 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
 <?php if (!PlannerController::readOnly($shift)): // Copy all: a menu of the 2 shifts before, a pick copies (option A, the user 2026-12-08) ?>
     <form class="copy-menu" method="post" action="<?= e(url('planner/copy')) ?>" data-once>
       <?= csrf_field() ?><input type="hidden" name="shown" value="<?= e($shift['date'] . ' ' . $shift['key']) ?>"><input type="hidden" name="line" value="">
-      <button class="btn btn-outline btn-sm" type="button" id="copy_btn" aria-haspopup="true" aria-expanded="false" aria-controls="copy_menu">Copy line <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="arc-menu" id="copy_menu" hidden>
+      <button class="btn btn-outline btn-sm" type="button" id="copy_btn" aria-haspopup="true" aria-expanded="false" aria-controls="copy_menu">Copy <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="arc-menu" id="copy_menu" hidden><?php // the open line, or every line (Copy all back, the user 2026-12-10) ?>
+<?php foreach (['line' => 'This line', 'all' => 'All lines'] as $scope => $head): ?>
+        <p class="copy-group"<?= $scope === 'line' ? ' id="copy_line_head"' : '' ?>><?= $head ?></p>
 <?php foreach (PlannerController::copySources($shift) as $key => $from): ?>
-        <button class="arc-menu-link" type="submit" name="from" value="<?= e($key) ?>">From <?= e($from['label']) ?> · <?= e(date('M j', strtotime($from['date']))) ?></button>
+        <button class="arc-menu-link" type="submit" name="from" value="<?= e($key) ?>" data-scope="<?= $scope ?>">From <?= e($from['label']) ?> · <?= e(date('M j', strtotime($from['date']))) ?></button>
+<?php endforeach; ?>
 <?php endforeach; ?>
       </div>
     </form>
