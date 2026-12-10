@@ -1,6 +1,6 @@
 <?php
 // Settings -> Data (layout A): the tables on the left, the picked one on the right. $d = DataBrowser::view, $menu, $edit
-// (the row being changed: its key, 'new' = a new machine, null = none), $dataError. Uses $pager of settings.php.
+// (the row being changed: its key, 'new' = a new machine or material, null = none), $dataError. Uses $pager of settings.php.
 $pageNo = $d['pageNo']; // $pager reads it
 $state = ['q' => $d['q'], 'sort' => $d['sort'], 'dir' => $d['sort'] === null ? null : $d['dir'], 'f' => $d['filters'], 'page' => $d['pageNo']];
 $link = function (array $change = []) use ($d, $state): string {
@@ -9,7 +9,9 @@ $link = function (array $change = []) use ($d, $state): string {
     return url('settings?' . http_build_query($query));
 };
 $canEdit = $d['error'] === null && $d['editable'] !== [];
-$canAdd = $canEdit && $d['key'] === 'machines';
+$canAdd = $canEdit && in_array($d['key'], ['machines', 'materials'], true);
+// what a new row starts with: a material gets the next No. and 0 kg (the user may type another No., the one on the sack QR)
+$fresh = $d['key'] === 'materials' ? ['id' => (string) DataBrowser::nextMaterialId(), 'virgin_kg' => '0', 'recycled_kg' => '0', 'mixed_kg' => '0'] : ['is_active' => '1'];
 $editing = false; // true once the row of $edit is on this page
 $show = function (string $col, $value) use ($d): string {
     $text = $d['lookups'][$col][$value ?? ''] ?? $value;
@@ -17,13 +19,13 @@ $show = function (string $col, $value) use ($d): string {
     return (string) $text === '' ? '—' : (string) $text;
 };
 // the cells of the row being added or changed; their inputs belong to the form under the table
-$inputs = function (?array $row) use ($d, $show): void {
+$inputs = function (?array $row) use ($d, $show, $fresh): void {
     foreach ($d['columns'] as $col => [$heading]) {
         echo '<td data-label="' . e($heading) . '">';
         if ($row !== null && !in_array($col, $d['editable'], true)) {
             echo e($show($col, $row[$col]));
         } else {
-            $now = $row === null ? ($col === 'is_active' ? '1' : '') : (string) $row[$col];
+            $now = $row === null ? ($fresh[$col] ?? '') : (string) $row[$col];
             $name = 'form="data_row" name="v[' . e($col) . ']" aria-label="' . e($heading) . '"';
             if (isset($d['choices'][$col])) {
                 echo '<select class="input" ' . $name . '>';
@@ -149,7 +151,7 @@ $inputs = function (?array $row) use ($d, $show): void {
         <input type="hidden" name="back" value="<?= e(http_build_query($state)) ?>">
         <button class="btn btn-sm" type="submit">Save</button>
         <a class="btn btn-ghost btn-sm" href="<?= e($link()) ?>">Cancel</a>
-        <span class="text-xs text-muted"><?= $edit === 'new' ? 'Check the code well: it cannot be changed after saving.' : ($d['group'] === 'view' ? 'A record the system or another system wrote: your change goes straight to the database, with no history.' : 'Goes straight to the database.') ?></span>
+        <span class="text-xs text-muted"><?= $edit === 'new' ? ($d['key'] === 'materials' ? 'The No. is the number on the sack QR. The Plan and the Masterlist show the new material at once.' : 'Check the code well: it cannot be changed after saving.') : ($d['group'] === 'view' ? 'A record the system or another system wrote: your change goes straight to the database, with no history.' : 'Goes straight to the database.') ?></span>
       </form>
 <?php endif; ?>
 <?php endif; ?>

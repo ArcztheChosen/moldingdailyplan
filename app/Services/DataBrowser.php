@@ -46,7 +46,7 @@ final class DataBrowser
 
         'lines' => ['Lines', 'view', null, 'production_lines', ['id' => ['No.'], 'name' => ['Name']], 'id', 'asc', []],
         'materials' => ['Materials', 'view', 'resin_schema', 'masterlist',
-            ['id' => ['No.'], 'partcode' => ['Material'], 'type' => ['Type'], 'virgin_kg' => ['Virgin kg'], 'recycled_kg' => ['Recycled kg'], 'mixed_kg' => ['Mixed kg']], 'partcode', 'asc', ['type']],
+            ['id' => ['No.'], 'partcode' => ['Material'], 'type' => ['Type'], 'weight' => ['Sack kg'], 'virgin_kg' => ['Virgin kg'], 'recycled_kg' => ['Recycled kg'], 'mixed_kg' => ['Mixed kg']], 'partcode', 'asc', ['type']],
         'pool' => ['Production stock', 'view', 'resin_schema', 'molding_pool',
             ['resin_id' => ['Material', 'materials'], 'form' => ['Form', 'forms'], 'kg' => ['Kg'], 'updated_at' => ['Updated']], 'updated_at', 'desc', ['form']],
         'movements' => ['Movements', 'view', 'resin_schema', 'molding_movements',
@@ -290,6 +290,56 @@ final class DataBrowser
             return match ($e->errorInfo[1] ?? 0) {
                 1062 => "$code is already a machine.",
                 1142 => 'Not saved: the database user may not write the machines table (ask IT for INSERT on it).',
+                default => 'Not saved.',
+            };
+        }
+
+        return null;
+    }
+
+    /** The No. a new material gets unless another is typed (the table has no auto number): the highest + 1. */
+    public static function nextMaterialId(): int
+    {
+        return 1 + (int) Database::connection()->query('SELECT MAX(id) FROM ' . self::qualified('resin_schema', 'masterlist'))->fetchColumn();
+    }
+
+    /**
+     * Adds one material to molding_resin.masterlist (the user 2026-12-10: "need natin sa system yun"); the Plan and the
+     * Masterlist read that table live, so it shows there at once. The No. is the number on the sack QR.
+     */
+    public static function addMaterial(array $in): ?string
+    {
+        $text = fn (string $k) => trim(is_string($in[$k] ?? null) ? $in[$k] : '');
+        $id = filter_var($text('id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $name = preg_replace('/\s+/', ' ', $text('partcode'));
+        $type = strtoupper($text('type'));
+        $kg = [];
+        foreach (['weight', 'virgin_kg', 'recycled_kg', 'mixed_kg'] as $k) {
+            $v = $text($k) === '' && $k !== 'weight' ? '0' : $text($k);
+            $kg[$k] = is_numeric($v) && (float) $v >= 0 && (float) $v < 1e9 ? round((float) $v, 2) : null;
+        }
+        if ($id === false) {
+            return 'No. is a whole number, 1 or more (the number on the sack QR).';
+        }
+        if ($name === '' || mb_strlen($name) > 100) {
+            return 'Type the material name (up to 100 letters).';
+        }
+        if ($type === '' || mb_strlen($type) > 20) {
+            return 'Type the material type, like PP or ABS (up to 20 letters).';
+        }
+        if ($kg['weight'] === null || $kg['weight'] <= 0) {
+            return 'Sack kg is the kg of one sack, more than 0.';
+        }
+        if (in_array(null, $kg, true)) {
+            return 'Virgin, Recycled and Mixed kg are numbers, 0 or more.';
+        }
+        try {
+            Database::connection()->prepare('INSERT INTO ' . self::qualified('resin_schema', 'masterlist') . ' (id, type, partcode, weight, virgin_kg, recycled_kg, mixed_kg) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$id, $type, $name, $kg['weight'], $kg['virgin_kg'], $kg['recycled_kg'], $kg['mixed_kg']]);
+        } catch (PDOException $e) {
+            return match ($e->errorInfo[1] ?? 0) {
+                1062 => "No. $id or the name \"$name\" is already a material.",
+                1142 => 'Not saved: the database user may not write the materials table (ask IT for INSERT on it).',
                 default => 'Not saved.',
             };
         }

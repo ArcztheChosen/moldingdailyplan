@@ -33,3 +33,8 @@ Sacks whose QR still carries an old id (424–484) are not found by the Scanner:
 - Login page opens; Plan → a machine → type a part: it lists parts with a Material.
 - Plan → Masterlist shows rows (else 027 is not run).
 - Apache's `logs/error.log` names the missing file, table or column when a page fails.
+
+## 6. Email (alerts, 2026-12-10)
+- `.env` needs `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USER` (the sending Google Workspace account), `MAIL_PASS` (its App Password: 2-Step Verification on, then Google Account -> Security -> App passwords), `MAIL_FROM` (empty = MAIL_USER), `MAIL_FROM_NAME`. See `.env.example`.
+- PHP needs the `openssl` extension (on in XAMPP's PHP 8.2) and the PC needs to reach smtp.gmail.com on port 587.
+- Test: `C:\xampp\php\php.exe tests/mail_check.php someone@example.com` -> "SENT to …", or "NOT SET UP" / "FAILED: <the server's answer>".

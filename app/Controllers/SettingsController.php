@@ -151,7 +151,7 @@ final class SettingsController
         self::back('general', 'saved');
     }
 
-    /** Data: change a row of a table, or add a machine (super admin only). */
+    /** Data: change a row of a table, or add a machine or a material (super admin only). */
     public static function saveData(): void
     {
         self::guardPost('data'); // only the super admin has this tab
@@ -159,7 +159,11 @@ final class SettingsController
         $row = (string) ($_POST['row'] ?? '');
         $values = (array) ($_POST['v'] ?? []);
         $error = $row === 'new'
-            ? ($key === 'machines' ? DataBrowser::addMachine($values) : 'Rows are added to machines only.')
+            ? match ($key) {
+                'machines'  => DataBrowser::addMachine($values),
+                'materials' => DataBrowser::addMaterial($values),
+                default     => 'Rows are added to machines and materials only.',
+            }
             : DataBrowser::saveRow($key, $row, $values, (array) ($_POST['was'] ?? []), (int) Auth::user()['id']);
         parse_str((string) ($_POST['back'] ?? ''), $back); // the search, filters and page it was saved from
         $back = array_intersect_key($back, ['q' => 1, 'sort' => 1, 'dir' => 1, 'f' => 1, 'page' => 1]);

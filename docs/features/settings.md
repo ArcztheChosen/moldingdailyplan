@@ -64,6 +64,7 @@ Current behavior. History and reasons: vault `10 Projects/molding-daily-plan/dec
 - `board_hover_zoom` is an old row that is no longer read.
 
 ## Data (super admin only; layout A, the user 2026-12-08)
+- **Add material** (the user 2026-12-10: "need natin sa system yun"): Materials has an Add button. The new row starts with the next No. (highest + 1; type the number on the sack QR instead when it has one), Material name, Type (saved in capitals), Sack kg (> 0) and Virgin / Recycled / Mixed kg (0). It goes into `molding_resin.masterlist`, which the Plan and the Masterlist read live, so the material can be picked there at once. A No. or name already used is refused. The table also shows Sack kg (`weight`).
 - `?tab=data&t=<key>`; `app/Services/DataBrowser.php` + `views/partials/settings-data.php`. A list of tables on the left (Can edit / Edit on its own page / View only), the picked one on the right with its `database.table` under the name.
 - Every table: search (all shown columns, and the names ids stand for; Enter), column-name dropdowns (Sort A to Z / Z to A, and "Show only" on a few columns), Clear filters, 10 rows a page. All in the URL, done by the database.
 - Only the columns listed in `DataBrowser::TABLES` are read or written: never `employee_id` (the login), never `production_monitoring.users`.
