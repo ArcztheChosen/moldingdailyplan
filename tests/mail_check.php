@@ -25,7 +25,7 @@ if ($sample !== null) {
     [$text, $html] = AlertMail::body([
         'machine' => strtoupper($sample), 'line' => 'Line 1', 'shift_key' => $shift['key'], 'shift' => ucfirst($shift['key']) . ' shift · ' . date('M j', strtotime($shift['date'])),
         'part_code' => 'SAMPLE-00 #1', 'part_name' => 'SAMPLE PART', 'plan_material' => 'PP SUPOL HT940H 1001 NATURAL',
-        'loaded_material' => 'PS HI STYRON 438 NATURAL', 'mh' => 'Sample MH', 'loaded_at' => $when,
+        'loaded_material' => 'PS HI STYRON 438 NATURAL', 'mh' => 'Sample MH', 'it_operator' => 'Sample IT Operator', 'loaded_at' => $when,
     ]);
     $text = "SAMPLE ONLY: made-up data to see the look.\n\n" . $text;
     $html = '<p style="font-family:Arial,sans-serif;color:#b45309"><b>SAMPLE ONLY</b>: made-up data to see the look.</p>' . $html;
@@ -35,7 +35,7 @@ if ($sample !== null) {
     $html = '<p>This is a test email from <b>' . htmlspecialchars($app['name']) . "</b> ($when).</p><p>The alert emails will come from this address.</p>";
 }
 try {
-    Mailer::send([$to], $subject, $text, $html);
+    Mailer::send([$to], $subject, $text, $html, $sample !== null ? AlertMail::images() : []);
     echo "SENT \"$subject\" to $to\n";
 } catch (RuntimeException $e) {
     echo 'FAILED: ' . $e->getMessage() . "\n";

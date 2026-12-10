@@ -19,11 +19,13 @@ final class Mailer
     }
 
     /**
-     * One message to every address in $to (each gets the same email, all in To:). Text, and HTML when given.
+     * One message to every address in $to (each gets the same email, all in To:). Text, and HTML when given; $inline =
+     * pictures the HTML shows as src="cid:KEY" (KEY => file), sent inside the email.
      * @param list<string> $to
+     * @param array<string,string> $inline
      * @throws RuntimeException with the server's answer when a step fails (the password is never in it)
      */
-    public static function send(array $to, string $subject, string $text, ?string $html = null): void
+    public static function send(array $to, string $subject, string $text, ?string $html = null, array $inline = []): void
     {
         if ($missing = self::missing()) {
             throw new RuntimeException('Email is not set up: fill ' . implode(', ', $missing) . ' in .env.');
@@ -63,7 +65,7 @@ final class Mailer
                 self::expect($smtp, "RCPT TO:<$address>", 250);
             }
             self::expect($smtp, 'DATA', 354);
-            self::expect($smtp, self::message($from, $name, $to, $subject, $text, $html) . "\r\n.", 250);
+            self::expect($smtp, self::message($from, $name, $to, $subject, $text, $html, $inline) . "\r\n.", 250);
             fwrite($smtp, "QUIT\r\n");
         } finally {
             fclose($smtp);
@@ -89,8 +91,11 @@ final class Mailer
         }
     }
 
-    /** Headers + body; text and HTML as multipart/alternative, every part base64 (UTF-8 safe, no long lines). */
-    private static function message(string $from, string $name, array $to, string $subject, string $text, ?string $html): string
+    /**
+     * Headers + body; every part base64 (UTF-8 safe, no long lines, and no line starts with "." so no dot-stuffing).
+     * Text only; or multipart/alternative (text + HTML); or with pictures, multipart/related around it.
+     */
+    private static function message(string $from, string $name, array $to, string $subject, string $text, ?string $html, array $inline = []): string
     {
         $word = fn (string $s) => '=?UTF-8?B?' . base64_encode($s) . '?=';
         $domain = substr(strrchr($from, '@') ?: '@localhost', 1);
@@ -102,16 +107,28 @@ final class Mailer
             'Message-ID: <' . bin2hex(random_bytes(12)) . "@$domain>",
             'MIME-Version: 1.0',
         ];
-        $part = fn (string $type, string $body) => "Content-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . rtrim(chunk_split(base64_encode($body), 76, "\r\n"));
-        if ($html === null) {
-            $body = $part('text/plain', $text);
-        } else {
+        $b64 = fn (string $body) => rtrim(chunk_split(base64_encode($body), 76, "\r\n"));
+        $part = fn (string $type, string $body) => "Content-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $b64($body);
+        $multi = function (string $kind, array $parts): string {
             $b = 'b' . bin2hex(random_bytes(8));
-            $head[] = "Content-Type: multipart/alternative; boundary=\"$b\"";
-            $body = "--$b\r\n" . $part('text/plain', $text) . "\r\n--$b\r\n" . $part('text/html', $html) . "\r\n--$b--";
-            return implode("\r\n", $head) . "\r\n\r\n" . $body; // base64 lines never start with ".", no dot-stuffing needed
+            return "Content-Type: multipart/$kind; boundary=\"$b\"\r\n\r\n--$b\r\n" . implode("\r\n--$b\r\n", $parts) . "\r\n--$b--";
+        };
+
+        $body = $html === null ? $part('text/plain', $text) : $multi('alternative', [$part('text/plain', $text), $part('text/html', $html)]);
+        if ($html !== null && $inline !== []) {
+            $parts = [$body];
+            foreach ($inline as $cid => $file) {
+                $data = @file_get_contents($file);
+                if ($data === false) {
+                    continue; // a missing picture: the email still goes, without it
+                }
+                $type = (getimagesize($file)['mime'] ?? '') ?: 'application/octet-stream';
+                $parts[] = "Content-Type: $type; name=\"" . basename($file) . "\"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <$cid>\r\nContent-Disposition: inline; filename=\"" . basename($file) . "\"\r\n\r\n" . $b64($data);
+            }
+            $body = $multi('related', $parts);
         }
         [$type, $rest] = explode("\r\n", $body, 2);
+
         return implode("\r\n", [...$head, $type]) . "\r\n" . $rest;
     }
 }
