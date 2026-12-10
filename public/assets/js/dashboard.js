@@ -1156,7 +1156,9 @@ if (lineJump) window.addEventListener('scroll', markLineJump, { passive: true })
 function renderBoard() {
   // Redrawing empties the board for a moment, which pulled the page back to the top on every 30 s refresh (the user
   // noticed, 2026-11-18): keep the scroll position and put it back at the end.
+  const scroller = document.querySelector('.rail-page-main'); // the Dashboard with a rail scrolls inside it from 900px (2026-12-10)
   const keepY = window.scrollY;
+  const keepIn = scroller?.scrollTop ?? 0;
   boardLines.textContent = '';
   const lines = boardData.lines;
   if (DIFF) {
@@ -1197,6 +1199,7 @@ function renderBoard() {
   }
   equalize();
   window.scrollTo(0, keepY);
+  if (scroller) scroller.scrollTop = keepIn;
   renderAlerts();
   renderHistory();
   // Settings -> General "Alert sound": an open TV takes the new sound with the next refresh, no reload (2026-11-23)

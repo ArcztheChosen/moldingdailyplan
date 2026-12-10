@@ -61,9 +61,9 @@ final class AppSettings
         return array_values(array_filter(array_map('intval', explode(',', self::get('sub_admins')))));
     }
 
-    public const ADMIN_SIDES = ['planner', 'mh', 'viewer']; // not listed = All; 'mh' = same access as 'viewer' (2026-12-08); 'viewer' replaced 'scanner' (2026-12-04), an old 'scanner' entry reads as All
+    public const ADMIN_SIDES = ['planner', 'mh', 'admin']; // the user 2026-12-10: no All and no Viewer (now a role); an admin not listed has no side yet
 
-    /** @return array<int,string> user id => 'planner' | 'mh' | 'viewer' (admins on All are not listed) */
+    /** @return array<int,string> user id => 'planner' | 'mh' | 'admin' (admins with no side yet are not listed) */
     public static function adminSides(): array
     {
         $out = [];

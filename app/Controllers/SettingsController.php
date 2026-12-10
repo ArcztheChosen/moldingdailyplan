@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 final class SettingsController
 {
-    private const TABS = ['general', 'users', 'alerts', 'machines', 'approvals', 'data', 'test']; // data = every table, super admin only (2026-12-08) // test = Test data, super admin only (2026-11-23) // machines = Machine log, every admin (the user, 2026-11-20); alerts = the board's alert history (2026-11-23)
+    private const TABS = ['general', 'users', 'alerts', 'approvals', 'data', 'test']; // data = every table, super admin only (2026-12-08) // test = Test data, super admin only (2026-11-23) // (the Machine log tab was removed 2026-12-10) alerts = the board's alert history (2026-11-23)
     private const MESSAGES = [
         'saved'   => ['success', 'Saved.'],
         'added'   => ['success', 'User added.'],
@@ -32,10 +32,38 @@ final class SettingsController
         'test_lines' => ['error', 'Pick at least one line.'],
     ];
 
-    public static function index(): void
+    /** GET /planner/approvals: the 4M list on the Plan rail, out of Settings (the user 2026-12-10), for whoever approves 4M. */
+    public static function approvals(): void
     {
-        self::guard();
-        $tabs = self::tabs();
+        Auth::requireRole('admin');
+        if (!Auth::may('4m')) {
+            http_response_code(403);
+            render('errors/403', ['title' => 'Access denied', 'noindex' => true]);
+            exit;
+        }
+        $_GET['tab'] = 'approvals';
+        self::index(true);
+    }
+
+    /** GET /stock/users: the Users tab on the Stock rail, out of Settings (the user 2026-12-10), for an Admin of MH. */
+    public static function users(): void
+    {
+        Auth::requireRole('admin');
+        if (!self::mhOnly()) {
+            http_response_code(403);
+            render('errors/403', ['title' => 'Access denied', 'noindex' => true]);
+            exit;
+        }
+        $_GET['tab'] = 'users';
+        self::index(true);
+    }
+
+    public static function index(bool $rail = false): void
+    {
+        if (!$rail) {
+            self::guard();
+        }
+        $tabs = $rail ? [(string) $_GET['tab']] : self::tabs();
         $tab = in_array($_GET['tab'] ?? '', $tabs, true) ? $_GET['tab'] : $tabs[0];
         [$alertType, $alertMessage] = self::MESSAGES[$_GET['msg'] ?? ''] ?? ['', ''];
         if (($_GET['msg'] ?? '') === 'add_failed' && isset($_SESSION['settings_error'])) { // the refused add's own text (2026-12-04)
@@ -49,10 +77,13 @@ final class SettingsController
             'alertMessage' => $alertMessage,
             'me'           => (int) Auth::user()['id'],
             'tabs'         => $tabs,
-            'super'        => Auth::isSuperAdmin(), // false = a sub admin: admin users are locked in the Users tab
+            'railMode'     => $rail, // the Plan rail instead of the Settings list (/planner/approvals)
+            'super'        => Auth::isSuperAdmin(), // only the super admin sets Sub admin and Admin of
+            'can4m'        => Auth::may('4m'), // the 4M list of Approvals (2026-12-10)
+            'addRoles'     => self::givable(),
             'subAdmins'    => AppSettings::subAdmins(),
             'adminSides'   => AppSettings::adminSides(), // "Admin of" (2026-12-01; also who verifies, replacing Can verify)
-            'pendingCount' => PartApprovals::pendingCount() + (Auth::isSuperAdmin() || Auth::isSubAdmin() ? MasterlistRequests::pendingCount() : 0), // the badge on the Approvals tab (+ material changes, 2026-12-04)
+            'pendingCount' => self::waiting(), // the badge on the Approvals tab (+ material changes, 2026-12-04)
         ];
         if ($tab === 'general') {
             $data['cardView'] = AppSettings::on('board_card_view');
@@ -64,16 +95,17 @@ final class SettingsController
         } elseif ($tab === 'approvals') {
             $data['show'] = in_array($_GET['show'] ?? '', ['pending', 'approved', 'rejected'], true) ? $_GET['show'] : 'pending';
             $data['q'] = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 60);
-            $data += PartApprovals::forSettings($data['show'], $data['q']);
+            $data += Auth::may('4m') ? PartApprovals::forSettings($data['show'], $data['q']) : ['requests' => []];
             // 10 a page like Alerts (the user, 2026-12-08), cut from the list's newest 100
             $data['total'] = count($data['requests']);
             $data['pageNo'] = max(1, min((int) ($_GET['page'] ?? 1), (int) ceil($data['total'] / ScanService::ALERTS_PAGE)));
             $data['requests'] = array_slice($data['requests'], ($data['pageNo'] - 1) * ScanService::ALERTS_PAGE, ScanService::ALERTS_PAGE);
-            $data['masterlistRequests'] = Auth::isSuperAdmin() || Auth::isSubAdmin() ? MasterlistRequests::forSettings() : []; // 2026-12-04
+            $data['masterlistRequests'] = Auth::may('overall') ? MasterlistRequests::forSettings() : []; // 2026-12-04; sub admins of Admin since 2026-12-10
         } elseif ($tab === 'users') {
             $data['users'] = User::all();
-        } elseif ($tab === 'machines') {
-            $data += self::machineLogData();
+            if ($rail) { // an Admin of MH: only the users it may change, and itself
+                $data['users'] = array_values(array_filter($data['users'], fn (array $u) => (int) $u['id'] === (int) Auth::user()['id'] || self::mayEdit($u)));
+            }
         } elseif ($tab === 'alerts') {
             $data += self::alertsData();
         } elseif ($tab === 'data') {
@@ -92,7 +124,7 @@ final class SettingsController
         }
 
         $app = require __DIR__ . '/../Config/app.php';
-        render('pages/settings', ['title' => 'Settings | ' . $app['name'], 'noindex' => true, 'wide' => true] + $data, 'app');
+        render('pages/settings', ['title' => ($rail ? ucfirst($tab) . ' | ' : 'Settings | ') . $app['name'], 'noindex' => true, 'wide' => true] + $data, 'app');
     }
 
     /** General: the switches (an unchecked checkbox sends nothing, so it means off). */
@@ -141,52 +173,52 @@ final class SettingsController
     public static function addUser(): void
     {
         self::guardPost('users');
-        if (!Auth::isSuperAdmin() && !Auth::isSubAdmin()) {
-            self::back('approvals', 'denied'); // the Users tab is the super admin's and the sub admins'
+        $role = (string) ($_POST['role'] ?? '');
+        if (!in_array($role, self::givable(), true)) {
+            self::back('users', 'denied'); // e.g. an Admin of MH adding a planner
         }
-        if (!Auth::isSuperAdmin() && ($_POST['role'] ?? '') === 'admin') {
-            self::back('users', 'denied'); // a sub admin adds non-admin users only
+        $error = User::add(trim((string) ($_POST['employee_id'] ?? '')), trim((string) ($_POST['full_name'] ?? '')), $role);
+        if ($error === null && $role === 'admin' && self::mhOnly()) { // an Admin of MH adds an Admin of MH
+            self::saveSide((int) User::findActiveByEmployeeId(trim((string) $_POST['employee_id']))['id'], 'mh');
         }
-        $error = User::add(trim((string) ($_POST['employee_id'] ?? '')), trim((string) ($_POST['full_name'] ?? '')), (string) ($_POST['role'] ?? ''));
         self::back('users', $error ?? 'added');
     }
 
     public static function updateUser(): void
     {
         self::guardPost('users');
-        if (!Auth::isSuperAdmin() && !Auth::isSubAdmin()) {
-            self::back('approvals', 'denied');
-        }
         $id = (int) ($_POST['id'] ?? 0);
         if ($id === (int) Auth::user()['id']) {
             self::back('users', 'self'); // the super admin must stay an active admin, or Settings locks itself out
         }
-        if (!Auth::isSuperAdmin()) { // a sub admin cannot touch an admin, nor make one
-            $stmt = Database::connection()->prepare('SELECT role FROM users WHERE id = ?');
-            $stmt->execute([$id]);
-            if (in_array($stmt->fetchColumn(), [false, 'admin'], true) || ($_POST['role'] ?? '') === 'admin') {
-                self::back('users', 'denied');
-            }
+        $stmt = Database::connection()->prepare('SELECT id, employee_id, role FROM users WHERE id = ?');
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+        $role = (string) ($_POST['role'] ?? '');
+        if (!$row || !self::mayEdit($row) || ($role !== $row['role'] && !in_array($role, self::givable(), true))) {
+            self::back('users', 'denied'); // a user this admin may not change, or a role it may not give (the old scanner keeps its own)
         }
-        $error = User::update($id, (string) ($_POST['role'] ?? ''), isset($_POST['active']));
-        if ($error === null && Auth::isSuperAdmin()) { // the "Sub admin" switch: only for an admin, only set by the super admin
-            $subs = array_diff(AppSettings::subAdmins(), [$id]);
-            if (($_POST['role'] ?? '') === 'admin' && isset($_POST['sub'])) {
-                $subs[] = $id;
-            }
-            try {
+        $error = User::update($id, $role, isset($_POST['active']));
+        try {
+            if ($error === null && (Auth::isSuperAdmin() || $role !== 'admin')) { // Sub admin and Admin of: set by the super admin only; gone with the admin role
+                $subs = array_diff(AppSettings::subAdmins(), [$id]);
+                if ($role === 'admin' && isset($_POST['sub'])) {
+                    $subs[] = $id;
+                }
                 AppSettings::set('sub_admins', implode(',', $subs), (int) Auth::user()['id']);
-                self::saveSide($id, ($_POST['role'] ?? '') === 'admin' && !isset($_POST['sub']) ? (string) ($_POST['side'] ?? '') : '');
-            } catch (PDOException) {
-                self::back('users', 'failed'); // migration 014 not run yet
+                self::saveSide($id, $role === 'admin' ? (string) ($_POST['side'] ?? '') : '');
+            } elseif ($error === null && self::mhOnly()) {
+                self::saveSide($id, 'mh'); // an Admin of MH makes an Admin of MH only
             }
+        } catch (PDOException) {
+            self::back('users', 'failed'); // migration 014 not run yet
         }
         self::back('users', $error ?? 'saved');
     }
 
     /**
-     * "Admin of" of one user (option B, the user 2026-12-01; super admin only): planner, mh or viewer; anything else, a sub
-     * admin or another role = All (taken off the list). It also decides who verifies the plan (PlanSignoff::can).
+     * "Admin of" of one user (option B, the user 2026-12-01 and 2026-12-10): planner, mh or admin; anything else or another
+     * role = not set (taken off the list). It also decides who verifies the plan (PlanSignoff::can).
      */
     private static function saveSide(int $id, string $side): void
     {
@@ -201,31 +233,38 @@ final class SettingsController
     /** Approvals: approve or reject a part run on a machine it is not registered for (or change the decision). */
     public static function decideApproval(): void
     {
-        self::guardPost('approvals');
+        Auth::requireRole('admin');
+        // back to the page it was sent from: the Plan rail's Approvals or Settings -> Approvals (2026-12-10)
+        $to = fn (string $msg, string $show = 'pending') => redirect(($_POST['from'] ?? '') === 'planner' ? 'planner/approvals?show=' . $show . '&msg=' . $msg : 'settings?tab=approvals&show=' . $show . '&msg=' . $msg);
+        if (!Auth::verifyCsrf($_POST['_token'] ?? null)) {
+            $to('csrf');
+        }
+        if (!Auth::may('4m')) {
+            $to('denied'); // 4M: the super admin and the sub admins of Planner (2026-12-10)
+        }
         // a row button sends pick = "id|status"; the bulk buttons send status + the checked ids[] (option B, 2026-12-01)
         [$one, $pick] = array_pad(explode('|', (string) ($_POST['pick'] ?? ''), 2), 2, '');
         $status = $pick !== '' ? $pick : (string) ($_POST['status'] ?? '');
         $ids = array_filter(array_map('intval', $pick !== '' ? [$one] : (array) ($_POST['ids'] ?? [])));
         if (!in_array($status, ['approved', 'rejected'], true) || $ids === []) {
-            self::back('approvals', 'none_picked');
+            $to('none_picked');
         }
         try {
             foreach ($ids as $id) {
                 PartApprovals::decide($id, $status, (int) Auth::user()['id']);
             }
         } catch (PDOException) {
-            self::back('approvals', 'no_table'); // migration 015 not run yet
+            $to('no_table'); // migration 015 not run yet
         }
-        $show = in_array($_POST['show'] ?? '', ['pending', 'approved', 'rejected'], true) ? $_POST['show'] : 'pending';
-        redirect('settings?tab=approvals&show=' . $show . '&msg=decided'); // back to the list it was decided from
+        $to('decided', in_array($_POST['show'] ?? '', ['pending', 'approved', 'rejected'], true) ? $_POST['show'] : 'pending'); // back to the list it was decided from
     }
 
     /** Approvals: a planner's material change from the Masterlist (2026-12-04); super admin and sub admins only. Approve writes molding_resin.part_resins. */
     public static function decideMasterlist(): void
     {
         self::guardPost('approvals');
-        if (!Auth::isSuperAdmin() && !Auth::isSubAdmin()) {
-            self::back('approvals', 'denied');
+        if (!Auth::may('overall')) {
+            self::back('approvals', 'denied'); // the super admin and the sub admins of Admin (2026-12-10)
         }
         [$id, $status] = array_pad(explode('|', (string) ($_POST['pick'] ?? ''), 2), 2, '');
         if (!in_array($status, ['approved', 'rejected'], true) || (int) $id <= 0) {
@@ -318,41 +357,21 @@ final class SettingsController
         return ['filters' => $f, 'lines' => $lines, 'pageNo' => $page, 'rows' => $rows, 'total' => $total];
     }
 
-    /** Machine log (every admin): the machine list by line, the picked machine (default the first), date and shift. */
-    private static function machineLogData(): array
-    {
-        $shift = Shift::current();
-        $machines = Database::connection()->query('SELECT l.name AS line, m.id, m.code FROM ' . ScanService::machinesTable() . ' m JOIN production_lines l ON l.id = m.line_id WHERE m.is_active = 1 ORDER BY l.id, m.sort_order, m.id')->fetchAll();
-        // A Line dropdown, then a Machine dropdown of that line (the user, 2026-11-20); a machine of another line = the line's first
-        $lines = array_values(array_unique(array_column($machines, 'line')));
-        $line = in_array($_GET['line'] ?? '', $lines, true) ? $_GET['line'] : ($lines[0] ?? '');
-        $ids = array_map('intval', array_column(array_filter($machines, fn (array $m) => $m['line'] === $line), 'id'));
-        $id = in_array((int) ($_GET['machine'] ?? 0), $ids, true) ? (int) $_GET['machine'] : ($ids[0] ?? 0);
-        $date = (string) ($_GET['date'] ?? '');
-        $f = [
-            'line'    => $line,
-            'lines'   => $lines,
-            'machine' => $id,
-            'date'    => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : $shift['date'], // default the shift running now
-            'shift'   => isset($_GET['date']) ? (in_array($_GET['shift'] ?? '', ['day', 'night'], true) ? $_GET['shift'] : '') : $shift['key'],
-        ];
-
-        return ['machines' => $machines, 'log' => $f, 'logRuns' => $id === 0 ? [] : ScanService::machineLog($id, $f['date'], $f['shift'])];
-    }
-
     private static function back(string $tab, string $msg): never
     {
-        redirect('settings?tab=' . $tab . '&msg=' . $msg);
+        // a form of the Users page on the Stock rail goes back there (2026-12-10)
+        redirect($tab === 'users' && ($_POST['from'] ?? '') === 'stock' ? 'stock/users?msg=' . $msg : 'settings?tab=' . $tab . '&msg=' . $msg);
     }
 
     private static function guardPost(string $tab): void
     {
-        self::guard();
+        Auth::requireRole('admin');
         if (!Auth::verifyCsrf($_POST['_token'] ?? null)) {
             self::back($tab, 'csrf');
         }
-        if (!in_array($tab, self::tabs(), true)) {
-            self::back(self::tabs()[0] ?? 'approvals', 'denied'); // a tab this admin does not have, e.g. the Machine log for an Admin of Planner
+        $rail = self::mhOnly() ? ['users'] : []; // the Users page on the Stock rail (2026-12-10)
+        if (!in_array($tab, array_merge(self::tabs(), $rail), true)) {
+            self::back(self::tabs()[0] ?? 'approvals', 'denied'); // a tab this admin does not have, e.g. Users for a sub admin of Planner
         }
     }
 
@@ -360,21 +379,55 @@ final class SettingsController
     private static function guard(): void
     {
         Auth::requireRole('admin');
-        if (self::tabs() === []) { // an Admin of Viewer has no Settings tab (2026-12-04)
+        if (self::tabs() === []) { // e.g. an Admin of Planner that is not a sub admin (2026-12-10)
             http_response_code(403);
             render('errors/403', ['title' => 'Access denied', 'noindex' => true]);
             exit;
         }
     }
 
-    /** @return list<string> the tabs this admin sees, the first one is the default */
-    private static function tabs(): array
+    /**
+     * @return list<string> the tabs this admin sees, the first one is the default (the user 2026-12-10): sub admin of Admin =
+     * Users, Alerts, Approvals; sub admin of Planner and Admin of MH = none (their Approvals / Users are on the Plan / Stock rail); others none.
+     */
+    public static function tabs(): array
     {
-        return match (true) {
-            Auth::isSuperAdmin() => self::TABS,
-            Auth::isSubAdmin()   => array_values(array_diff(self::TABS, ['general', 'data', 'test'])),
-            // any other admin: approves parts (2026-11-19) and reads the Machine log (2026-11-20); Admin of Planner: Approvals only, Admin of Viewer: no tab (2026-12-04)
-            default              => array_keys(array_filter(['approvals' => Auth::inArea('planner'), 'machines' => Auth::inArea('machines')])),
-        };
+        if (Auth::isSuperAdmin()) {
+            return self::TABS;
+        }
+
+        return array_keys(array_filter(['users' => Auth::may('overall'), 'alerts' => Auth::may('overall'), 'approvals' => Auth::may('overall')]));
+    }
+
+    /** What waits in Settings -> Approvals for this admin: 4M runs (who may approve 4M) + Masterlist requests (who may decide them); the red number on Approvals and on the rail's Settings (2026-12-10). */
+    public static function waiting(): int
+    {
+        return (Auth::may('4m') ? PartApprovals::pendingCount() : 0) + (Auth::may('overall') ? MasterlistRequests::pendingCount() : 0);
+    }
+
+    /** An admin whose Users page comes only from being Admin of MH. */
+    public static function mhOnly(): bool
+    {
+        return Auth::may('users') && !Auth::may('overall');
+    }
+
+    /** @return list<string> the roles this admin may give: every new role, or MH, Logistics and Admin (of MH) for an Admin of MH */
+    private static function givable(): array
+    {
+        return Auth::may('overall') ? User::NEW_ROLES : (Auth::may('users') ? ['mh', 'logistics', 'admin'] : []);
+    }
+
+    /** Whether this admin may change a user row (id, employee_id, role): never itself nor the super admin; an Admin of MH only MH, Logistics and plain Admins of MH. */
+    public static function mayEdit(array $u): bool
+    {
+        if ((int) $u['id'] === (int) Auth::user()['id'] || (!Auth::isSuperAdmin() && Auth::isSuperAdminId((string) $u['employee_id']))) {
+            return false;
+        }
+        if (Auth::may('overall')) {
+            return true;
+        }
+
+        return Auth::may('users') && (in_array($u['role'], ['mh', 'logistics'], true)
+            || ($u['role'] === 'admin' && !in_array((int) $u['id'], AppSettings::subAdmins(), true) && (AppSettings::adminSides()[(int) $u['id']] ?? '') === 'mh'));
     }
 }

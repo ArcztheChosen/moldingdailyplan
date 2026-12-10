@@ -152,6 +152,47 @@ final class MasterlistRequests
         return null;
     }
 
+    /**
+     * What would go wrong or needs a look if a waiting New part request were approved now (the user 2026-12-10: "need natin
+     * makita if magkaka problem"), read only, with the same checks as Masterlist::save: 'error' = Approve is refused,
+     * 'warning' = it adds, but look first.
+     * @return list<array{0:string,1:string}> [level, text]
+     */
+    public static function addProblems(array $d): array
+    {
+        $out = [];
+        [$code, $codeMold] = array_map('trim', explode('#', trim((string) ($d['part_code'] ?? '')), 2)) + [1 => ''];
+        $key = ScanService::normPart($code);
+        $mold = (int) ltrim(trim((string) ($d['mold'] ?? '')) !== '' ? trim((string) $d['mold']) : $codeMold, '#');
+        $extra = strtoupper(trim((string) ($d['extra'] ?? '')));
+        $stmt = Database::connection()->prepare('SELECT 1 FROM planner_masterlist WHERE part_key = ? AND mold = ? AND extra = ?');
+        $stmt->execute([$key, $mold, $extra]);
+        if ($stmt->fetchColumn()) {
+            $out[] = ['error', "Already in the masterlist ($code #$mold" . ($extra !== '' ? " $extra" : '') . ')'];
+        }
+        $now = array_values(array_unique(array_column(self::rowsOf($key), 'resin')));
+        $material = trim((string) ($d['material'] ?? ''));
+        $new = $material === '' ? null : self::resolve($material);
+        if ($material === '' && $now === []) {
+            $out[] = ['error', 'No material: the part would not be on the Plan'];
+        } elseif ($material !== '' && $new === null) {
+            $out[] = ['error', "\"$material\" is not in the material list"];
+        } elseif ($new !== null && $now !== [] && !in_array($new, $now, true)) {
+            $out[] = count($now) > 1
+                ? ['error', 'The part takes ' . count($now) . ' materials; its material cannot change here']
+                : ['warning', 'Changes the material of every mold of this part: ' . self::name($now[0]) . ' → ' . self::name($new)];
+        }
+        if (trim((string) ($d['machines'] ?? '')) === '') {
+            $out[] = ['warning', 'No machines: every run of it will be 4M'];
+        }
+        $missing = array_keys(array_filter(['Cavity' => $d['cavity'] ?? '', 'PW' => $d['pw'] ?? '', 'RW' => $d['rw'] ?? ''], fn ($v) => trim((string) $v) === ''));
+        if ($missing) {
+            $out[] = ['warning', implode(', ', $missing) . ' empty'];
+        }
+
+        return $out;
+    }
+
     /** Settings -> Approvals: the waiting requests and the last 20 decided, with names. [] when migration 041 is not run. */
     public static function forSettings(): array
     {

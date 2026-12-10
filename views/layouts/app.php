@@ -7,12 +7,12 @@ $nav = ['Dashboard' => 'dashboard'];
 if (in_array($user['role'] ?? '', ['admin', 'planner'], true)) {
     $nav['Plan'] = 'planner';
 }
-$boss = Auth::isSuperAdmin() || Auth::isSubAdmin(); // a sub admin gets the super admin's look, with a limited Settings (the user, 2026-11-19)
+$boss = Auth::may('overall'); // the super admin and the sub admins of Admin: every link in the badge menu (the user, 2026-11-19 and 2026-12-10)
 if ($boss || ($user['role'] ?? '') === 'admin') {
     $nav = []; // Dashboard, Plan and Settings are in the menu of the initials badge; plain admins too (the user, 2026-12-01; Dashboard moved there 2026-12-04)
 } elseif (($user['role'] ?? '') === 'planner') {
     unset($nav['Dashboard']); // planner staff: the Plan pages' rail has Board (the user, 2026-11-28)
-} elseif (in_array($user['role'] ?? '', ['mh', 'logistics', 'scanner'], true)) {
+} elseif (in_array($user['role'] ?? '', ['mh', 'logistics', 'scanner', 'viewer'], true)) {
     $nav = []; // MH, Logistics and the old scanner account: the Dashboard they land on; MH opens Production stock from the badge menu (2026-12-04)
 }
 if (in_array($page, ['pages/dashboard', 'pages/planner-machine', 'pages/planner-notes', 'pages/planner-preview', 'pages/planner-masterlist','pages/stock', 'pages/stock-loaded', 'pages/stock-history', 'pages/stock-preview'], true)) {
@@ -60,7 +60,7 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
         <span class="arc-dot" role="status" id="connection-pill">Online</span><?php // Online = a green dot on the badge, red when offline (the user, 2026-12-01); the text is for screen readers and the hover title ?>
         <div class="arc-menu" id="account_menu" hidden>
           <p class="arc-menu-name"><?= e($user['full_name'] ?? '') ?></p>
-          <p class="arc-menu-role"><?= e(Auth::isSuperAdmin() ? 'Super admin' : (Auth::isSubAdmin() ? 'Sub admin' : (User::ROLE_NAMES[$user['role'] ?? ''] ?? ''))) ?></p>
+          <p class="arc-menu-role"><?= e(Auth::roleLabel()) ?></p>
 <?php require __DIR__ . '/../partials/account-links.php'; ?>
         </div>
       </div>
@@ -68,6 +68,20 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
     </div>
   </header>
   <script>
+    // Option B (the user 2026-12-10): on a page with a rail the circle sits at the bottom of the rail, its menu opening to the
+    // right; without a rail (Settings, viewers) or under 900px, where the rail is hidden, it stays in the header. Called by the
+    // rail partials right after the rail, so it is there at once, not after a long page (the Masterlist) has loaded.
+    window.placeAccount = function (rail) {
+      var account = document.querySelector('.arc-account'), home = document.querySelector('.arc-header-top');
+      if (!account || !home) return;
+      var wide = window.matchMedia('(min-width: 900px)');
+      var place = function () {
+        var menu = document.getElementById('account_menu'), btn = document.getElementById('account_btn');
+        if (menu) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+        (wide.matches ? rail : home).appendChild(account);
+      };
+      wide.addEventListener('change', place); place();
+    };
     // shortcut: navigator.onLine only knows the network adapter, not the server; switch to a ping route if that is needed.
     document.addEventListener('DOMContentLoaded', function () { // after the page
       var pill = document.getElementById('connection-pill');
@@ -86,12 +100,12 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
     });
   </script>
   <main class="container">
+    <footer class="app-footer"><?php // first in the HTML, shown last (CSS order): a page that fits the window has its height before the long page arrives, so the rail does not shrink after loading (the user 2026-12-10) ?><?= e($app['brand'] . ' ' . $app['name'] . ' · Developed by ' . $app['credit']) ?></footer>
     <div class="page-content">
 <?php // Send for verify (the user, 2026-12-09): a pop-up then a toast instead of the amber banner; js/modules/signoff-notice.js asks /signoff/waiting. Not on the Sheet preview itself. ?>
 <?php if (in_array($user['role'] ?? '', ['admin', 'planner'], true) && $page !== 'pages/planner-preview'): ?><script type="module" src="<?= e(asset('js/modules/signoff-notice.js')) ?>" data-url="<?= e(url('signoff/waiting')) ?>"></script><?php endif; ?>
 <?php require __DIR__ . '/../' . $page . '.php'; ?>
     </div>
-    <footer class="app-footer"><?= e($app['brand'] . ' ' . $app['name'] . ' · Developed by ' . $app['credit']) ?></footer>
   </main>
 <?php if ($script): ?>
   <script type="module" src="<?= e(asset('js/' . $script . '.js')) ?>"></script>

@@ -26,19 +26,15 @@ final class PlanSignoff
     }
 
     /**
-     * The admins who can verify: every active plain admin whose Admin of is Planner (not the super admin, not sub admins;
+     * The admins who can verify: every active admin whose Admin of is Planner, sub admins too (2026-12-10; not the super admin;
      * the user, 2026-11-25: "makikita dapat kung sino pwede"; others hidden since 2026-12-04). Receive is every planner.
      * @return list<array{name:string, verify:bool, receive:bool}>
      */
     public static function admins(): array
     {
-        $subs = AppSettings::subAdmins();
         $sides = AppSettings::adminSides();
         $out = [];
         foreach (Database::connection()->query("SELECT id, full_name, employee_id FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY full_name") as $u) {
-            if (in_array((int) $u['id'], $subs, true)) {
-                continue;
-            }
             if (($sides[(int) $u['id']] ?? '') === 'planner') { // only who can verify: Admin of Planner (the user 2026-12-04: the other admins showed as "Not set")
                 $out[] = ['name' => (string) $u['full_name'], 'verify' => true, 'receive' => false];
             }
@@ -69,8 +65,8 @@ final class PlanSignoff
             return $kind === 'received'; // receives, but never verifies (the user 2026-12-04: "Admin lang ng Planner ang pwede mag Verify"; was both since 2026-11-26)
         }
 
-        // only a plain admin on the Planner side (the user 2026-12-01: "basta admin planner"); sub admins never
-        return $kind === 'verified' && !in_array($userId, AppSettings::subAdmins(), true) && (AppSettings::adminSides()[$userId] ?? '') === 'planner';
+        // only an admin on the Planner side (the user 2026-12-01: "basta admin planner"), sub admins too (2026-12-10)
+        return $kind === 'verified' && (AppSettings::adminSides()[$userId] ?? '') === 'planner'; // sub admins of Planner too (2026-12-10)
     }
 
     /**

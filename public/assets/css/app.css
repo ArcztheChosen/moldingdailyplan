@@ -305,6 +305,14 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .arc-menu-name { margin: 0; padding: 0 0.5rem; font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
 .arc-menu-role { margin: 0 0 0.5rem; padding: 0 0.5rem 0.5rem; border-bottom: 1px solid #e5e7eb; font-size: 0.75rem; color: #6b7280; }
 .arc-menu-logout { width: 100%; }
+/* The circle at the bottom of the rail (option B, the user 2026-12-10; moved there by the layout's script from 900px) */
+.teams-rail > .arc-account { align-self: center; margin: auto 0 0.25rem; }
+/* Settings sits at the bottom of the rail, right above the account circle (the user 2026-12-10) */
+.teams-rail > a.rail-bottom { margin-top: auto; }
+.teams-rail > a.rail-bottom ~ .arc-account { margin-top: 0.5rem; }
+.teams-rail > .arc-account .arc-menu { top: auto; bottom: 0; right: auto; left: calc(100% + 1.75rem); } /* past the rail's right edge (the circle is centered in it) */
+.app-body .teams-rail:has(> .arc-account) { overflow: visible; position: relative; top: auto; z-index: 20; } /* top auto: the sticky 1rem would push a relative rail down */ /* the menu shows past the rail, over the page */
+@media (min-width: 900px) { .app-body:has(.teams-rail) .arc-header .arc-account { visibility: hidden; } } /* no flash in the header before it moves */
 .arc-menu-link { display: flex; align-items: center; min-height: 2rem; margin-bottom: 0.25rem; padding: 0 0.5rem; border-radius: 0.375rem; font-size: 0.875rem; color: inherit; text-decoration: none; }
 @media (hover: hover) { .arc-menu-link:hover { background: #f3f4f6; } }
 .arc-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid #d1d5db; border-radius: 0.375rem; background: #fff; font: inherit; font-size: 0.875rem; font-weight: 600; color: #111827; cursor: pointer; user-select: none; }
@@ -338,7 +346,7 @@ button.arc-avatar:focus-visible { outline: 2px solid #9ca3af; outline-offset: 2p
 .stat-note { font-size: 0.75rem; color: var(--muted-foreground); }
 .empty-state { padding: 2rem 0; text-align: center; font-size: 0.875rem; color: var(--muted-foreground); }
 
-.plan-shift { margin-top: 0.375rem; }
+.plan-shift { margin: 0; }
 .shift-pick.plan-shift .input { height: 2rem; padding: 0 0.625rem; font-size: 0.8125rem; font-weight: 500; } /* the size of the Notes and Excel buttons (the user, 2026-11-19) */
 /* The board: every machine of a line in a row. */
 .board { margin-top: 0.5rem; }
@@ -638,7 +646,7 @@ a.line-tab { text-decoration: none; }
   .user-cell::before { content: attr(data-label); color: var(--muted-foreground); font-size: 0.75rem; }
   .user-row > span:empty { display: none; }
 }
-/* Settings > Alerts and Machine log: filters, a table (cards on a phone), the result in the Dashboard's colors */
+/* Settings > Alerts: filters, a table (cards on a phone), the result in the Dashboard's colors */
 .history-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
 .history-filters .input { width: auto; height: 2rem; font-size: 0.8125rem; }
 .history-filters { align-items: center; }
@@ -647,11 +655,6 @@ a.line-tab { text-decoration: none; }
 .history-table th { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font-size: 0.75rem; font-weight: 500; text-align: left; }
 .history-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
 .history-table tr:last-child td { border-bottom: 0; }
-.history-table tr[hidden] { display: none !important; } /* Machine log: rows of other pages (2026-11-25); beats the phone display: block */
-.log-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; padding: 0.5rem 0.75rem 0.75rem; } /* Machine log page numbers (2026-11-25) */
-.log-pages .btn { min-width: 2rem; justify-content: center; }
-.log-pages .btn[aria-current="page"] { border-color: var(--brand); color: var(--brand); }
-.log-pages .text-muted { margin-left: 0.5rem; }
 .history-result { display: inline-block; padding: 0.0625rem 0.5rem; border-radius: 0.375rem; background: var(--muted); font-size: 0.75rem; font-weight: 600; }
 .history-result[data-tone="ok"] { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
 .history-result[data-tone="part"] { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
@@ -671,9 +674,6 @@ a.line-tab { text-decoration: none; }
 .table-card th { background: var(--muted); color: var(--foreground); font-weight: 600; }
 .who { display: inline-flex; align-items: center; gap: 0.5rem; }
 .who-initials { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 9999px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); font-size: 0.6875rem; font-weight: 600; }
-/* Settings -> Machine log (2026-11-20): the totals line and one title per run */
-.log-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; margin: 0 0 0.75rem; font-size: 0.875rem; }
-.log-run { margin: 1rem 0 0.375rem; font-size: 0.8125rem; font-weight: 600; }
 @media (max-width: 639px) {
   .history-table thead { display: none; }
   .history-table tr { display: block; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
@@ -712,10 +712,6 @@ a.line-tab { text-decoration: none; }
 .board-header .board-key { margin: 0; }
 .board-keys { display: flex; flex-direction: column; gap: 0.375rem; } /* Legend, then the Material type row (option B, 2026-11-24) */
 .board-key-sack .sack-type, .lab-plan .sack-type { margin-left: 0; }
-.sack-text { font-weight: 500; } /* Machine log Type: colored text, no badge (option B, the user 2026-11-25) */
-.sack-text[data-tone="info"] { color: var(--info); }
-.sack-text[data-tone="warning"] { color: var(--warning); }
-.sack-text[data-tone="success"] { color: var(--success); }
 .board-head-tools .history-btn { height: 1.75rem; padding: 0 0.625rem; font-size: 0.75rem; } /* as tall as the date and shift */
 .app-wide .board-head-tools .history-btn { height: 2.125rem; font-size: 0.875rem; }
 .pick-seg { display: inline-flex; }
@@ -786,6 +782,21 @@ a.line-tab { text-decoration: none; }
 .modal-label { margin: 0 0 0.375rem; font-weight: 600; }
 .status-chip { display: inline-block; padding: 0.125rem 0.625rem; border: 1px solid rgb(0 0 0 / 0.25); border-radius: 9999px; background: var(--muted); color: #111; font-size: 0.6875rem; font-weight: 600; }
 .status-chip.is-new { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); color: var(--brand); } /* Masterlist request: a new part (2026-12-04) */
+/* Masterlist requests: a New part opens its details in a modal; Requested = name, then the time under it (2026-12-10) */
+.req-more { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.req-more > span { margin-left: 0.375rem; color: var(--brand); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.req-more:hover > span { text-decoration: underline; }
+.req-dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 0.375rem 1rem; margin: 1rem 0 0; font-size: 0.875rem; }
+.req-dialog dt { color: var(--muted-foreground); }
+.req-dialog dd { margin: 0; overflow-wrap: anywhere; }
+.req-who { white-space: nowrap; }
+.req-who > .text-muted { display: block; margin-top: 0.125rem; font-size: 0.75rem; }
+/* Approvals -> a waiting New part: what Approve would run into (2026-12-10); red = refused, amber = look first */
+.add-check { margin: 0.25rem 0 0; padding: 0; list-style: none; font-size: 0.75rem; }
+.add-check [data-tone="ok"] { color: var(--success); }
+.add-check [data-tone="warning"] { color: var(--warning); }
+.add-check [data-tone="error"] { color: var(--danger); font-weight: 600; }
+.status-chip { white-space: nowrap; } /* one line even in a narrow column: "New part" wrapped into an oval (the user 2026-12-10) */
 .ml-table tr.is-request { color: var(--muted-foreground); background: color-mix(in srgb, var(--warning) 5%, transparent); } /* a new part waiting for approval: shown, not editable */
 .mcard-band { margin: -0.5rem -0.75rem 0.5rem; padding: 0.3125rem 0.75rem; border-bottom: 1px solid var(--border); color: #111; font-size: 0.75rem; font-weight: 600; text-align: center; }
 .mcard-star { color: #ff0000; font-size: 2.25em; line-height: 0; vertical-align: -0.25em; } /* line-height 0: a bigger star does not make the band taller */ /* the planner's red star for CRITICAL */
@@ -888,7 +899,7 @@ a.line-tab { text-decoration: none; }
 @media (min-width: 768px) { .page-wide .container, .page-wide .arc-header-top { padding-left: 2rem; padding-right: 2rem; } }
 .app-body .page-content { flex: 1; } /* pushes the footer to the bottom of the window when the page is short */
 /* The footer is inside the main container (the user's request), so it is as wide as the page and lines up with its left edge. No line above it. */
-.app-footer { padding-top: 1.5rem; font-size: 0.75rem; color: var(--muted-foreground); }
+.app-footer { order: 1; padding-top: 1.5rem; font-size: 0.75rem; color: var(--muted-foreground); }
 
 /* Plan tiles with no plan: a light edge, so the blue edge of the planned tiles is what the eye finds first. */
 .board-tile[data-status="noplan"] { border-left-color: color-mix(in srgb, var(--muted-foreground) 30%, transparent); }
@@ -899,7 +910,8 @@ a.line-tab { text-decoration: none; }
 .approval-chip:hover { background: var(--muted); }
 .approval-chip[aria-current="true"] { border-color: var(--brand); color: var(--brand); font-weight: 600; }
 .approval-chip span { font-weight: 600; }
-.approval-search { width: 14rem; height: 2rem; margin-left: auto; font-size: 0.8125rem; }
+.approval-search { width: 14rem; } /* right after the Rejected chip (2026-12-10; was pushed to the right) */
+.approval-search > .input { width: 100%; height: 2rem; font-size: 0.8125rem; }
 .approval-table { padding: 0; } /* a table + select many (option B, 2026-12-01) */
 .approval-table .approval-check { width: 2rem; padding-right: 0; }
 .approval-4m { margin-left: 0.25rem; } /* the 4M status chip, in its Excel yellow */
@@ -908,7 +920,7 @@ a.line-tab { text-decoration: none; }
 .approval-bulk { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; padding: 0.625rem 0.75rem; border-top: 1px solid var(--border); background: var(--muted); }
 .approval-bulk span { margin-right: auto; }
 @media (max-width: 639px) {
-  .approval-search { width: 100%; margin-left: 0; }
+  .approval-search { width: 100%; }
   .approval-table td.approval-check, .approval-table td.approval-actions { display: block; text-align: left; } /* no label column on the phone cards */
 }
 
@@ -957,7 +969,6 @@ a.line-tab { text-decoration: none; }
 .settings-head .page-title { margin: 0; }
 .settings-head p { margin: 0.125rem 0 0; }
 .settings-head-tools { display: flex; align-items: center; gap: 0.75rem; }
-.settings-saved { color: var(--success); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 /* Teams Settings look (option A, the user 2026-12-04): the category list on the left, the tab on the right; chips on a phone */
 .settings-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .settings-nav { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.125rem; padding-right: 1rem; border-right: 1px solid var(--border); }
@@ -968,6 +979,9 @@ a.line-tab { text-decoration: none; }
 .settings-nav a[aria-current="page"] svg { color: var(--brand); }
 .settings-nav a:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
 .settings-nav .tab-count { margin-left: auto; }
+/* the waiting 4M count on the Plan rail's Approvals, at the icon's top right (2026-12-10) */
+.teams-rail > a { position: relative; }
+.teams-rail > a .tab-count { position: absolute; top: 0.125rem; left: calc(50% + 0.25rem); margin: 0; }
 .settings-pane { min-width: 0; }
 .settings-title { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .settings-sub { margin: 0.125rem 0 0.5rem; }
@@ -1137,6 +1151,8 @@ a.line-tab { text-decoration: none; }
 .xl-grid td.xl-empty { border: 0; }
 .xl-box { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 4px; border: 2px solid #000; font-family: Arial, sans-serif; font-weight: 700; line-height: 1.15; text-align: center; overflow: hidden; overflow-wrap: anywhere; } /* PLANNED BY on the Sheet preview */
 .xl-star { position: absolute; fill: #ff0000; pointer-events: none; }
+.xl-box.is-list { align-items: flex-start; text-align: left; padding-left: 12px; } /* PLANNED BY with two or more names: a list from the left; one name stays centered (2026-12-10) */
+.xl-freeze { position: relative; z-index: 5; background: #fff; } /* columns A and B of the Sheet preview, moved by planner-preview.js on a side scroll; a cell fill (.xl-sheet .sN) still wins */
 .xl-priority { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #0070c0; color: #fff; font: 700 48pt Arial, sans-serif; line-height: 1; pointer-events: none; }
 
 /* Sheet preview Sign-off card (option C, the user 2026-11-25): beside the sheet on a wide screen, under it on a phone */
@@ -1190,13 +1206,20 @@ a.line-tab { text-decoration: none; }
 
 /* Plan machine page, Microsoft Teams layout (option A, the user 2026-11-28): rail | the line's machines | runs | Add a run.
    Full width with a gap between the panels; a narrower screen stacks them (the rail and list go on a phone). */
-#machine.teams { max-width: none; display: grid; grid-template-columns: 4.25rem 16rem minmax(0, 1fr) minmax(30rem, 0.8fr); gap: 1rem; align-items: start; } /* full width; the Add panel wider, about 4/9 of the runs + Add space (the user 2026-11-28) */
+#machine.teams { max-width: none; display: grid; grid-template-columns: 16rem minmax(0, 1fr) minmax(30rem, 0.8fr); gap: 1rem; align-items: start; } /* full width; the Add panel wider, about 4/9 of the runs + Add space (the user 2026-11-28) */
 .teams-rail, .teams-list, .teams-main, .teams-side { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 .teams-rail { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem 0; position: sticky; top: 1rem; }
-.teams-rail a { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: 0.375rem 0; font-size: 0.6875rem; color: var(--muted-foreground); text-decoration: none; border-left: 3px solid transparent; }
-.teams-rail a svg { width: 1.25rem; height: 1.25rem; }
-.teams-rail a:hover { color: var(--foreground); }
-.teams-rail a[aria-current] { color: var(--brand); border-left-color: var(--brand); }
+.teams-rail > a { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: 0.375rem 0; font-size: 0.6875rem; color: var(--muted-foreground); text-decoration: none; border-left: 3px solid transparent; text-align: center; line-height: 1.15; } /* a 2-word label ("Machine Board") centered under its icon (2026-12-10) */
+.teams-rail > a svg { width: 1.25rem; height: 1.25rem; }
+.teams-rail > a:hover { color: var(--foreground); }
+.teams-rail > a[aria-current] { color: var(--brand); border-left-color: var(--brand); }
+/* ease in-out on the rail (the user 2026-12-10): color and a light gray on hover, a small press, the blue line of the open page fades in */
+.teams-rail > a { transition: color 0.2s ease-in-out, background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, transform 0.1s ease-in-out; }
+.teams-rail > a:hover { background: var(--muted); }
+.teams-rail > a:active { transform: scale(0.94); }
+.teams-rail > a[aria-current] { animation: rail-current 0.3s ease-in-out; }
+@keyframes rail-current { from { border-left-color: transparent; color: var(--muted-foreground); } }
+@media (prefers-reduced-motion: reduce) { .teams-rail > a { transition: none; } .teams-rail > a:active { transform: none; } .teams-rail > a[aria-current] { animation: none; } }
 .teams-list { padding: 0.5rem; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
 .teams-list-head { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.25rem 0.5rem 0.5rem; font-weight: 600; }
 .teams-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.125rem; }
@@ -1218,7 +1241,7 @@ a.line-tab { text-decoration: none; }
 .teams-side { container-type: inline-size; } /* the status row below follows the panel width, not the screen */
 .teams-side .status-row { grid-template-columns: minmax(0, 1fr) 6.5rem auto; } /* Status, Priority and ★ Critical on ONE row (the user, 2026-12-01: "dapat hindi nababa yung Critical") */
 @container (max-width: 24rem) { .teams-side .status-row { grid-template-columns: minmax(0, 1fr) 7rem; } .teams-side .status-row .crit-cell { grid-column: 1 / -1; justify-self: start; } } /* a really narrow panel: ★ Critical under them */
-@media (max-width: 1279px) { #machine.teams { grid-template-columns: 4.25rem 13rem minmax(0, 1fr); grid-template-rows: auto 1fr; } .teams-rail, .teams-list { grid-row: 1 / 3; } .teams-mid { grid-column: 3; grid-row: 1; } .teams-right { grid-column: 3; grid-row: 2; } } /* the panel goes under the runs; the 1fr row takes the long list, so it sits right below them */
+@media (max-width: 1279px) { #machine.teams { grid-template-columns: 13rem minmax(0, 1fr); grid-template-rows: auto 1fr; } #machine .teams-list { grid-row: 1 / 3; } .teams-mid { grid-column: 2; grid-row: 1; } .teams-right { grid-column: 2; grid-row: 2; } } /* the panel goes under the runs; the 1fr row takes the long list, so it sits right below them */
 @media (max-width: 899px) { #machine.teams { grid-template-columns: 1fr; grid-template-rows: none; gap: 0.75rem; } .teams-rail, .teams-list { display: none; } .teams-mid, .teams-right { grid-column: auto; grid-row: auto; } }
 /* No page scroll on the machine page (the user 2026-11-28, like Teams): the page fits the window and each panel scrolls
    on its own. Only from 900px; a phone keeps the normal page scroll. */
@@ -1240,6 +1263,23 @@ a.line-tab { text-decoration: none; }
 /* Notes (and later other Plan pages) with the same Teams rail on the left (the user 2026-11-28) */
 .teams-page { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: 1rem; align-items: start; }
 .teams-page > .teams-rail { position: sticky; top: 1rem; }
+/* the Dashboard with its area's rail (2026-12-10); not .teams-page, so the page keeps its own scroll */
+.rail-page { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.rail-page > .teams-rail { position: sticky; top: 1rem; }
+/* From 900px the Dashboard fits the window like the Plan page: the rail stands still at full height and only the board
+   scrolls (the user 2026-12-10: "nagagalaw kapag nag scroll"). A phone keeps the page scroll and no rail. */
+@media (min-width: 900px) {
+  .app-body:has(.rail-page) { height: 100dvh; overflow: hidden; }
+  .app-body:has(.rail-page) > .container { min-height: 0; padding-top: 1rem; padding-bottom: 0.75rem; }
+  .app-body:has(.rail-page) .page-content { min-height: 0; display: flex; flex-direction: column; }
+  .app-body:has(.rail-page) .app-footer { padding-top: 0.5rem; }
+  .rail-page { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .rail-page > .teams-rail { position: static; min-height: 0; overflow: auto; }
+  .rail-page-main { min-height: 0; overflow: auto; scrollbar-width: none; } /* no scroll bar on the Dashboard (the user 2026-12-10); the wheel and touch still scroll */
+  .rail-page-main::-webkit-scrollbar { display: none; }
+  .rail-page-main:has(#machine) { display: flex; flex-direction: column; overflow: hidden; } /* the Plan: its header, then the panels that fill the rest and scroll on their own */
+}
+@media (max-width: 899px) { .rail-page { grid-template-columns: 1fr; } .rail-page > .teams-rail { display: none; } }
 @media (max-width: 899px) { .teams-page { grid-template-columns: 1fr; } .teams-page > .teams-rail { display: none; } }
 /* Notes: rail | the board (chips stay draggable, + note per line) | a preview of the notes on the right (the user 2026-11-28) */
 .teams-page.notes-layout { grid-template-columns: 4.25rem var(--notes-board, minmax(24rem, 0.75fr)) 0 minmax(0, 1.25fr); } /* the board needs little width; the Excel preview gets the rest; --notes-board is set by dragging the splitter */
@@ -1505,6 +1545,11 @@ a.stock-kpi:hover .stock-kpi-icon, a.stock-kpi[aria-current] .stock-kpi-icon { b
 .history-pick label { display: flex; align-items: center; gap: 0.375rem; }
 .history-pick .input { width: auto; }
 .history-pick input[type="search"] { flex: 1 1 15rem; max-width: 22rem; }
+/* A search box with a magnifier icon inside at the left (2026-12-10): <span class="search-field"><svg …/><input …></span> */
+.search-field { position: relative; display: flex; align-items: center; }
+.search-field > svg { position: absolute; left: 0.75rem; width: 1rem; height: 1rem; color: var(--muted-foreground); pointer-events: none; }
+.search-field > .input { padding-left: 2.25rem; }
+.history-pick .search-field { flex: 1 1 15rem; max-width: 22rem; } .history-pick .search-field > .input { flex: 1; max-width: none; }
 .stock-table td.is-in { color: var(--success); font-weight: 600; }
 .stock-table td.is-out { color: var(--danger); font-weight: 600; }
 /* The badge never makes its row taller than the rows without one, at any size (the user, 2026-12-09: "pag malaki hindi na pantay") */

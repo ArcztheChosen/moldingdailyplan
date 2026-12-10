@@ -1,6 +1,6 @@
 // Stock -> Loaded (2026-12-04): the Line dropdown and the search filter the rows in the page together (no request); the shift picker
 // loads by itself; on the shift running now (data-live) the cards and the rows are fetched again every minute.
-import { tablePager } from './modules/table-pager.js?v=1'; // bump ?v= when the module changes
+import { tablePager } from './modules/table-pager.js?v=2'; // bump ?v= when the module changes
 
 const line = document.querySelector('#load_line');
 const search = document.querySelector('#load_search');

@@ -11,24 +11,6 @@ final class ScanService
     /** A scan that was not the same as the plan = one alert; a Mold mismatch too (2026-12-02). */
     private const NOT_SAME = "(s.result IN ('wrong', 'unknown_resin') OR (s.result = 'ok' AND (s.part_result = 'wrong' OR s.mold_result = 'wrong')))";
 
-    /** One scan's result in the board's words, with its tone: ok | part (red) | material (orange) | muted. @return array{0:string,1:string} */
-    public static function historyResult(array $row): array
-    {
-        $moldWrong = ($row['mold_result'] ?? null) === 'wrong'; // since 2026-12-02 also the box's mold vs the plan (part_result stays ok)
-        $partWrong = $row['part_result'] === 'wrong' || $moldWrong;
-        // only the mold was not the plan (the part was right): it says "Mold" (2026-11-24)
-        $mold = fn (array $r) => $moldWrong ? [str_replace('Part Code', 'Mold', $r[0]), $r[1]] : $r;
-
-        return $mold(match (true) {
-            $row['result'] === 'ok' => $partWrong ? ['✗ Different from plan · Part Code', 'part'] : ['✓ Same as plan', 'ok'],
-            $row['result'] === 'wrong' => $partWrong ? ['✗ Different from plan · Part Code and Material', 'part'] : ['✗ Different from plan · Material', 'material'],
-            $row['result'] === 'unknown_resin' => $partWrong ? ['✗ Different from plan · Part Code, unknown material', 'part'] : ['✗ Unknown material', 'material'],
-            $row['result'] === 'invalid' => ['? Invalid QR', 'muted'],
-            $row['result'] === 'no_plan' => ['? Not checked · No plan', 'muted'],
-            default => [$row['result'], 'muted'],
-        });
-    }
-
     /**
      * Settings -> Alerts (option B, cards, the user 2026-11-23; SELECT only): every "not same" scan = one alert of the
      * board, newest first, one page, with the line, the plan's Part Code and Material next to what was scanned; plus the
@@ -344,32 +326,6 @@ final class ScanService
             'material' => $r['resin'] ?? ('Unknown material' . ($r['material_id'] ? ' (ID ' . (int) $r['material_id'] . ')' : '')),
             'material_bad' => in_array($r['result'], ['wrong', 'unknown_resin'], true),
         ];
-    }
-
-    /**
-     * Settings -> Machine log (option A, the user's choice, 2026-11-20; SELECT only): every scan of one machine on a date
-     * (and shift, '' = both), oldest first, with the sack number and kg read from the sack QR, grouped by run.
-     * @return list<array{run:?string,material:?string,rows:list<array>}>
-     */
-    public static function machineLog(int $machineId, string $date, string $shift): array
-    {
-        $stmt = Database::connection()->prepare(
-            'SELECT s.*, u.full_name AS user, r.partcode AS resin, p.part_name AS plan_name, p.material AS plan_material
-             FROM scan_logs s JOIN users u ON u.id = s.user_id
-             LEFT JOIN plan_items p ON p.id = s.plan_item_id
-             LEFT JOIN ' . self::resinTable() . ' r ON r.id = s.material_id
-             WHERE s.machine_id = ? AND s.date_scanned = ?' . ($shift === '' ? '' : ' AND s.shift = ?') . ' ORDER BY s.id'
-        );
-        $stmt->execute($shift === '' ? [$machineId, $date] : [$machineId, $date, $shift]);
-        $runs = [];
-        foreach ($stmt as $row) {
-            $sack = self::parseResinQr((string) $row['qr_code']);
-            $key = $row['plan_item_id'] ?? 'none'; // a removed run keeps its scans, under "No run" when plan_items has no row
-            $runs[$key] ??= ['run' => $row['plan_name'], 'material' => $row['plan_material'], 'rows' => []];
-            $runs[$key]['rows'][] = $row + ['sack' => $sack['serial'] ?? null, 'kg' => $sack === null ? null : (float) $sack['kg'], 'sack_type' => $sack === null ? null : strtoupper($sack['type'])]; // sack_type: V / M / R from the QR (2026-11-25)
-        }
-
-        return array_values($runs);
     }
 
     /** The resin master (molding_resin.masterlist; id = the number on the sack QR), read directly and never copied. */

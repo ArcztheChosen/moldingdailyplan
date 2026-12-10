@@ -4,7 +4,10 @@
 // Requires: $shift. Optional: $code (a machine to open, from /planner?code= or the old /planner/machine?code=).
 $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::badge($shift);
 ?>
-<div class="plan-top"><?php // option A (the user 2026-11-28): Plan + the last edit under it on the left; the shift pill and picker on the right ?>
+<div class="rail-page"><?php // the rail at the very top, where it is on the Dashboard, so it does not move between pages (the user 2026-12-10) ?>
+<?php $railActive = 'plan'; require __DIR__ . '/../partials/plan-rail.php'; ?>
+<div class="rail-page-main">
+<div class="plan-top"><?php // option A (the user 2026-11-28): Plan + the last edit under it on the left; the shift pill and the date + shift picker beside it (2026-12-10) ?>
   <div class="plan-top-title">
     <h1 class="page-title">Plan</h1>
     <div class="board-day"><?php // the same top as the Dashboard: the date and shift, the pill beside it (the user, 2026-12-09, option B) ?>
@@ -14,14 +17,13 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
 <?php else: ?>
       <span class="live live-pill text-xs">Today · editable</span>
 <?php endif; ?>
+      <?php // the date and shift right beside the pill (the user 2026-12-10: "ilapit mo dito") ?>
+      <form class="shift-pick plan-shift" method="get" action="<?= e(url('planner')) ?>" data-autosubmit><?php // a date (today or earlier: read only) and Day or Night; the session keeps it (the user, 2026-11-19) ?>
+        <span class="pick-seg"><input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required><select class="input" name="shift" aria-label="Shift"><option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
+        <noscript><button class="btn btn-outline btn-sm" type="submit">Show</button></noscript>
+      </form>
     </div>
     <p class="plan-activity text-xs text-muted" id="plan_activity" hidden></p>
-  </div>
-  <div class="plan-top-tools">
-    <form class="shift-pick plan-shift" method="get" action="<?= e(url('planner')) ?>" data-autosubmit><?php // a date (today or earlier: read only) and Day or Night; the session keeps it (the user, 2026-11-19) ?>
-      <span class="pick-seg"><input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required><select class="input" name="shift" aria-label="Shift"><option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
-      <noscript><button class="btn btn-outline btn-sm" type="submit">Show</button></noscript>
-    </form>
   </div>
 </div>
 <?php if (!empty($flash)): [$alertType, $alertMessage] = $flash; ?>
@@ -49,7 +51,6 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
          data-shown="<?= e($shift['date'] . ' ' . $shift['key']) ?>"
          data-presence-url="<?= e(url('planner/presence')) ?>"
          class="teams">
-  <?php $railActive = 'plan'; require __DIR__ . '/../partials/plan-rail.php'; ?>
   <aside class="teams-list" aria-label="Lines">
     <p class="teams-list-head"><span>Lines</span><span class="text-xs text-muted"><?= e($shift['label'] ?? $shift['title']) ?></span></p>
     <ul id="line_list"></ul>
@@ -129,3 +130,5 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
   </aside>
   </div>
 </section>
+</div>
+</div>

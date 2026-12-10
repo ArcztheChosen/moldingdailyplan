@@ -1,6 +1,6 @@
 // Production stock (2026-12-04): the search filters the material rows in the page (no request); the shift picker loads by itself;
 // every minute the cards, the pools and the Movements panel are fetched again (the pools are the stock NOW, so on any shift).
-import { tablePager } from './modules/table-pager.js?v=1'; // bump ?v= when the module changes
+import { tablePager } from './modules/table-pager.js?v=2'; // bump ?v= when the module changes
 
 const search = document.querySelector('#stock_search');
 const none = document.querySelector('#stock_none');

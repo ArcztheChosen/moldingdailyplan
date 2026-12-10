@@ -9,9 +9,19 @@ $railLinks = [
     'preview' => ['planner/preview', 'Preview', '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
     'masterlist' => ['planner/masterlist', 'Masterlist', '<path d="M4 4h16v16H4z"/><path d="M4 9h16M4 14h16M9 4v16"/>'], // under Preview (the user, 2026-12-01)
 ];
+if (Auth::may('overall')) { // the super admin and the sub admins of Admin: out of the badge menu (the user 2026-12-10: "ilabas mo nadin")
+    $railLinks['stock'] = ['stock', 'Stock', '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'];
+    $railLinks['tvboard'] = ['board', 'Machine Board', '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'];
+}
+if (Auth::may('4m')) { // the 4M list, out of Settings (the user 2026-12-10): the super admin and the sub admins of Planner
+    $railLinks['approvals'] = ['planner/approvals', 'Approvals', '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>'];
+    $railCounts['approvals'] = PartApprovals::pendingCount(); // the red number on it while 4M runs wait (the user 2026-12-10)
+}
 ?>
+<?php if ((Auth::user()['role'] ?? '') === 'admin' && SettingsController::tabs() !== [] && ($railCounts['settings'] = SettingsController::waiting()) >= 0) $railLinks['settings'] = ['settings', 'Settings', '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>']; // every admin with a Settings tab, last item (the user 2026-12-10) ?>
 <nav class="teams-rail" aria-label="Plan pages">
 <?php foreach ($railLinks as $key => [$path, $label, $icon]): ?>
-  <a href="<?= e(url($path)) ?>"<?= $key === $railActive ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $icon ?></svg><?= e($label) ?></a>
+  <a href="<?= e(url($path)) ?>"<?= $key === 'settings' ? ' class="rail-bottom"' : '' ?><?= $key === $railActive ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $icon ?></svg><?= e($label) ?><?php $n = $railCounts[$key] ?? 0; if ($n > 0): // a red number while something waits there (2026-12-10) ?><span class="tab-count" aria-label="<?= $n ?> waiting"><?= $n ?></span><?php endif; ?></a>
 <?php endforeach; ?>
 </nav>
+<script>window.placeAccount && window.placeAccount(document.currentScript.previousElementSibling);</script><?php // the account circle to the bottom of this rail at once (layout app.php) ?>

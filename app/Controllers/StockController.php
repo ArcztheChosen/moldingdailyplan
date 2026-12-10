@@ -7,7 +7,7 @@ final class StockController
 {
     public static function index(): void
     {
-        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock'); // admins (not Admin of Planner) and MH (the user, 2026-12-04)
+        Auth::requireRole('admin', 'mh', 'scanner', 'viewer'); Auth::requireArea('stock'); // admins of MH / Admin, MH and the scanner accounts (MH == scanner, the user 2026-12-10), Viewer
 
         // ?date=2026-12-03&key=night shows another shift's movements; Shift::pick keeps it to today or earlier (or the next shift)
         $shift = Shift::pick((string) ($_GET['date'] ?? ''), (string) ($_GET['key'] ?? ''));
@@ -41,7 +41,7 @@ final class StockController
     /** GET /stock/preview: the Plan's own Sheet preview for the Stock people, view and download only, no Sign-off (the user, 2026-12-08). */
     public static function preview(): void
     {
-        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock');
+        Auth::requireRole('admin', 'mh', 'scanner', 'viewer'); Auth::requireArea('stock');
 
         $shift = self::sheetShift();
         $app = require __DIR__ . '/../Config/app.php';
@@ -58,7 +58,7 @@ final class StockController
     /** GET /stock/preview/excel: the same shift as the Plan's .xlsx file. */
     public static function previewExcel(): void
     {
-        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock');
+        Auth::requireRole('admin', 'mh', 'scanner', 'viewer'); Auth::requireArea('stock');
 
         $shift = self::sheetShift();
         if (!self::verified($shift)) {
@@ -88,7 +88,7 @@ final class StockController
     /** GET /stock/loaded: every sack the TC22 loaded into a machine in a shift (option C3, the user 2026-12-04). Admins only, read only. */
     public static function loaded(): void
     {
-        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock'); // admins (not Admin of Planner) and MH (the user, 2026-12-04)
+        Auth::requireRole('admin', 'mh', 'scanner', 'viewer'); Auth::requireArea('stock'); // admins (not Admin of Planner) and MH (the user, 2026-12-04)
 
         $shift = Shift::pick((string) ($_GET['date'] ?? ''), (string) ($_GET['key'] ?? ''));
         $error = null;
@@ -114,7 +114,7 @@ final class StockController
     /** GET /stock/history: every movement of a date range as a table (the user, 2026-12-08). Same people as the other Stock pages, read only. */
     public static function history(): void
     {
-        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock');
+        Auth::requireRole('admin', 'mh', 'scanner', 'viewer'); Auth::requireArea('stock'); Auth::requireArea('history'); // not Admin of Viewer (2026-12-10)
 
         $f = self::historyFilters();
         $error = null;
@@ -141,7 +141,7 @@ final class StockController
     /** GET /stock/history/excel: the rows picked on History, all of them, as an .xlsx file. */
     public static function historyExcel(): void
     {
-        Auth::requireRole('admin', 'mh'); Auth::requireArea('stock');
+        Auth::requireRole('admin', 'mh', 'scanner', 'viewer'); Auth::requireArea('stock'); Auth::requireArea('history'); // not Admin of Viewer (2026-12-10)
 
         $f = self::historyFilters();
         $forms = ['V' => 'Virgin', 'M' => 'Mixed', 'R' => 'Recycled'];

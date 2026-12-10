@@ -17,6 +17,8 @@
       </div>
 <?php if (!empty($diffPage)): ?>
       <a class="arc-btn arc-back" id="diff_back" href="<?= e(url('board')) ?>">Board</a>
+<?php elseif (Auth::user()): // signed in (from the sidebar, 2026-12-10): back to the Dashboard, not "Login" ?>
+      <a class="arc-btn arc-back" href="<?= e(url('dashboard')) ?>">Dashboard</a>
 <?php else: ?>
       <a class="arc-btn arc-back" href="<?= e(url()) ?>">Login</a>
 <?php endif; ?>

@@ -1,10 +1,11 @@
 <?php
-// Settings: the super admin sees every tab; a sub admin (an admin the super admin chose, 2026-11-19) has no General tab and cannot
-// add, change or turn off an admin. $tabs (from the controller) = the tabs this admin may open.
-$tabs = array_intersect_key(['general' => 'General', 'users' => 'Users', 'alerts' => 'Alerts', 'machines' => 'Machine log', 'approvals' => 'Approvals', 'data' => 'Data', 'test' => 'Lab'], array_flip($tabs));
+// Settings (the user 2026-12-10): the super admin sees every tab; a sub admin of Admin: Users (any user), Alerts,
+// Approvals (Masterlist); a sub admin of Planner: Approvals (4M); an Admin of MH: Users (MH, Logistics, Admin of MH). $tabs = from the controller.
+$tabs = array_intersect_key(['general' => 'General', 'users' => 'Users', 'alerts' => 'Alerts', 'approvals' => 'Approvals', 'data' => 'Data', 'test' => 'Lab'], array_flip($tabs));
 $roleNames = User::ROLE_NAMES; // 'scanner' only shows on the old scanner account's own row (2026-12-04)
 $newRoles = array_intersect_key($roleNames, array_flip(User::NEW_ROLES));
-$addRoles = $super ? $newRoles : array_diff_key($newRoles, ['admin' => true]);
+$addRoles = array_intersect_key($newRoles, array_flip($addRoles)); // from the controller: what this admin may give (2026-12-10)
+if (!empty($railMode) && isset($addRoles['admin'])) { $addRoles['admin'] = 'Admin of MH'; } // the Stock rail's Users: its admins are Admins of MH
 // The employee ID is the login (no password), so the list shows only its last 4 characters.
 // the initials and name of who did it, in the tables of Alerts and Approvals (2026-12-08)
 $who = who_badge(...);
@@ -24,14 +25,28 @@ $masked = fn (string $id) => strlen($id) > 4 ? '•••• ' . substr($id, -4)
 // green box after a save. Errors keep the alert box. The search was removed (the user, 2026-12-04).
 $savedMark = $alertType === 'success';
 ?>
+<?php // the rail of the Plan or Stock pages here too (the user 2026-12-10): Settings active, or the one tab of /planner/approvals and /stock/users ?>
+<div class="teams-page">
+<?php $railActive = $railMode ? $tab : 'settings'; require __DIR__ . '/../partials/' . (($railMode ? $tab !== 'users' : Auth::inArea('planner')) ? 'plan' : 'stock') . '-rail.php'; ?>
+<div class="teams-main">
 <div class="settings-head">
   <div>
-    <h1 class="page-title">Settings</h1>
-    <p class="text-sm text-muted">The switches, users, alerts and tools of the system.</p>
+    <h1 class="page-title"><?= $railMode ? e($tabs[$tab]) : 'Settings' ?></h1>
+    <p class="text-sm text-muted"><?= !$railMode ? 'The switches, users, alerts and tools of the system.' : ($tab === 'users' ? 'The MH, Logistics and Admin of MH accounts.' : 'Runs on a machine their part is not registered for (4M).') ?></p>
   </div>
   <div class="settings-head-tools">
-<?php if ($savedMark): ?>
-    <span class="settings-saved" role="status">✓ <?= e($alertMessage) ?></span>
+<?php if ($savedMark): // a toast, like the Plan's Copy result (the user 2026-12-10: "bakit hindi naka toast"): slides up, gone after 4 s or a tap ?>
+    <div class="toast is-success" role="status" id="saved_toast">✓ <?= e($alertMessage) ?></div>
+    <script>
+      (() => {
+        const t = document.getElementById('saved_toast');
+        document.body.append(t);
+        const hide = () => { t.classList.remove('is-open'); setTimeout(() => t.remove(), 260); };
+        t.addEventListener('click', hide);
+        requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('is-open')));
+        setTimeout(hide, 4000);
+      })();
+    </script>
 <?php endif; ?>
   </div>
 </div>
@@ -41,12 +56,12 @@ $tabIcons = [
     'general'   => '<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
     'users'     => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>',
     'alerts'    => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
-    'machines'  => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
     'approvals' => '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     'data'      => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
     'test'      => '<path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 .9 1.5h12.2A1 1 0 0 0 19 19l-5-10V3"/>',
 ];
 ?>
+<?php if (!$railMode): ?>
 <div class="settings-layout">
 <nav class="settings-nav" aria-label="Settings">
 <?php foreach ($tabs as $key => $label): ?>
@@ -54,6 +69,7 @@ $tabIcons = [
 <?php endforeach; ?>
 </nav>
 <div class="settings-pane">
+<?php endif; ?>
 
 <?php if (!$savedMark) { require __DIR__ . '/../components/alert.php'; } ?>
 
@@ -119,24 +135,31 @@ $chips = ['pending' => 'Waiting', 'approved' => 'Approved', 'rejected' => 'Rejec
 $moves = ['pending' => ['approved' => 'Approve', 'rejected' => 'Reject'], 'approved' => ['rejected' => 'Reject'], 'rejected' => ['approved' => 'Approve']][$show];
 $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'btn btn-sm' : 'btn btn-sm btn-outline';
 ?>
+<?php if ($can4m): // 4M: the super admin and the sub admins of Planner (2026-12-10) ?>
 <p class="text-sm text-muted">Parts planned or scanned on a machine they are not registered for (production monitoring). Such a run still shows on the Dashboard, but it is left out of the Excel until it is approved. Approve to count the part as registered for that machine in this system only; engineering still has to register it in production monitoring.</p>
 <div class="card history table-card">
-<form class="table-bar" method="get" action="<?= e(url('settings')) ?>">
+<?php $apLink = fn (array $q) => url(($railMode ? 'planner/approvals?' : 'settings?') . http_build_query(($railMode ? [] : ['tab' => 'approvals']) + $q)); ?>
+<form class="table-bar" method="get" action="<?= e(url($railMode ? 'planner/approvals' : 'settings')) ?>">
+<?php if (!$railMode): ?>
   <input type="hidden" name="tab" value="approvals">
+<?php endif; ?>
   <input type="hidden" name="show" value="<?= e($show) ?>">
   <nav class="approval-chips" aria-label="Show">
 <?php foreach ($chips as $key => $label): ?>
-    <a class="approval-chip" href="<?= e(url('settings?' . http_build_query(['tab' => 'approvals', 'show' => $key] + ($q === '' ? [] : ['q' => $q])))) ?>"<?= $show === $key ? ' aria-current="true"' : '' ?>><?= e($label) ?> <span><?= (int) $counts[$key] ?></span></a>
+    <a class="approval-chip" href="<?= e($apLink(['show' => $key] + ($q === '' ? [] : ['q' => $q]))) ?>"<?= $show === $key ? ' aria-current="true"' : '' ?>><?= e($label) ?> <span><?= (int) $counts[$key] ?></span></a>
 <?php endforeach; ?>
   </nav>
-  <input class="input approval-search" type="search" name="q" value="<?= e($q) ?>" placeholder="Search machine or part" aria-label="Search machine or part">
-  <?= $pager($total, fn (int $p) => url('settings?' . http_build_query(['tab' => 'approvals', 'show' => $show, 'page' => $p] + ($q === '' ? [] : ['q' => $q]))), 'requests') ?>
+  <span class="search-field approval-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Search machine or part" aria-label="Search machine or part"></span><?php // right after the chips, with a search icon (the user 2026-12-10) ?>
+  <?= $pager($total, fn (int $p) => $apLink(['show' => $show, 'page' => $p] + ($q === '' ? [] : ['q' => $q])), 'requests') ?>
 </form>
 <?php if (!$requests): ?>
 <p class="text-sm text-muted table-empty"><?= $q !== '' ? 'Nothing matches "' . e($q) . '".' : ['pending' => 'Nothing is waiting.', 'approved' => 'Nothing approved yet.', 'rejected' => 'Nothing rejected yet.'][$show] ?></p>
 <?php else: ?>
 <form class="approval-table" method="post" action="<?= e(url('settings/approvals/decide')) ?>" id="approval_form">
   <?= csrf_field() ?>
+<?php if ($railMode): ?>
+  <input type="hidden" name="from" value="planner">
+<?php endif; ?>
   <input type="hidden" name="show" value="<?= e($show) ?>">
   <table class="history-table">
     <thead><tr>
@@ -182,32 +205,50 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
 </script>
 <?php endif; ?>
 </div>
-<?php if ($masterlistRequests): // Plan -> Masterlist requests (2026-12-04): a planner's new part + mold, or material change; super admin and sub admins decide ?>
+<?php endif; ?>
+<?php if ($masterlistRequests): // Plan -> Masterlist requests (2026-12-04): a planner's new part + mold, or material change; the super admin and the sub admins of Admin decide ?>
 <h3 class="set-group">Masterlist requests</h3>
 <p class="text-sm text-muted">A planner asked to add a part + mold to the Masterlist, or to change a part's material. Approve adds the row (and links its material in molding_resin.part_resins when the part has none, so it is on the Plan) or writes the new material for every mold of the part. Until then nothing changes.</p>
-<form class="card history table-card approval-table" method="post" action="<?= e(url('settings/approvals/masterlist')) ?>">
+<div class="card history table-card"><?php // inside one card with its bar, like the 4M list (the user 2026-12-10) ?>
+<div class="table-bar"><span class="text-xs text-muted">Waiting first, then the latest</span><nav class="table-pager text-xs text-muted" id="req_pager" aria-label="Pages"></nav><?php // 8 a page (the user 2026-12-10: "8 lang ang lumabas") ?></div>
+<form class="approval-table" method="post" action="<?= e(url('settings/approvals/masterlist')) ?>">
   <?= csrf_field() ?>
   <table class="history-table">
     <thead><tr><th>Request</th><th>Part Code · Name</th><th>Details</th><th>Requested</th><th>Decided</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
-<?php foreach ($masterlistRequests as $c): $waits = $c['status'] === 'pending'; $add = $c['kind'] === 'add'; $d = $add ? (array) json_decode((string) $c['data'], true) : []; ?>
+<?php foreach ($masterlistRequests as $c): $waits = $c['status'] === 'pending'; $add = $c['kind'] === 'add'; $d = $add ? (array) json_decode((string) $c['data'], true) : [];
+      $problems = $add && $waits ? MasterlistRequests::addProblems($d) : []; $blocked = in_array('error', array_column($problems, 0), true); // checked before Approve (2026-12-10) ?>
       <tr>
         <td data-label="Request"><span class="status-chip<?= $add ? ' is-new' : '' ?>"><?= $add ? 'New part' : 'Material' ?></span></td>
         <td data-label="Part"><?= e($c['part_code']) ?><?= $add ? ' #' . (int) $c['mold'] . ($c['extra'] !== '' ? ' ' . e($c['extra']) : '') : '' ?><?= $c['part_name'] ? ' · ' . e($c['part_name']) : '' ?></td>
-        <td data-label="Details"><?php if ($add): ?><?= e((string) ($d['material'] ?? '—')) ?><span class="text-muted"> · Cav. <?= e((string) (($d['cavity'] ?? '') ?: '—')) ?> · PW <?= e((string) (($d['pw'] ?? '') ?: '—')) ?> · RW <?= e((string) (($d['rw'] ?? '') ?: '—')) ?> · Machines <?= e((string) (($d['machines'] ?? '') ?: 'none')) ?></span><?php else: ?><?= e(MasterlistRequests::name((int) $c['old_resin_id'])) ?> → <strong><?= e(MasterlistRequests::name((int) $c['new_resin_id'])) ?></strong><?php endif; ?></td>
-        <td data-label="Requested"><span><?= $who((string) $c['requested_name']) ?> <span class="text-muted">· <?= $when($c['requested_at']) ?></span></span></td>
+        <td data-label="Details"><?php if ($add): // the material, and the rest in a modal on a click (the user 2026-12-10: "gawing modal kapag mahaba") ?><button class="req-more" type="button" data-open="req_<?= (int) $c['id'] ?>"><?= e((string) ($d['material'] ?? '—')) ?><span>Details</span></button><dialog class="ml-confirm req-dialog" id="req_<?= (int) $c['id'] ?>" aria-labelledby="req_<?= (int) $c['id'] ?>_t"><h2 class="ml-confirm-title" id="req_<?= (int) $c['id'] ?>_t"><?= e($c['part_code']) ?> #<?= (int) $c['mold'] ?><?= $c['extra'] !== '' ? ' ' . e($c['extra']) : '' ?></h2><?php if ($c['part_name']): ?><p class="text-sm text-muted"><?= e($c['part_name']) ?></p><?php endif; ?><dl><dt>Material</dt><dd><?= e((string) ($d['material'] ?? '—')) ?></dd><dt>Cavity</dt><dd><?= e((string) (($d['cavity'] ?? '') ?: '—')) ?></dd><dt>PW</dt><dd><?= e((string) (($d['pw'] ?? '') ?: '—')) ?></dd><dt>RW</dt><dd><?= e((string) (($d['rw'] ?? '') ?: '—')) ?></dd><dt>Machines</dt><dd><?= e((string) (($d['machines'] ?? '') ?: 'none')) ?></dd></dl><div class="ml-confirm-actions"><button class="btn btn-sm btn-outline" type="button" data-close>Close</button></div></dialog><?php else: ?><?= e(MasterlistRequests::name((int) $c['old_resin_id'])) ?> → <strong><?= e(MasterlistRequests::name((int) $c['new_resin_id'])) ?></strong><?php endif; ?><?php if ($add && $waits): ?><ul class="add-check"><?php if (!$problems): ?><li data-tone="ok">✓ Ready to add</li><?php endif; ?><?php foreach ($problems as [$level, $text]): ?><li data-tone="<?= $level ?>"><?= $level === 'error' ? '✗' : '!' ?> <?= e($text) ?></li><?php endforeach; ?></ul><?php endif; ?></td>
+        <td data-label="Requested" class="req-who"><?= $who((string) $c['requested_name']) ?><span class="text-muted"><?= $when($c['requested_at']) ?></span></td>
         <td data-label="Decided" class="text-muted"><?= $waits ? 'Waiting' : e(($c['status'] === 'approved' ? 'Approved' : 'Rejected') . ' · ' . $c['decided_name']) . ' · ' . $when($c['decided_at']) ?></td>
-        <td class="approval-actions"><?php if ($waits): ?><button class="btn btn-sm" type="submit" name="pick" value="<?= (int) $c['id'] ?>|approved">Approve</button><button class="btn btn-sm btn-outline" type="submit" name="pick" value="<?= (int) $c['id'] ?>|rejected">Reject</button><?php endif; ?></td>
+        <td class="approval-actions"><?php if ($waits): ?><button class="btn btn-sm" type="submit" name="pick" value="<?= (int) $c['id'] ?>|approved"<?= $blocked ? ' disabled title="Fix the red problem first (or Reject)"' : '' ?>>Approve</button><button class="btn btn-sm btn-outline" type="submit" name="pick" value="<?= (int) $c['id'] ?>|rejected">Reject</button><?php endif; ?></td>
       </tr>
 <?php endforeach; ?>
     </tbody>
   </table>
 </form>
+</div>
+<script type="module">
+  import { tablePager } from '<?= e(asset('js/modules/table-pager.js')) ?>';
+  tablePager(document.querySelector('#req_pager'), '.approval-table[action$="masterlist"] tbody tr', () => true, 8).draw();
+</script>
+<script>
+  // Masterlist requests: a New part's Details modal (2026-12-10); a click on the dark backdrop closes it too
+  document.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-open]');
+    if (open) document.getElementById(open.dataset.open)?.showModal();
+    if (e.target.matches('[data-close]')) e.target.closest('dialog').close();
+    if (e.target.matches('dialog.req-dialog')) e.target.close();
+  });
+</script>
 <?php endif; ?>
 
 <?php elseif ($tab === 'users'): ?>
 <form class="card user-add" method="post" action="<?= e(url('settings/users/add')) ?>">
-  <?= csrf_field() ?>
+  <?= csrf_field() ?><?= $railMode ? '<input type="hidden" name="from" value="stock">' : '' ?>
   <div>
     <label class="text-xs text-muted" for="employee_id">Employee ID</label>
     <input class="input" id="employee_id" name="employee_id" maxlength="30" required autocomplete="off">
@@ -241,9 +282,9 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
 </div>
 <div class="user-list<?= $super ? ' with-sub' : '' ?>">
   <div class="user-row user-head text-xs text-muted" aria-hidden="true"><span>Name</span><span>Employee ID</span><span>Role</span><span>Active</span><?= $super ? '<span>Sub admin</span><span>Admin of</span>' : '' ?></div>
-<?php foreach ($users as $u): $self = (int) $u['id'] === $me; $locked = $self || (!$super && $u['role'] === 'admin'); // a sub admin cannot change an admin ?>
+<?php foreach ($users as $u): $self = (int) $u['id'] === $me; $locked = !SettingsController::mayEdit($u); // 2026-12-10: by side ?>
   <form class="user-row<?= $u['is_active'] ? '' : ' is-off' ?>" data-role="<?= e($u['role']) ?>" method="post" action="<?= e(url('settings/users/update')) ?>"<?= $locked ? '' : ' data-autosubmit' ?>>
-    <?= csrf_field() ?>
+    <?= csrf_field() ?><?= $railMode ? '<input type="hidden" name="from" value="stock">' : '' ?>
     <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
     <span class="text-sm user-name"><?= $who((string) $u['full_name']) ?><?= $self ? ' <span class="badge">You</span>' : '' ?></span>
     <span class="text-sm text-muted user-cell" data-label="Employee ID"><?= e($masked((string) $u['employee_id'])) ?></span>
@@ -259,10 +300,10 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
 <?php else: ?>
     <span></span>
 <?php endif; ?>
-<?php // "Admin of" (option B, the user 2026-12-01): a plain admin's side, All / Planner / MH / Viewer (MH 2026-12-08 and Viewer, which replaced Scanner 2026-12-04: Dashboard + Production stock only); only Planner verifies the plan (replaced "Can verify"; "basta admin planner"). Never on the super admin or a sub admin. ?>
-<?php if ($u['role'] === 'admin' && !$self && !in_array((int) $u['id'], $subAdmins, true)): $side = $adminSides[(int) $u['id']] ?? ''; ?>
+<?php // "Admin of" (the user 2026-12-01 and 2026-12-10): Planner / MH / Admin, sub admins too; Planner verifies the plan. Not on the super admin. ?>
+<?php if ($u['role'] === 'admin' && !$self): $side = $adminSides[(int) $u['id']] ?? ''; ?>
     <span class="user-cell" data-label="Admin of"><select class="input" name="side" aria-label="<?= e($u['full_name']) ?> is admin of"><?php // a dropdown like Role (the user, 2026-12-04; was a segmented pick) ?>
-<?php foreach (['' => 'All', 'planner' => 'Planner', 'mh' => 'MH', 'viewer' => 'Viewer'] as $value => $name): ?>
+<?php foreach (['' => 'Not set', 'planner' => 'Planner', 'mh' => 'MH', 'admin' => 'Admin'] as $value => $name): ?>
       <option value="<?= $value ?>"<?= $side === $value ? ' selected' : '' ?>><?= $name ?></option>
 <?php endforeach; ?>
     </select></span>
@@ -275,81 +316,6 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
 </div>
 </div>
 <p class="text-xs text-muted">No delete: a user who left is turned off, so old scans and notes keep the name. A change applies at once.</p>
-
-<?php elseif ($tab === 'machines'): ?>
-<?php // Machine log (option A, the user's choice, 2026-11-20): one machine, date and shift; every sack scanned on it, grouped by run.
-$all = array_merge(...array_column($logRuns, 'rows'));
-$sacks = array_filter($all, fn (array $r) => $r['sack'] !== null);
-$notSame = array_filter($all, fn (array $r) => in_array(ScanService::historyResult($r)[1], ['part', 'material'], true));
-$code = array_column($machines, 'code', 'id')[$log['machine']] ?? '';
-?>
-<form class="history-filters" method="get" action="<?= e(url('settings')) ?>" data-autosubmit>
-  <input type="hidden" name="tab" value="machines">
-  <select class="input" name="shift" aria-label="Shift"><?php // the shift first (the user, 2026-11-20) ?>
-    <option value="">Both shifts</option>
-    <option value="day"<?= $log['shift'] === 'day' ? ' selected' : '' ?>>Day shift</option>
-    <option value="night"<?= $log['shift'] === 'night' ? ' selected' : '' ?>>Night shift</option>
-  </select>
-  <select class="input" name="line" aria-label="Line">
-<?php foreach ($log['lines'] as $line): ?>
-    <option<?= $line === $log['line'] ? ' selected' : '' ?>><?= e($line) ?></option>
-<?php endforeach; ?>
-  </select>
-  <select class="input" name="machine" aria-label="Machine">
-<?php foreach (array_filter($machines, fn (array $m) => $m['line'] === $log['line']) as $m): ?>
-    <option value="<?= (int) $m['id'] ?>"<?= (int) $m['id'] === $log['machine'] ? ' selected' : '' ?>><?= e($m['code']) ?></option>
-<?php endforeach; ?>
-  </select>
-  <input class="input" type="date" name="date" value="<?= e($log['date']) ?>" aria-label="Date" required>
-  <noscript><button class="btn btn-sm" type="submit">Show</button></noscript>
-</form>
-
-<?php if (!$all): ?>
-<p class="text-sm text-muted">No scans on <?= e($code) ?> for this date and shift.</p>
-<?php else: ?>
-<p class="log-sum">
-  <strong><?= e($code) ?></strong>
-  <span><?= count($sacks) ?> <?= count($sacks) === 1 ? 'sack' : 'sacks' ?></span>
-  <span><?= e(rtrim(rtrim(number_format(array_sum(array_column($sacks, 'kg')), 2, '.', ''), '0'), '.')) ?> kg</span>
-  <span>First <?= e(date('H:i', strtotime((string) $all[0]['scanned_at']))) ?> · Last <?= e(date('H:i', strtotime((string) end($all)['scanned_at']))) ?></span>
-<?php if ($notSame): ?>
-  <span class="history-result" data-tone="part"><?= count($notSame) ?> different from plan</span>
-<?php endif; ?>
-</p>
-<?php foreach ($logRuns as $run): ?>
-<h2 class="log-run"><?= e($run['run'] ?? 'No run') ?><?php if ($run['material'] !== null): ?> <span class="text-muted">· Plan <?= e($run['material']) ?></span><?php endif; ?></h2>
-<div class="card history">
-  <table class="history-table">
-    <thead><tr><th>Time</th><th>Sack no.</th><th>Mold</th><th>Material</th><th>Type</th><th>kg</th><th>Result</th><th>By</th></tr></thead>
-    <tbody>
-<?php foreach ($run['rows'] as $i => $r): [$label, $tone] = ScanService::historyResult($r); ?>
-      <tr data-page="<?= intdiv($i, 10) + 1 ?>"<?= $i >= 10 ? ' hidden' : '' ?>><?php // 10 rows a page, page numbers under the table (the user, 2026-11-25) ?>
-        <td data-label="Time"><span><?= e(date('H:i', strtotime((string) $r['scanned_at']))) ?><?php if ($log['shift'] === ''): ?> <span class="text-muted"><?= $r['shift'] === 'night' ? 'Night' : 'Day' ?></span><?php endif; ?></span></td>
-        <td data-label="Sack no."><?= e($r['sack'] ?? '—') ?></td>
-        <td data-label="Mold"><?= e(ScanService::moldLabel($r['mold'] ?? null) ?? '—') ?></td><?php // the scanned mold (2026-11-24) ?>
-        <td data-label="Material"><?= e($r['resin'] ?? 'Unknown') ?></td>
-<?php [$typeName, $typeTone] = ['V' => ['Virgin', 'info'], 'M' => ['Mixed', 'warning'], 'R' => ['Recycled', 'success']][$r['sack_type'] ?? ''] ?? [$r['sack_type'] ?? '—', '']; // option B, colored text only (the user, 2026-11-25) ?>
-        <td data-label="Type"><span class="sack-text"<?= $typeTone ? ' data-tone="' . $typeTone . '"' : '' ?>><?= e($typeName) ?></span></td>
-        <td data-label="kg"><?= $r['kg'] === null ? '—' : e(rtrim(rtrim(number_format($r['kg'], 2, '.', ''), '0'), '.')) ?></td>
-        <td data-label="Result"><span class="history-result" data-tone="<?= e($tone) ?>"><?= e($label) ?></span></td>
-        <td data-label="By"><?= e($r['user']) ?></td>
-      </tr>
-<?php endforeach; ?>
-    </tbody>
-  </table>
-<?php if (($pages = (int) ceil(count($run['rows']) / 10)) > 1): ?>
-  <nav class="log-pages" aria-label="Pages of <?= e($run['run'] ?? 'No run') ?>">
-    <button class="btn btn-sm btn-outline" type="button" data-step="-1" aria-label="Previous page" disabled>‹</button>
-<?php for ($p = 1; $p <= $pages; $p++): ?>
-    <button class="btn btn-sm btn-outline" type="button" data-go="<?= $p ?>"<?= $p === 1 ? ' aria-current="page"' : '' ?>><?= $p ?></button>
-<?php endfor; ?>
-    <button class="btn btn-sm btn-outline" type="button" data-step="1" aria-label="Next page">›</button>
-    <span class="text-xs text-muted"><?= count($run['rows']) ?> sacks</span>
-  </nav>
-<?php endif; ?>
-</div>
-<?php endforeach; ?>
-<?php endif; ?>
 
 <?php elseif ($tab === 'test'): ?>
 <?php // Lab (super admin; option A "console", the user 2026-11-24): test tiles, the Plan + scans form behind tile 01, and a console of what every test made. Rows go in the normal tables; Clear deletes only the ids in storage/test-data.json. ?>
@@ -520,8 +486,12 @@ foreach ($rows as $r):
 </div>
 <?php endif; ?>
 <?php if ($tab === 'data') { require __DIR__ . '/../partials/settings-data.php'; } ?>
+<?php if (!$railMode): ?>
 </div><?php // .settings-pane ?>
 </div><?php // .settings-layout ?>
+<?php endif; ?>
+</div><?php // .teams-main ?>
+</div><?php // .teams-page ?>
 
 <script>
   // A switch, a role or a filter saves or shows at once (plain form posts and gets, no other script).
@@ -538,23 +508,6 @@ foreach ($rows as $r):
     roleFilter.addEventListener('change', showRole);
     showRole();
   }
-  // Machine log -> page numbers: 10 rows a page per run table; ‹ › step one page
-  document.querySelectorAll('.log-pages').forEach((nav) => {
-    const box = nav.closest('.history');
-    const nums = [...nav.querySelectorAll('[data-go]')];
-    let page = 1;
-    const show = (p) => {
-      page = Math.max(1, Math.min(nums.length, p));
-      box.querySelectorAll('tr[data-page]').forEach((tr) => { tr.hidden = Number(tr.dataset.page) !== page; });
-      nums.forEach((b) => (Number(b.dataset.go) === page ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-      nav.querySelector('[data-step="-1"]').disabled = page === 1;
-      nav.querySelector('[data-step="1"]').disabled = page === nums.length;
-    };
-    nav.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (b) show(b.dataset.go ? Number(b.dataset.go) : page + Number(b.dataset.step));
-    });
-  });
   // Lab -> Plan + scans: "of 48 machines · 24 not scanned" from the checked lines; too many = a red note (the server caps it too)
   const testRest = document.querySelector('#test_rest');
   const testCount = () => {

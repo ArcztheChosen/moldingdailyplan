@@ -38,7 +38,7 @@ $pick = function (string $name, string $label, string $all, array $options) use 
 <?php $pick('action', 'Action', 'All actions', array_combine($actions, array_map([StockService::class, 'actionName'], $actions))); ?>
 <?php $pick('form', 'Form', 'All forms', $forms); ?>
 <?php $pick('machine', 'Machine', 'All machines', array_combine($machines, $machines)); ?>
-        <input class="input" type="search" name="q" value="<?= e($f['q']) ?>" maxlength="60" placeholder="Search material, sack, By or note" aria-label="Search">
+        <span class="search-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input class="input" type="search" name="q" value="<?= e($f['q']) ?>" maxlength="60" placeholder="Search material, sack, By or note" aria-label="Search"></span><?php // a search icon inside the box (the user 2026-12-10) ?>
         <noscript><button class="btn btn-sm" type="submit">Show</button></noscript>
       </form>
       <nav class="table-pager text-xs text-muted" aria-label="Pages"><span><?= $total ? ($first + 1) . '–' . min($total, $first + StockService::IN_PAGE) . ' of ' . $total : '0 rows' ?></span><?= $arrow($pageNo > 1, $pageNo - 1, '‹', 'Newer') ?><span aria-current="page"><?= $pageNo ?></span><?= $arrow($pageNo < $pages, $pageNo + 1, '›', 'Older') ?></nav>

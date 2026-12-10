@@ -10,7 +10,7 @@ final class Shift
 {
     public const DAY = 'day';
     public const NIGHT = 'night';
-    public const PLAN_AHEAD_DAYS = 4; // the Plan: today's shift date + 4 days (the user 2026-12-04)
+    public const PLAN_AHEAD_DAYS = 15; // the Plan: today's shift date + 15 days (the user 2026-12-10; was 4 since 2026-12-04)
 
     /** @return array{date:string,key:string,label:string,title:string} date = the shift's date (Y-m-d); title = "Friday, November 13 · Day shift" */
     public static function current(?int $now = null): array

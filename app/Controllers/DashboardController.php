@@ -5,7 +5,7 @@ declare(strict_types=1);
 /** The dashboard: a board of every machine by line, colored by its last resin scan today. Read only. */
 final class DashboardController
 {
-    private const ROLES = ['admin', 'planner', 'mh', 'logistics', 'scanner']; // every role (MH + Logistics 2026-12-04; scanner = the old account)
+    private const ROLES = ['admin', 'planner', 'mh', 'logistics', 'scanner', 'viewer']; // every role (MH + Logistics 2026-12-04; scanner = the old account)
 
     /** GET /dashboard/different: only the machines that are different from the plan, line by line, as the same cards (the user, 2026-12-08). */
     public static function different(): void

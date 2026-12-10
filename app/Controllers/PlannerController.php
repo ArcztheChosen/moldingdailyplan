@@ -447,7 +447,7 @@ final class PlannerController
     /**
      * The shift the Plan pages work on: the shift running now, the other shift of the same date (the user, 2026-11-19:
      * the Night shift is planned early), the NEXT shift even on the next date (the user, 2026-11-26: the Day shift is
-     * planned during the Night shift, before 07:00), any shift up to 4 days ahead (Shift::lastPlanDate, the user 2026-12-04:
+     * planned during the Night shift, before 07:00), any shift up to 15 days ahead (Shift::lastPlanDate, the user 2026-12-04:
      * they plan ahead, Monday 7 -> up to 11), or a shift of an EARLIER date (the user, 2026-11-19: to see a past plan and
      * download its Excel; read only). Picked with the date and the Day/Night dropdown of the Plan page (?date=&shift=)
      * and kept in the session until another is picked. Every Plan page, the notes and the Excel use it.
@@ -487,7 +487,7 @@ final class PlannerController
         if ($key !== Shift::DAY && $key !== Shift::NIGHT) {
             return;
         }
-        $shift = Shift::pick((string) ($_GET['date'] ?? Shift::current()['date']), $key, null, Shift::PLAN_AHEAD_DAYS); // up to 4 days ahead (2026-12-04)
+        $shift = Shift::pick((string) ($_GET['date'] ?? Shift::current()['date']), $key, null, Shift::PLAN_AHEAD_DAYS); // up to 15 days ahead (2026-12-10)
         $_SESSION['plan_shift'] = $shift['date'] . ' ' . $shift['key'];
     }
 

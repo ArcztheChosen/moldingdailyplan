@@ -28,6 +28,8 @@ return [
     'GET /planner/excel'    => [PlannerController::class, 'excel'],
     'GET /planner/preview'      => [PlannerController::class, 'preview'], // Sheet preview of the Excel (2026-11-25)
     'GET /planner/masterlist'   => [PlannerController::class, 'masterlist'], // the planner's masterlist (2026-12-01)
+    'GET /stock/users'          => [SettingsController::class, 'users'], // Users on the Stock rail, Admin of MH (2026-12-10)
+    'GET /planner/approvals'    => [SettingsController::class, 'approvals'], // 4M on the Plan rail, sub admins of Planner (2026-12-10)
     'POST /planner/masterlist'  => [PlannerController::class, 'saveMasterlist'],
     'POST /planner/masterlist/delete' => [PlannerController::class, 'deleteMasterlist'], // slide + confirm (2026-12-03)
     'GET /planner/sheet'        => [PlannerController::class, 'sheet'], // the same sheet alone, for the Notes page's preview (2026-11-28)

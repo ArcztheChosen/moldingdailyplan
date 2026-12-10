@@ -24,12 +24,21 @@ if (sheet) {
   let fitted = true; // follows the window while "Fit" is on
 
   const fitScale = () => Math.min(1, (view.clientWidth - 2) / width);
+  // Columns A (LINE) and B (M/C, NAME, ...) stay at the left on a side scroll, like Excel's Freeze Panes (the user 2026-12-10:
+  // zoomed in, the Line could not be seen). Not CSS sticky: the sheet is scaled, so the shift is the scroll divided by the zoom.
+  const frozen = [...sheet.querySelectorAll('.xl-freeze')];
+  const freeze = () => {
+    const dx = view.scrollLeft / scale;
+    for (const td of frozen) td.style.transform = dx ? `translateX(${dx}px)` : '';
+  };
+  view.addEventListener('scroll', freeze, { passive: true });
   const apply = (s) => {
     scale = Math.max(STEPS[0], Math.min(1, s));
     sheet.style.transform = `scale(${scale})`;
     box.style.width = `${Math.round(width * scale)}px`;
     box.style.height = `${Math.round(height * scale)}px`;
     label.textContent = `${Math.round(scale * 100)}%`;
+    freeze();
   };
   const step = (dir) => {
     fitted = false;

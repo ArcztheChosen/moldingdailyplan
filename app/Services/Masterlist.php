@@ -119,10 +119,10 @@ final class Masterlist
     /** What the last save did besides the row: [alert type, text] for the page, or null. */
     public static ?array $notice = null;
 
-    /** The super admin and sub admins add and change at once; anyone else sends a request (the user, 2026-12-04). */
+    /** The super admin and the sub admins of Admin add and change at once; anyone else sends a request (the user, 2026-12-04 and 2026-12-10). */
     public static function boss(): bool
     {
-        return Auth::isSuperAdmin() || Auth::isSubAdmin();
+        return Auth::may('overall');
     }
 
     /** A planner's Add: checked like a save, then kept as a request (masterlist_requests, kind add) instead of written. */

@@ -6,12 +6,14 @@ Both pages draw the SAME board with `public/assets/js/dashboard.js` (`const WALL
 
 ## Pages and data
 - `/dashboard`: behind login, roles admin, planner, scanner; layout `app`. FULL WIDTH like `/board` (`wide` => true from `DashboardController::index` → body class `page-wide`, no 72rem max width, but a fixed side gap: 1rem on a phone, 2rem from 768px; 2026-11-23). A SEPARATE page from the Scanner.
+- Rail at the left (2026-12-10; `.rail-page`, hidden under 900px; from 900px the page fits the window, the rail stands still and only `.rail-page-main` scrolls, `renderBoard` keeps its scroll): the rail of the user's area with Board active, the same as on its pages: `partials/plan-rail.php` for planners and admins of the Plan, `partials/stock-rail.php` for MH and admins of Stock, none for other roles. Also on `/dashboard/different`; never on `/board`.
 - `/board`: PUBLIC, read only, no user, no menu; layout `wall`; data at `/board/data`. How to protect it (IP range, key) is undecided.
 - Data: `GET /dashboard/board` and `/board/data` (SELECT only; `ScanService::board($shift)`), loaded after page load and every 15 s. `renderBoard` keeps the scroll position.
 - Code: `renderBoard`, `renderRunning` (Running part), `renderRunColumns` (one column per run), `ScanService::partNames` / `scannedName`, `ScanService::approvalsByMachine` (one read per refresh, for the ⚠), `production.key` from `ScanService::plan` (status key, CRITICAL star). Shift URLs: `GET /dashboard/board?shift=2026-11-16 night`, `/board/data?shift=...`.
 - Loading skeleton `views/components/skeleton.php` (in the page HTML; gray tabs, chips and cards; pulse stops with reduce motion). Replaced by the board; a failed first load becomes a short message; the 15 s refresh never shows it.
 
 ## Header line
+- The public board's top-right button (`views/layouts/wall.php`): "Dashboard" (to `/dashboard`) when signed in, e.g. opened from the sidebar's Machine Board; "Login" when not; "Board" on the Different page (the user 2026-12-10).
 - Left: "Dashboard" (on `/board` a hidden H1 "Machine board", `.sr-only`). No "Welcome", no "Machines today".
 - Right: the shift title (date line), a DATE picker and a Day/Night dropdown, and the Live pill: green dot "Live · updated HH:MM", gray "Not updating · last HH:MM" when a refresh fails.
 - A change loads that shift at once (`?shift=2026-11-16 night`; a bad or future value = now; `Shift::of`). The shift running now (or a future one) is live; a past shift is read only, shows "Past shift · read only" and is not refreshed. A TV left on a past shift stays there.

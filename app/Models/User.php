@@ -5,10 +5,10 @@ declare(strict_types=1);
 final class User
 {
     /** Role => name in the UI. 'scanner' is kept for the old scanner account (linked to another system, the user 2026-12-04: do not touch it) but is not offered any more. */
-    public const ROLE_NAMES = ['admin' => 'Admin', 'planner' => 'Planner', 'mh' => 'MH', 'logistics' => 'Logistics', 'scanner' => 'Scanner'];
-    public const ROLES = ['admin', 'planner', 'mh', 'logistics', 'scanner'];
-    /** The roles a new user can get (migration 040 adds mh and logistics). */
-    public const NEW_ROLES = ['admin', 'planner', 'mh', 'logistics'];
+    public const ROLE_NAMES = ['admin' => 'Admin', 'planner' => 'Planner', 'mh' => 'MH', 'logistics' => 'Logistics', 'scanner' => 'Scanner', 'viewer' => 'Viewer'];
+    public const ROLES = ['admin', 'planner', 'mh', 'logistics', 'scanner', 'viewer'];
+    /** The roles a new user can get (migration 040 adds mh and logistics, 044 viewer). */
+    public const NEW_ROLES = ['admin', 'planner', 'mh', 'logistics', 'viewer'];
 
     /**
      * The exact employee ID, then the same digits with or without the two A's of the ID card ("A04260206A" = "04260206";
@@ -37,7 +37,7 @@ final class User
     /** Every user for the Settings page: active ones first, then by role (admins first, the user 2026-12-04), then by name. */
     public static function all(): array
     {
-        return Database::connection()->query("SELECT id, employee_id, full_name, role, is_active FROM users ORDER BY is_active DESC, FIELD(role, 'admin', 'planner', 'mh', 'logistics', 'scanner'), full_name")->fetchAll();
+        return Database::connection()->query("SELECT id, employee_id, full_name, role, is_active FROM users ORDER BY is_active DESC, FIELD(role, 'admin', 'planner', 'mh', 'logistics', 'viewer', 'scanner'), full_name")->fetchAll();
     }
 
     /** @return string|null an error code: invalid | taken */

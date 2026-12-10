@@ -1,3 +1,18 @@
+<?php // The rail of the user's area on the Dashboard too, Board active (the user 2026-12-10: nothing else changes): Plan rail for planners and
+// admins of the Plan, Stock rail for MH and admins of Stock, none for other roles and on the public /board.
+$rail = null;
+if (empty($allLines)) {
+    $role = Auth::user()['role'] ?? '';
+    $rail = $role === 'planner' || ($role === 'admin' && Auth::inArea('planner')) ? 'plan' : ($role === 'mh' || $role === 'scanner' || $role === 'viewer' || $role === 'admin' ? 'stock' : null); // an admin with no side yet: the Stock rail with Board only (the user 2026-12-10)
+}
+if ($rail !== null): ?>
+<div class="rail-page">
+<?php $railActive = 'board'; require __DIR__ . '/../partials/' . $rail . '-rail.php'; ?>
+<div class="rail-page-main">
+<?php endif; ?>
+<?php if (empty($allLines) && (Auth::user()['role'] ?? '') === 'admin' && Auth::sideOf((int) Auth::user()['id'], (string) Auth::user()['employee_id']) === ''): // an admin with no "Admin of" yet sees only this page: say why (the user 2026-12-10) ?>
+<?php [$alertType, $alertMessage] = ['warning', 'You have no "Admin of" yet, so you see only the Dashboard. Ask the super admin to set it in Settings → Users (Planner, MH or Admin).']; require __DIR__ . '/../components/alert.php'; ?>
+<?php endif; ?>
 <?php // Header (the user, 2026-11-23): the look of option C (legend chips, date + shift in one box) with the LINE of option A: row 1 =
 // title + shift title, Live at the right; a line; row 2 = legend chips, then the date + shift box and Alert history at the right. ?>
 <div class="board-header">
@@ -62,4 +77,8 @@
   <li style="background:<?= e($s['color']) ?>"><?php if ($key === 'critical'): // the planner's red star, as on the cards ?><span class="mcard-star" aria-hidden="true">★ </span><?php endif; ?><?= e($s['name']) ?></li>
 <?php endforeach; ?>
 </ul>
+<?php endif; ?>
+<?php if ($rail !== null): ?>
+</div>
+</div>
 <?php endif; ?>

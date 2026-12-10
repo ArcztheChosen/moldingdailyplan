@@ -1,7 +1,7 @@
-// 10 rows a page for a table filtered in the page, with the "1–10 of N ‹ 1 ›" of the Settings tables.
+// 10 rows a page (or perPage) for a table filtered in the page, with the "1–10 of N ‹ 1 ›" of the Settings tables.
 // draw() after the rows changed (keeps the page); reset() after a filter changed (back to page 1).
-export function tablePager(nav, rowsSelector, match) {
-  const PER_PAGE = 10;
+export function tablePager(nav, rowsSelector, match, perPage = 10) {
+  const PER_PAGE = perPage;
   let pageNo = 1;
   const arrow = (on, step, mark, label) => (on ? `<a href="#" data-step="${step}" aria-label="${label}">${mark}</a>` : `<span aria-hidden="true">${mark}</span>`);
 

@@ -83,34 +83,78 @@ final class Auth
     }
 
     /**
-     * The side of a plain admin (Settings -> Users "Admin of", option B, the user 2026-12-01): 'planner', 'mh' or 'viewer'
-     * (replaced 'scanner', 2026-12-04), null = All. The super admin and the sub admins are always All.
+     * The side of an admin (Settings -> Users "Admin of", the user 2026-12-01 and 2026-12-10): 'planner', 'mh' or 'admin',
+     * '' = not set yet, null = the super admin (everything).
      */
     public static function sideOf(int $userId, string $employeeId): ?string
     {
-        if (self::isSuperAdminId($employeeId) || in_array($userId, AppSettings::subAdmins(), true)) {
+        if (self::isSuperAdminId($employeeId)) {
             return null;
         }
 
-        return AppSettings::adminSides()[$userId] ?? null;
+        return AppSettings::adminSides()[$userId] ?? ''; // sub admins have a side too since 2026-12-10; '' = not set yet: the Dashboard only
     }
 
-    /** What each "Admin of" side may open (the user, 2026-12-04): Planner = the Plan side only, MH (2026-12-08) and Viewer = Production stock (and the Dashboard, open to all). All = every area. */
-    private const SIDE_AREAS = ['planner' => ['planner'], 'mh' => ['stock'], 'viewer' => ['stock']];
+    /**
+     * What each "Admin of" side may open (the user 2026-12-10): Planner = the Plan side, MH = Production stock with its
+     * History, Admin = every area. The Dashboard is open to all.
+     */
+    private const SIDE_AREAS = ['planner' => ['planner'], 'mh' => ['stock', 'history'], 'admin' => ['planner', 'stock', 'history']];
+    /** Non-admin roles limited inside the pages their role opens: Viewer = Stock, Loaded and Preview, no History (2026-12-10). */
+    private const ROLE_AREAS = ['viewer' => ['stock']];
 
     /**
-     * Whether the signed-in user may use an area: 'planner' (Plan pages, Approvals), 'stock' (Production stock) or 'machines'
-     * (Machine log, admins on All only). Roles are checked apart: for a non-admin, its role already decides.
+     * Whether the signed-in user may use an area: 'planner' (Plan pages), 'stock' (Production stock, Loaded, Preview),
+     * 'history' (Stock History). Roles are checked apart (requireRole).
      */
     public static function inArea(string $area): bool
     {
         $user = self::user();
         if ($user === null || $user['role'] !== 'admin') {
-            return true;
+            return !isset(self::ROLE_AREAS[$user['role'] ?? '']) || in_array($area, self::ROLE_AREAS[$user['role']], true);
         }
         $side = self::sideOf((int) $user['id'], (string) $user['employee_id']);
 
         return $side === null || in_array($area, self::SIDE_AREAS[$side] ?? [], true);
+    }
+
+    /**
+     * What an admin may decide (the user 2026-12-10): '4m' = approve 4M runs (sub admin of Planner), 'overall' = approve
+     * Masterlist requests, add any user, and Alerts (sub admin of Admin), 'users' = Settings -> Users (sub admin
+     * of Admin: any user; Admin of MH: MH, Logistics and Admin of MH). The super admin may all.
+     */
+    public static function may(string $power): bool
+    {
+        if (self::isSuperAdmin()) {
+            return true;
+        }
+        $user = self::user();
+        if ($user === null || $user['role'] !== 'admin') {
+            return false;
+        }
+        $side = self::sideOf((int) $user['id'], (string) $user['employee_id']);
+        $sub = self::isSubAdmin();
+
+        return match ($power) {
+            '4m'      => $sub && $side === 'planner',
+            'overall' => $sub && $side === 'admin',
+            'users'   => ($sub && $side === 'admin') || $side === 'mh',
+            default   => false,
+        };
+    }
+    /** The role under the name in the badge menu (the user 2026-12-10): "Admin of Planner · Sub admin", "Admin of MH", "Viewer"... */
+    public static function roleLabel(): string
+    {
+        $user = self::user();
+        if ($user === null || $user['role'] !== 'admin') {
+            return User::ROLE_NAMES[$user['role'] ?? ''] ?? '';
+        }
+        if (self::isSuperAdmin()) {
+            return 'Super admin';
+        }
+        $side = self::sideOf((int) $user['id'], (string) $user['employee_id']);
+
+        return ($side ? 'Admin of ' . ['planner' => 'Planner', 'mh' => 'MH', 'admin' => 'Admin'][$side] : 'Admin') . (self::isSubAdmin() ? ' · Sub admin' : '');
     }
 
     /** 403 page unless inArea($area). */

@@ -46,9 +46,9 @@ final class PlanExcel
     /** @var list<array{0:int,1:int}> red rings: the NAME row and column of a circled run (the Circle button, the user 2026-12-03) */
     private array $rings = [];
     private const LEGEND_PX = 396; // the legend's 297 pt in pixels
-    private const PLANNED_PX = 343; // one PLANNED BY box with its number: 4 of them fill 5 machine columns (wider, the user 2026-12-08)
+    private const PLANNED_PX = 412; // one PLANNED BY box with its number: 4 of them fill 6 machine columns, S to X (wider again, the user 2026-12-10; was 5 columns from 2026-12-08)
     private int $plannedRow = 0;
-    /** @var list<array{0:int,1:int,2:int,3:int,4:list<string>,5:int,6:?string,7:string}> PLANNED BY boxes: left and top px from column S of $plannedRow, width, height, text lines, pt, fill, color */
+    /** @var list<array{0:int,1:int,2:int,3:int,4:list<string>,5:int,6:?string,7:string,8:bool}> PLANNED BY boxes: left and top px from column S of $plannedRow, width, height, text lines, pt, fill, color, list (left-aligned) */
     private array $boxes = [];
 
     public static function build(array $sheet): string
@@ -202,17 +202,17 @@ final class PlanExcel
         $half = 3;
         $this->plannedRow = $row;
         $high = intdiv(self::LEGEND_PX, max(1, (int) ceil((count($sheet['lines']) + 1) / 4)));
-        $this->boxes[] = [0, 0, self::PLANNED_PX, $high, ['PLANNED BY'], 28, 'D9D9D9', '000000'];
+        $this->boxes[] = [0, 0, self::PLANNED_PX, $high, ['PLANNED BY'], 28, 'D9D9D9', '000000', false];
         foreach (array_values($sheet['lines']) as $i => $l) {
             $left = (($i + 1) % 4) * self::PLANNED_PX;
             $top = intdiv($i + 1, 4) * $high;
             $names = array_map(self::shortName(...), array_values($l['editors'] ?? []));
-            $this->boxes[] = [$left, $top, 64, $high, [(string) $l['number']], 36, null, '000000'];
-            $this->boxes[] = [$left + 64, $top, self::PLANNED_PX - 64, $high, $names ?: ['—'], self::namesSize($names, $high), null, $names ? '000000' : '999999'];
+            $this->boxes[] = [$left, $top, 64, $high, [(string) $l['number']], 36, null, '000000', false];
+            $this->boxes[] = [$left + 64, $top, self::PLANNED_PX - 64, $high, $names ?: ['—'], self::namesSize($names, $high), null, $names ? '000000' : '999999', count($names) > 1]; // two or more names: a left-aligned list, one name: centered (the user 2026-12-10)
         }
-        $last = max($last, 23);
+        $last = max($last, 24);
         $spots = $inLine ? [[3, 4]] : [];
-        $spots[] = [24, max(0, 2 + $sheet['cols'] - 23)]; // the "Under Line 7" notes: right of the planner list
+        $spots[] = [25, max(0, 2 + $sheet['cols'] - 24)]; // the "Under Line 7" notes: right of the planner list
         foreach ($spots as [$from, $free]) {
             $fit = array_splice($bottom, 0, intdiv($free, 3));
             foreach ($fit as $k => $text) {
@@ -348,7 +348,7 @@ final class PlanExcel
                     is_float($value) => (string) (floor($value) === $value ? (int) $value : $value),
                     default => (string) $value,
                 };
-                $class = $style === null ? 'xl-empty' : 's' . $style . ($shrinks[$style] ? ' xl-shrink' : '');
+                $class = ($style === null ? 'xl-empty' : 's' . $style . ($shrinks[$style] ? ' xl-shrink' : '')) . ($c <= 2 ? ' xl-freeze' : ''); // A (LINE) and B (labels) stay in view on a side scroll, like Excel's Freeze Panes (2026-12-10)
                 $html .= '<td class="' . $class . '"' . $attr . '>' . nl2br(htmlspecialchars($text, ENT_QUOTES, 'UTF-8'), false) . '</td>';
             }
             $html .= '</tr>';
@@ -366,8 +366,8 @@ final class PlanExcel
             $marks .= '<span class="xl-ring" style="left:' . ($x[$col] + 4) . 'px;top:' . ($y[$row] + 2) . 'px;width:' . (275 - 8) . 'px;height:' . ($bottom - $y[$row] - 4) . 'px" aria-label="Circled"></span>';
         }
 
-        foreach ($this->boxes as [$bx, $by, $w, $h, $lines, $size, $fill, $color]) {
-            $marks .= '<span class="xl-box" style="left:' . ($x[19] + $bx) . 'px;top:' . ($y[$this->plannedRow] + $by) . 'px;width:' . ($w + 2) . 'px;height:' . ($h + 2) . 'px;font-size:' . $size . 'pt;color:#' . $color . ($fill ? ';background:#' . $fill : '') . '">'
+        foreach ($this->boxes as [$bx, $by, $w, $h, $lines, $size, $fill, $color, $list]) {
+            $marks .= '<span class="xl-box' . ($list ? ' is-list' : '') . '" style="left:' . ($x[19] + $bx) . 'px;top:' . ($y[$this->plannedRow] + $by) . 'px;width:' . ($w + 2) . 'px;height:' . ($h + 2) . 'px;font-size:' . $size . 'pt;color:#' . $color . ($fill ? ';background:#' . $fill : '') . '">'
                 . implode('', array_map(fn (string $t) => '<span>' . htmlspecialchars($t, ENT_QUOTES, 'UTF-8') . '</span>', $lines)) . '</span>';
         }
 
@@ -411,9 +411,9 @@ final class PlanExcel
                 . '</xdr:sp><xdr:clientData/></xdr:twoCellAnchor>';
         }
         $rowPx = intdiv(self::LEGEND_PX, 6); // the legend's 6 rows are equally high
-        foreach ($this->boxes as $k => [$bx, $by, $w, $h, $lines, $size, $fill, $color]) {
+        foreach ($this->boxes as $k => [$bx, $by, $w, $h, $lines, $size, $fill, $color, $list]) {
             $id = count($this->stars) + count($this->circles) + count($this->rings) + $k + 2;
-            $text = implode('', array_map(fn (string $t) => '<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="' . $size * 100 . '" b="1"><a:solidFill><a:srgbClr val="' . $color . '"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>' . self::x($t) . '</a:t></a:r></a:p>', $lines));
+            $text = implode('', array_map(fn (string $t) => '<a:p><a:pPr algn="' . ($list ? 'l' : 'ctr') . '"/><a:r><a:rPr lang="en-US" sz="' . $size * 100 . '" b="1"><a:solidFill><a:srgbClr val="' . $color . '"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>' . self::x($t) . '</a:t></a:r></a:p>', $lines));
             $shapes .= '<xdr:oneCellAnchor><xdr:from><xdr:col>' . (18 + intdiv($bx, 275)) . '</xdr:col><xdr:colOff>' . ($bx % 275) * $emu . '</xdr:colOff><xdr:row>' . ($this->plannedRow - 1 + intdiv($by, $rowPx)) . '</xdr:row><xdr:rowOff>' . ($by % $rowPx) * $emu . '</xdr:rowOff></xdr:from><xdr:ext cx="' . $w * $emu . '" cy="' . $h * $emu . '"/>'
                 . '<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="' . $id . '" name="Planned by ' . ($k + 1) . '"/><xdr:cNvSpPr/></xdr:nvSpPr>'
                 . '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' . $w * $emu . '" cy="' . $h * $emu . '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' . ($fill ? '<a:solidFill><a:srgbClr val="' . $fill . '"/></a:solidFill>' : '<a:noFill/>') . '<a:ln w="19050"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></xdr:spPr>'
@@ -498,7 +498,7 @@ final class PlanExcel
     private static function namesSize(array $names, int $height): int
     {
         foreach ([26, 22, 20, 18, 16, 14, 12] as $size) {
-            $perLine = max(1, (int) floor(263 / (0.66 * $size * 4 / 3))); // bold Arial is about 0.66 em wide; 263 = 279 less the padding
+            $perLine = max(1, (int) floor((self::PLANNED_PX - 64 - 16) / (0.66 * $size * 4 / 3))); // bold Arial is about 0.66 em wide; the name box less its padding
             $lines = array_sum(array_map(fn (string $n) => count(explode("\n", wordwrap($n, $perLine, "\n", true))), $names));
             if ($lines * $size * 4 / 3 * 1.17 <= $height - 8) {
                 return $size;

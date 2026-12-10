@@ -7,7 +7,8 @@ The material in the molding area now, and what moved there in a shift (option A3
 
 ## Who
 No "Dashboard" link in the header on the Stock pages: the rail has Board (`views/layouts/app.php`, like the Plan pages).
-Who (2026-12-04): every admin except an Admin of Planner (super, sub, All, MH, Viewer), and MH users: "Production stock" in the initials badge menu (`requireRole('admin', 'mh')` + `requireArea('stock')`). Planner, Logistics, the old scanner account and an Admin of Planner get 403.
+Who (2026-12-04, redone 2026-12-10): the super admin, admins of MH and of Admin, MH users, the scanner accounts (the same as MH: "MH == scanner", the user 2026-12-10) and Viewer users: "Production stock" in the initials badge menu and the Stock rail on the Dashboard (`requireRole('admin', 'mh', 'scanner', 'viewer')` + `requireArea('stock')`). Planner, Logistics, Admins of Planner and admins with no side get 403. A Viewer (role) has Dashboard, Preview, Stock and Loaded only: no History (`requireArea('history')` on `/stock/history` and its Excel, the rail item hidden); its Preview shows a plan only once a Planner admin verified it (the warning otherwise), past verified plans included.
+- Users (2026-12-10): an Admin of MH gets a "Users" item on the Stock rail (`/stock/users`, see `settings.md`).
 
 ## Source (`StockService::pools`, `movements`; SELECT only)
 - `molding_resin.molding_movements` is the molding area's ledger, written by the TC22 scanner: TRANSFER_IN (a sack out of Logistics, in Molding), MIX_OUT (virgin sacks taken into a mix), MIX_IN (the mixed sticker registered), LOAD (into a machine, `machine_code`). `balance_after` is a running balance per `resin_id` + `form` (V / M / R).
