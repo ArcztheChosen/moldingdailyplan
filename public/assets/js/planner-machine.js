@@ -6,6 +6,7 @@ const LINE_KEY = 'plan_board_plan_line'; // the open line, remembered in this br
 const root = document.querySelector('#machine');
 const $ = (id) => document.getElementById(id);
 let code = root.dataset.code; // the picked machine, '' = none yet
+try { if (!code) code = JSON.parse(localStorage.getItem('plan_board_plan_draft') ?? 'null')?.code ?? ''; } catch { /* none */ } // a kept unfinished run opens its machine (2026-12-10)
 let data = null;
 let machine = null;
 let siblings = [];
@@ -39,6 +40,46 @@ function showError(text) {
   $('plan_error').hidden = text === '';
 }
 
+// No Cavity / PW / RW: a link that opens that part (+ mold) in the Masterlist, ready to edit (the user 2026-12-10). A run
+// being added is kept (keepDraft) and comes back the next time the Plan opens, e.g. from the sidebar: "makikita nila yung unfinish".
+const DRAFT_KEY = 'plan_board_plan_draft';
+function masterlistHref(code, mold) {
+  const q = new URLSearchParams({ q: code, from: 'plan' });
+  if (mold) q.set('mold', mold);
+  return `${root.dataset.masterlistUrl}?${q}`;
+}
+function keepDraft() {
+  if (!part || !code) return;
+  const draft = { code, part: part.code, extra: part.extra ?? null, mold: $('mold').value, target: $('target').value,
+    kls: $('kls').dataset.auto !== undefined ? '' : $('kls').value, status: $('status').value, priority: $('priority').value,
+    critical: $('critical').critical(), circled: $('circled').circled() };
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* not kept, still works */ }
+}
+function noWeights(code, mold, tag, parent, draft) {
+  const box = el(tag, 'part-unreg text-xs', '⚠ No Cavity / PW / RW in the Masterlist · Mats cannot be computed · ', parent);
+  const a = el('a', 'part-fix', 'Fill them in the Masterlist', box);
+  a.href = masterlistHref(code, mold);
+  if (draft) a.addEventListener('click', keepDraft);
+  box.append(' or type Mats by hand');
+}
+// The kept run, back in the add form of its machine (once): the part is read again, so new Cavity / PW / RW count.
+async function restoreDraft() {
+  let draft = null;
+  try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'); localStorage.removeItem(DRAFT_KEY); } catch { return; }
+  if (!draft || draft.code !== code || !machine || data?.read_only) return;
+  const { data: res } = await call(`${root.dataset.partsUrl}?q=${encodeURIComponent(draft.part)}&machine=${encodeURIComponent(code)}`);
+  const p = res?.parts?.find((x) => x.code === draft.part && (x.extra ?? null) === draft.extra);
+  if (!p) return;
+  for (const id of ['mold', 'target', 'kls']) $(id).value = draft[id] ?? '';
+  fillStatus($('status'), draft.status ?? '');
+  fillPriority($('priority'), draft.priority ?? '');
+  criticalButton($('critical'), $('status'), draft.critical);
+  circleButton($('circled'), draft.circled);
+  setPart(p);
+  fillMats();
+  $('form_title').textContent = 'Your unfinished run';
+}
+
 function setPart(p) {
   const wasLocked = part?.registered === false;
   part = p;
@@ -52,8 +93,8 @@ function setPart(p) {
     }
   }
   // No Cavity / PW / RW in the Masterlist: said the moment the part is picked (the user, 2026-12-09), Mats is typed by hand
-  if (p && !p.weights) askRemove('No Cavity / PW / RW', `${p.code} has no Cavity, PW or RW in the Masterlist, so Mats cannot be computed. Fill them on Plan → Masterlist, or type Mats by hand.`, 'OK', null, false); // the iPhone-style notice, the moment it is picked (the user, 2026-12-09)
-  if (p && !p.weights) el('dd', 'part-unreg text-xs', '⚠ No Cavity / PW / RW in the Masterlist · Mats cannot be computed · fill them on Plan → Masterlist, or type Mats by hand', chosen);
+  if (p && !p.weights) askRemove('No Cavity / PW / RW', `${p.code} has no Cavity, PW or RW in the Masterlist, so Mats cannot be computed. Fill them in the Masterlist now, or type Mats by hand.`, 'Open Masterlist', 'Later', false).then((go) => { if (go) { keepDraft(); location.href = masterlistHref(p.code, $('mold').value.trim()); } }); // the iPhone-style notice, the moment it is picked (the user, 2026-12-09)
+  if (p && !p.weights) noWeights(p.code, '', 'dd', chosen, true);
   // A part not registered for this machine gets 4M picked for it, but the planner may still choose another status (the
   // user, 2026-11-26; was locked to 4M since 2026-11-19); another part clears it again.
   if (p?.registered === false) {
@@ -378,7 +419,7 @@ function renderEdit(parent, item) {
   note.hidden = true;
   for (const key of ['target', 'mold']) inputs[key].addEventListener('input', () => autoMats(inputs.target, inputs.kls, inputs.mold, item.part_code ? item.weights : undefined, note));
   if (item.part_code) autoMats(inputs.target, inputs.kls, inputs.mold, item.weights, note); // the formula (or why not) from the start
-  if (item.part_code && !item.weights) el('p', 'part-unreg text-xs', '⚠ No Cavity / PW / RW in the Masterlist · Mats cannot be computed · fill them on Plan → Masterlist, or type Mats by hand', form);
+  if (item.part_code && !item.weights) noWeights(item.part_code, item.mold, 'p', form);
   const pair = el('div', 'status-row', undefined, form); // status wide, priority narrow, side by side (the user, 2026-11-20)
   const left = el('div', undefined, undefined, pair);
   const right = el('div', undefined, undefined, pair);
@@ -629,7 +670,7 @@ $('machine_form').addEventListener('submit',async (event) => {
   }
 });
 
-load().then(beat);
+load().then(restoreDraft).then(beat);
 
 // "I am on this line / machine" every 20 s while the page is in front (option C, the user 2026-11-23); the answer redraws
 // the initials and the last edit. shortcut: leaving sends nothing, the initials go after 60 s (PlannerActivity::FRESH_SECONDS).

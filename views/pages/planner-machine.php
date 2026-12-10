@@ -43,6 +43,7 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
          data-plan-url="<?= e(url('planner')) ?>"
          data-url="<?= e(url('planner/data')) ?>"
          data-parts-url="<?= e(url('planner/parts')) ?>"
+         data-masterlist-url="<?= e(url('planner/masterlist')) ?>"
          data-item-url="<?= e(url('planner/item')) ?>"
          data-update-url="<?= e(url('planner/item/update')) ?>"
          data-remove-url="<?= e(url('planner/item/remove')) ?>"

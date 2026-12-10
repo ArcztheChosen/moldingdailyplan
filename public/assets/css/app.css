@@ -837,6 +837,7 @@ a.line-tab { text-decoration: none; }
 .part-tag.is-reg { color: var(--success); }
 .part-tag.is-unreg { color: var(--warning); }
 .part-unreg { grid-column: 1 / -1; margin: 0.25rem 0 0; color: var(--warning); font-weight: 600; } /* under the chosen part: 4M (2026-11-19) */
+.part-fix { color: var(--brand); text-decoration: underline; } /* No Cavity / PW / RW -> that row in the Masterlist (2026-12-10) */
 .part-result:hover { background: var(--accent); }
 .plan-error { color: var(--danger); }
 .part-chosen { display: grid; grid-template-columns: auto 1fr; gap: 0.125rem 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--muted); }

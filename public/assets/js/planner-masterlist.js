@@ -141,6 +141,16 @@ if (form.dataset.typed) {
 }
 if (search.value) filter();
 
+// Opened from the Plan (a part with no Cavity / PW / RW, 2026-12-10): ?mold= picks that mold's row (or starts it as a new
+// part + mold). No way back on purpose: the Plan in the sidebar brings the unfinished run back (the user 2026-12-10).
+const params = new URLSearchParams(location.search);
+if (params.get('from') === 'plan' && !form.dataset.typed && search.value) {
+  const mold = params.get('mold') ?? '';
+  const shown = rows.filter((tr) => !tr.hidden);
+  const hit = shown.find((tr) => mold !== '' && JSON.parse(tr.dataset.row).mold === mold) ?? (shown.length === 1 && mold === '' ? shown[0] : null);
+  if (hit) { pick(hit); hit.scrollIntoView({ block: 'nearest' }); form.elements.cavity.focus(); }
+  else if (!shown.length || mold !== '') fill({ part_code: search.value, mold }, 'New part + mold');
+}
 // The splitter between the table and the edit panel (the user 2026-12-01): drag it (or arrow keys) to size the panel;
 // double-click puts it back. The width is remembered in this browser.
 const split = document.querySelector('#ml_split');
