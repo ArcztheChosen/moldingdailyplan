@@ -34,6 +34,7 @@
 [hidden] { display: none !important; }
 body {
   margin: 0;
+  min-height: 100vh;
   min-height: 100dvh;
   background: var(--background);
   color: var(--foreground);
@@ -254,6 +255,7 @@ a.btn { text-decoration: none; }
   justify-content: center;
   width: 100%;
   max-width: 25rem;
+  min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
   padding: 3rem 1rem;
@@ -1247,7 +1249,7 @@ a.line-tab { text-decoration: none; }
 /* No page scroll on the machine page (the user 2026-11-28, like Teams): the page fits the window and each panel scrolls
    on its own. Only from 900px; a phone keeps the normal page scroll. */
 @media (min-width: 900px) {
-  .app-body:has(#machine.teams) { height: 100dvh; overflow: hidden; }
+  .app-body:has(#machine.teams) { height: 100vh; height: 100dvh; overflow: hidden; } /* 100vh first: a browser without dvh (older Chrome / Edge) kept the page as tall as its content, so the rail grew and the circle went far down (2026-12-10) */
   .app-body:has(#machine.teams) > .container { min-height: 0; padding-top: 1rem; padding-bottom: 0.75rem; }
   .app-body:has(#machine.teams) .page-content { min-height: 0; display: flex; flex-direction: column; }
   .app-body:has(#machine.teams) .app-footer { padding-top: 0.5rem; }
@@ -1257,7 +1259,7 @@ a.line-tab { text-decoration: none; }
 }
 @media (min-width: 900px) and (max-width: 1279px) {
   #machine.teams { grid-template-rows: minmax(0, auto) minmax(0, 1fr); }
-  .teams-mid { max-height: 55dvh; }
+  .teams-mid { max-height: 55vh; max-height: 55dvh; }
 }
 .teams-rail, .teams-list, .teams-main, .teams-side, .teams .status-list, .teams .part-results { scrollbar-width: none; }
 .teams-rail::-webkit-scrollbar, .teams-list::-webkit-scrollbar, .teams-main::-webkit-scrollbar, .teams-side::-webkit-scrollbar, .teams .status-list::-webkit-scrollbar, .teams .part-results::-webkit-scrollbar { display: none; } /* every scroll area of the machine page scrolls without a visible bar (the user 2026-11-28) */
@@ -1270,7 +1272,7 @@ a.line-tab { text-decoration: none; }
 /* From 900px the Dashboard fits the window like the Plan page: the rail stands still at full height and only the board
    scrolls (the user 2026-12-10: "nagagalaw kapag nag scroll"). A phone keeps the page scroll and no rail. */
 @media (min-width: 900px) {
-  .app-body:has(.rail-page) { height: 100dvh; overflow: hidden; }
+  .app-body:has(.rail-page) { height: 100vh; height: 100dvh; overflow: hidden; } /* 100vh first: a browser without dvh (older Chrome / Edge) kept the page as tall as its content, so the rail grew and the circle went far down (2026-12-10) */
   .app-body:has(.rail-page) > .container { min-height: 0; padding-top: 1rem; padding-bottom: 0.75rem; }
   .app-body:has(.rail-page) .page-content { min-height: 0; display: flex; flex-direction: column; }
   .app-body:has(.rail-page) .app-footer { padding-top: 0.5rem; }
@@ -1342,7 +1344,7 @@ button.teams-item { width: 100%; border: 0; background: none; font: inherit; tex
 /* Notes and the Sheet preview fit the window like the Plan page: the rail and every panel as tall as the window, each
    scrolling on its own (the user 2026-11-28: "bakit hindi nahaba"). From 900px; a phone keeps the page scroll. */
 @media (min-width: 900px) {
-  .app-body:has(.teams-page) { height: 100dvh; overflow: hidden; }
+  .app-body:has(.teams-page) { height: 100vh; height: 100dvh; overflow: hidden; } /* 100vh first: a browser without dvh (older Chrome / Edge) kept the page as tall as its content, so the rail grew and the circle went far down (2026-12-10) */
   .app-body:has(.teams-page) > .container { min-height: 0; padding-top: 1rem; padding-bottom: 0.75rem; }
   .app-body:has(.teams-page) .page-content { min-height: 0; display: flex; flex-direction: column; }
   .app-body:has(.teams-page) .app-footer { padding-top: 0.5rem; }
