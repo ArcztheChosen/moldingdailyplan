@@ -13,7 +13,10 @@ $now = Shift::current();
       <h1 class="page-title">Loaded into machines</h1>
       <p class="text-sm text-muted"><?= e($shift['title']) ?> · every sack the TC22 scanner loaded</p>
     </div>
+    <div class="page-actions">
       <a class="btn btn-ghost btn-sm" href="<?= e(url('stock/loaded') . (isset($_GET['date']) ? '?' . http_build_query(['date' => $shift['date'], 'key' => $shift['key']]) : '')) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a><?php // same as Production stock (the user 2026-12-04: "Stock and Loaded is same") ?>
+      <?php $xlsx = ['title' => 'Download Loaded', 'note' => 'Every sack loaded of each date, all lines.', 'action' => url('stock/loaded/excel'), 'choices' => ['name' => 'shift', 'items' => [['both', 'Day and Night', '', true], ['day', 'Day shift', '07:00 to 19:00', true], ['night', 'Night shift', '19:00 to 07:00', true]]], 'from' => $shift['date'], 'to' => $shift['date']]; require __DIR__ . '/../partials/xlsx-dialog.php'; ?>
+    </div>
   </div>
 
 <?php [$alertType, $alertMessage] = $error ? ['error', $error] : ['', '']; require __DIR__ . '/../components/alert.php'; ?>

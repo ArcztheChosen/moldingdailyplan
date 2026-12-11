@@ -1687,3 +1687,24 @@ th[aria-sort="ascending"] .th-sort::after { content: "↑"; opacity: 1; color: v
 th[aria-sort="descending"] .th-sort::after { content: "↓"; opacity: 1; color: var(--brand); }
 .th-sort:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
 .planned-by { align-self: center; }
+/* buttons side by side on the right of a page header (Loaded: Refresh + Download Excel, 2026-12-11) */
+.page-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+/* the .xlsx button: black, white on hover (the user 2026-12-11) */
+.btn-xlsx:hover { background: var(--background); color: var(--foreground); border-color: var(--input); }
+.user-filter .user-search { width: 14rem; max-width: 100%; margin-left: auto; } /* Users -> Search a name (2026-12-11) */
+.user-filter .user-search { padding-left: 2rem; background: var(--background) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 0.625rem center / 0.9375rem; } /* the magnifier in the Users search (2026-12-11) */
+.xlsx-dialog .xlsx-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; } /* the .xlsx modal (2026-12-11) */
+.xlsx-dialog .xlsx-dates label { display: grid; gap: 0.25rem; }
+.xlsx-dialog .plan-error { margin-top: 0.5rem; }
+/* the .xlsx modal opens and closes with an ease-in-out fade and lift (the user 2026-12-11) */
+.xlsx-dialog, .xlsx-dialog::backdrop { transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out, overlay 0.2s ease-in-out allow-discrete, display 0.2s ease-in-out allow-discrete; }
+.xlsx-dialog { opacity: 0; transform: translateY(0.5rem) scale(0.98); }
+.xlsx-dialog[open] { opacity: 1; transform: none; }
+.xlsx-dialog::backdrop { opacity: 0; }
+.xlsx-dialog[open]::backdrop { opacity: 1; }
+@starting-style { .xlsx-dialog[open] { opacity: 0; transform: translateY(0.5rem) scale(0.98); } .xlsx-dialog[open]::backdrop { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .xlsx-dialog, .xlsx-dialog::backdrop { transition: none; } }
+.xlsx-dialog .xlsx-picks { display: grid; gap: 0.375rem; margin-top: 0.75rem; }
+.xlsx-dialog .xlsx-pick { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.875rem; cursor: pointer; }
+.xlsx-dialog .xlsx-pick:has(:checked) { border-color: var(--foreground); }
+.xlsx-dialog .xlsx-dates input:disabled { opacity: 0.5; }

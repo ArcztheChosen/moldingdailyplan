@@ -157,6 +157,25 @@ final class AlertMail
         return self::frame('Plan', $text, $inner);
     }
 
+    /** "LOADED MATERIAL (Day Shift) DEC 11": the shift-end Loaded email (the user 2026-12-11). */
+    public static function loadedSubject(array $shift): string
+    {
+        return 'LOADED MATERIAL (' . ($shift['key'] === Shift::NIGHT ? 'Night' : 'Day') . ' Shift) ' . strtoupper(date('M j', strtotime($shift['date'])));
+    }
+
+    /** The Loaded email body: how many sacks, kg and machines; the Loaded Excel of the shift is attached. */
+    public static function loadedBody(array $shift, int $sacks, float $kg, int $machines, string $file): array
+    {
+        $label = ($shift['key'] === Shift::NIGHT ? 'Night shift · 19:00 to 07:00' : 'Day shift · 07:00 to 19:00') . ' · ' . date('M j, Y', strtotime($shift['date']));
+        $sum = number_format($sacks) . ' sack' . ($sacks === 1 ? '' : 's') . ' · ' . number_format($kg, 2) . ' kg · ' . $machines . ' machine' . ($machines === 1 ? '' : 's');
+        $text = "Loaded material · $label\n$sum\n\nEvery sack loaded into the machines, all lines, is attached: $file\n";
+        $e = fn (?string $s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+        $inner = self::banner('Loaded material · ' . $label, $sum, '#eff6ff', '#0b5394')
+            . '<p style="margin:12px 0 0;font-size:14px">Every sack loaded into the machines, all lines, is attached: <b>' . $e($file) . '</b></p>';
+
+        return self::frame('Loaded', $text, $inner);
+    }
+
     /** The colored box on top: a big title and a line under it. */
     private static function banner(string $title, string $sub, string $bg, string $color): string
     {

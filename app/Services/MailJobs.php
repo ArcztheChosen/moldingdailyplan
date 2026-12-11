@@ -7,7 +7,9 @@ declare(strict_types=1);
  *  - alert: each machine that is Different from plan in the running shift (the same rule as the board's wallWrong in
  *    dashboard.js), ONCE per run + loaded sack, to the receivers of its line (Settings -> Alerts -> Alert email);
  *  - plan: the shift's plan Excel to every receiver, once the plan is Verified (at 7:00 / 19:00, or as soon as it is
- *    verified after that).
+ *    verified after that);
+ *  - loaded: the Loaded Excel of the shift that just ENDED to every receiver, at 19:00 (Day) and 7:00 (Night), skipped
+ *    when nothing was loaded (the user 2026-12-11).
  * Each one goes out once: storage/mail-sent.json keeps the sent ones (no table, the user 2026-12-10: "no need mail_log");
  * a failed one is tried again, up to 3 tries; entries older than 2 days are dropped.
  * Lab test lines are skipped. The Alert email switch turns both off.
@@ -51,7 +53,32 @@ final class MailJobs
 
         $out[] = self::plan($shift, $testTo !== null ? [$testTo] : array_column(array_filter($receivers, fn (array $r) => $r['lines'] !== []), 'email'), $dry, $testTo !== null);
 
+        // the shift before the running one has ended: its Loaded email goes out once, the first minute after it ends
+        $ended = $shift['key'] === Shift::DAY ? Shift::of(date('Y-m-d', strtotime($shift['date'] . ' -1 day')), Shift::NIGHT) : Shift::of($shift['date'], Shift::DAY);
+        $out[] = self::loaded($ended, $testTo !== null ? [$testTo] : array_column(array_filter($receivers, fn (array $r) => $r['lines'] !== []), 'email'), $dry, $testTo !== null);
+
         return $out;
+    }
+
+    /** Settings -> Alerts "Send a test Loaded" (the user 2026-12-11): the running shift's Loaded Excel so far to $to now. Null = sent. */
+    public static function testLoaded(array $to): ?string
+    {
+        $line = self::loaded(Shift::current(), $to, false, true);
+
+        return str_starts_with($line, 'SENT') ? null : $line;
+    }
+
+    /** The Loaded email of $shift (every sack loaded, all lines), not sent when nothing was loaded. */
+    private static function loaded(array $shift, array $to, bool $dry, bool $test): string
+    {
+        $rows = StockController::loadedRows($shift);
+        if ($rows === []) {
+            return 'loaded: nothing loaded in ' . $shift['label'] . ' ' . $shift['date'] . ', not sent.';
+        }
+        $file = 'Loaded ' . $shift['date'] . ' ' . $shift['label'] . '.xlsx'; // the same name as the Loaded page's download
+        [$text, $html] = AlertMail::loadedBody($shift, count($rows), array_sum(array_column($rows, 7)), count(array_unique(array_column($rows, 4))), $file);
+
+        return self::send('loaded', 'loaded|' . $shift['date'] . '|' . $shift['key'], ($test ? 'TEST · ' : '') . AlertMail::loadedSubject($shift), $to, $text, $html, fn () => [$file => StockController::loadedFile($rows)], $dry, $test);
     }
 
     /** Settings -> Alerts "Send a test plan" (the user 2026-12-11): the running shift's plan Excel to $to now, Verified or not. Null = sent. */

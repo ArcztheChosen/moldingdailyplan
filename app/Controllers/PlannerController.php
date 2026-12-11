@@ -265,10 +265,33 @@ final class PlannerController
     {
         Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
 
-        $shift = self::shift();
-        $file = PlanExcel::build(self::sheetData($shift));
+        // The Sheet preview's .xlsx modal (the user 2026-12-11): pick=now = the shift running now; pick=range&from=&to= =
+        // every Day and Night shift with runs between the dates, one sheet each ("12.09 D"), in one file. No pick = the shown shift.
+        $pick = $_GET['pick'] ?? '';
+        if ($pick === 'range') {
+            $day = fn (string $key) => is_string($_GET[$key] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET[$key]) && strtotime($_GET[$key]) ? $_GET[$key] : date('Y-m-d');
+            $to = min($day('to'), date('Y-m-d'));
+            $from = max(min($day('from'), $to), date('Y-m-d', strtotime("$to -30 days"))); // shortcut: 31 days (62 sheets) at most, a plan sheet is heavy
+            $sheets = [];
+            for ($d = $from; $d <= $to; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+                foreach ([Shift::DAY, Shift::NIGHT] as $key) {
+                    if (ScanService::plan($d, $key, false) !== []) { // a shift with no run gives no sheet
+                        $sheets[] = self::sheetData(Shift::of($d, $key)) + ['sheet_name' => date('m.d', (int) strtotime($d)) . ($key === Shift::DAY ? ' D' : ' N')];
+                    }
+                }
+            }
+            if ($sheets === []) {
+                redirect('planner/preview?signed=no_plans'); // nothing planned between the dates
+            }
+            $file = PlanExcel::buildMany($sheets);
+            $name = 'Conversion ' . ($from === $to ? $from : "$from to $to") . '.xlsx';
+        } else {
+            $shift = $pick === 'now' ? Shift::current() : self::shift();
+            $file = PlanExcel::build(self::sheetData($shift));
+            $name = 'Conversion ' . $shift['date'] . ' ' . $shift['label'] . '.xlsx';
+        }
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="Conversion ' . $shift['date'] . ' ' . $shift['label'] . '.xlsx"'); // "Conversion 2026-11-17 Day shift.xlsx" (the user's request, 2026-11-17)
+        header('Content-Disposition: attachment; filename="' . $name . '"'); // "Conversion 2026-11-17 Day shift.xlsx" (the user's request, 2026-11-17)
         header('Content-Length: ' . strlen($file));
         header('Cache-Control: no-store');
         echo $file;

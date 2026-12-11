@@ -29,6 +29,10 @@ $check(str_ends_with(AlertMail::subject('1S3B', Shift::NIGHT), 'MATERIAL MISMATC
 $check(AlertMail::planSubject(Shift::of('2026-12-11', 'day')) === 'PLAN DAY SHIFT DEC 11', 'plan subject: "PLAN DAY SHIFT DEC 11"');
 $xlsx = PlanExcel::build(['issued_by' => 'System'] + PlannerController::sheetData($shift));
 $check(str_starts_with($xlsx, "PK\x03\x04"), 'the plan Excel builds (' . strlen($xlsx) . ' bytes)');
+$check(AlertMail::loadedSubject(Shift::of('2026-12-11', 'day')) === 'LOADED MATERIAL (Day Shift) DEC 11', 'loaded subject: "LOADED MATERIAL (Day Shift) DEC 11"');
+$rows = StockController::loadedRows($shift);
+$check(count($rows) === count(StockService::loads($shift)), 'the Loaded rows of the shift: ' . count($rows));
+$check(str_starts_with(StockController::loadedFile($rows), "PK\x03\x04"), 'the Loaded Excel builds');
 
 // sent once: remember the first alert as sent (only when storage/mail-sent.json is not there yet, and removed after),
 // then the dry run must skip it and still list the others

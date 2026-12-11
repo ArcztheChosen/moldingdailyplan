@@ -16,7 +16,7 @@
     <div class="preview-zoom" role="group" aria-label="Zoom">
       <span class="text-xs text-muted" id="zoom_value" aria-live="polite"></span>
     </div>
-    <a class="btn btn-outline btn-sm" href="<?= e(url('planner/excel')) ?>" aria-label="Download .xlsx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>.xlsx</a><?php // like the Plan's Excel button: the icon says download (the user, 2026-11-25) ?>
+    <?php $cur = Shift::current(); $xlsx = ['title' => 'Download plan', 'note' => 'The plan sheet, like the Excel of the planner.', 'action' => url('planner/excel'), 'choices' => ['name' => 'pick', 'items' => [['now', 'Now', $cur['title'], false], ['range', 'Between dates', 'one sheet per shift', true]]], 'from' => date('Y-m-d', strtotime('-6 days')), 'to' => date('Y-m-d')]; require __DIR__ . '/../partials/xlsx-dialog.php'; ?><?php // like the Plan's Excel button: the icon says download (the user, 2026-11-25) ?>
   </div>
 </div>
 
@@ -28,7 +28,7 @@
 <?php if ($signoff !== null): ?>
 <aside class="card signoff" aria-labelledby="signoff_title"><?php // Verified by / Received by in the system, no time shown (the user, 2026-11-25); PlanSignoff ?>
   <h2 class="signoff-title" id="signoff_title">Sign-off</h2>
-<?php $msg = ['ok' => ['Signed.', 'success'], 'denied' => ['You cannot sign this. Settings → Users chooses who signs.', 'error'], 'not_verified' => ['The plan is verified first, then received.', 'warning'], 'not_ready' => ['Sign-off cannot be saved: the settings table is missing.', 'warning'], 'stale' => ['The shift changed in another tab. Check the sheet, then sign again.', 'warning'], 'csrf' => ['The page expired. Sign again.', 'warning'], 'off' => ['Sign-off is switched off in Settings.', 'warning'], 'sent' => ['Sent. The admins who can verify get a pop-up.', 'success'], 'unverified' => ['Your verify was cancelled.', 'success'], 'not_signed' => ['You have not verified this plan.', 'warning'], 'cancelled' => ['Send cancelled.', 'success'], 'verified' => ['The plan is already verified.', 'warning'], 'full' => ['Two admins already verified this plan.', 'warning']][$_GET['signed'] ?? ''] ?? null; ?>
+<?php $msg = ['ok' => ['Signed.', 'success'], 'no_plans' => ['No plan between those dates: nothing to download.', 'warning'], 'denied' => ['You cannot sign this. Settings → Users chooses who signs.', 'error'], 'not_verified' => ['The plan is verified first, then received.', 'warning'], 'not_ready' => ['Sign-off cannot be saved: the settings table is missing.', 'warning'], 'stale' => ['The shift changed in another tab. Check the sheet, then sign again.', 'warning'], 'csrf' => ['The page expired. Sign again.', 'warning'], 'off' => ['Sign-off is switched off in Settings.', 'warning'], 'sent' => ['Sent. The admins who can verify get a pop-up.', 'success'], 'unverified' => ['Your verify was cancelled.', 'success'], 'not_signed' => ['You have not verified this plan.', 'warning'], 'cancelled' => ['Send cancelled.', 'success'], 'verified' => ['The plan is already verified.', 'warning'], 'full' => ['Two admins already verified this plan.', 'warning']][$_GET['signed'] ?? ''] ?? null; ?>
 <?php if ($msg): ?>
   <p class="alert text-sm" data-type="<?= $msg[1] ?>" role="status"><?= e($msg[0]) ?></p>
 <?php endif; ?>

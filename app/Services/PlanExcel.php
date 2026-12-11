@@ -252,20 +252,47 @@ final class PlanExcel
 
     private function make(array $sheet): string
     {
-        $last = $this->layout($sheet);
-        $files = [
-            '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>',
-            '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-            'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' . self::x((!empty($sheet['test']) ? 'TEST ' : '') . date('m.d', (int) strtotime($sheet['ymd']))) . '" sheetId="1" r:id="rId1"/></sheets></workbook>',
-            'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
-            'xl/styles.xml' => $this->stylesXml(),
-            'xl/worksheets/sheet1.xml' => $this->sheetXml($last, $sheet['cols']),
-            // The stars are shapes on a drawing, like in the planner's sheet (every file has the legend's star).
-            'xl/worksheets/_rels/sheet1.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>',
-            'xl/drawings/drawing1.xml' => $this->drawingXml(),
-        ];
+        return $this->makeMany([$sheet]);
+    }
 
-        return self::zip($files);
+    /**
+     * Several shifts in one file, one sheet each, oldest first (the Sheet preview's .xlsx modal, the user 2026-12-11).
+     * Each sheet gets its own layout, drawing (stars, circles) and name ("12.09 D"); the styles are shared.
+     * @param list<array> $sheets PlannerController::sheetData() of each shift; 'sheet_name' names the tab
+     */
+    public static function buildMany(array $sheets): string
+    {
+        return (new self())->makeMany($sheets);
+    }
+
+    private function makeMany(array $sheets): string
+    {
+        $head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+        $rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+        $files = [];
+        $types = $list = $rels = '';
+        foreach (array_values($sheets) as $k => $sheet) {
+            $id = $k + 1;
+            [$this->cells, $this->heights, $this->merges, $this->spans, $this->stars, $this->circles, $this->rings, $this->boxes, $this->plannedRow] = [[], [], [], [], [], [], [], [], 0]; // a new sheet, the same styles
+            $last = $this->layout($sheet);
+            $xml = $this->sheetXml($last, $sheet['cols']);
+            $files["xl/worksheets/sheet$id.xml"] = $k === 0 ? $xml : str_replace(' tabSelected="1"', '', $xml); // only the first tab selected, or Excel groups them
+            // The stars are shapes on a drawing, like in the planner's sheet (every file has the legend's star).
+            $files["xl/worksheets/_rels/sheet$id.xml.rels"] = $head . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' . $rel . '/drawing" Target="../drawings/drawing' . $id . '.xml"/></Relationships>';
+            $files["xl/drawings/drawing$id.xml"] = $this->drawingXml();
+            $types .= '<Override PartName="/xl/worksheets/sheet' . $id . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing' . $id . '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+            $name = $sheet['sheet_name'] ?? ((!empty($sheet['test']) ? 'TEST ' : '') . date('m.d', (int) strtotime($sheet['ymd'])));
+            $list .= '<sheet name="' . self::x(mb_substr($name, 0, 31)) . '" sheetId="' . $id . '" r:id="rId' . $id . '"/>';
+            $rels .= '<Relationship Id="rId' . $id . '" Type="' . $rel . '/worksheet" Target="worksheets/sheet' . $id . '.xml"/>';
+        }
+
+        return self::zip([
+            '[Content_Types].xml' => $head . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' . $types . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+            '_rels/.rels' => $head . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' . $rel . '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+            'xl/workbook.xml' => $head . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' . $rel . '"><sheets>' . $list . '</sheets></workbook>',
+            'xl/_rels/workbook.xml.rels' => $head . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $rels . '<Relationship Id="rId' . (count($sheets) + 1) . '" Type="' . $rel . '/styles" Target="styles.xml"/></Relationships>',
+            'xl/styles.xml' => $this->stylesXml(), // after every layout: it holds the styles of all sheets
+        ] + $files);
     }
 
     /**

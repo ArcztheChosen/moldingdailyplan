@@ -27,7 +27,10 @@ $actionName = StockService::actionName(...);
       <h1 class="page-title">Production stock</h1>
       <p class="text-sm text-muted">Material in the molding area, in kg (virgin, recycled, mixed)</p>
     </div>
-    <a class="btn btn-ghost btn-sm" href="<?= e($link($in ? ['in' => $in, 'p' => $incoming['page'] ?? 1] : [])) ?>"><svg <?= $svg ?>><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a>
+    <div class="page-actions">
+      <a class="btn btn-ghost btn-sm" href="<?= e($link($in ? ['in' => $in, 'p' => $incoming['page'] ?? 1] : [])) ?>"><svg <?= $svg ?>><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a>
+      <?php $xlsx = ['title' => 'Download stock', 'note' => 'Stock now: the kg of each material now. In and out: what came in and went out of each material, per Day and Night shift, between the dates.', 'action' => url('stock/excel'), 'choices' => ['name' => 'sheets', 'items' => [['both', 'Both sheets', 'Stock now + In and out', true], ['moves', 'In and out only', '', true], ['now', 'Stock now only', 'no dates', false]]], 'from' => date('Y-m-d', strtotime('-6 days')), 'to' => date('Y-m-d')]; require __DIR__ . '/../partials/xlsx-dialog.php'; ?>
+    </div>
   </div>
 
 <?php [$alertType, $alertMessage] = $error ? ['error', $error] : ['', '']; require __DIR__ . '/../components/alert.php'; ?>

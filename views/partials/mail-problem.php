@@ -9,6 +9,6 @@ $svg = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" s
   <div class="alert-body">
     <strong class="alert-title">Emails are not being sent since <?= e(date('M j, H:i', (int) $mailProblem['since'])) ?></strong>
     <span class="alert-text"><?= e($mailProblem['message']) ?></span>
-    <span class="alert-text">An expired App Password? Put a new one in MAIL_PASS in .env, then press <a href="<?= e(url('settings?tab=alerts')) ?>">Send a test in Settings → Alerts</a>. This goes away once an email is sent.</span>
+    <span class="alert-text">An expired App Password? Run bin\set-mail-pass.bat on the server and type the new one, then press <a href="<?= e(url('settings?tab=alerts')) ?>">Send a test in Settings → Alerts</a>. This goes away once an email is sent.</span>
   </div>
 </div>

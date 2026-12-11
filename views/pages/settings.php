@@ -287,6 +287,7 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
     <option value="<?= e($value) ?>"><?= e($name) ?> (<?= $roleCounts[$value] ?>)</option>
 <?php endforeach; ?>
   </select>
+  <input class="input user-search" type="search" id="user_search" placeholder="Search a name" aria-label="Search the users by name"><?php // the user 2026-12-11 ?>
 </div>
 <div class="user-list<?= $super ? ' with-sub' : '' ?>">
   <div class="user-row user-head text-xs text-muted" aria-hidden="true"><span>Name</span><span>Employee ID</span><span>Role</span><span>Active</span><?= $super ? '<span>Sub admin</span><span>Admin of</span>' : '' ?></div>
@@ -471,6 +472,7 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
     <span class="email-actions">
       <button class="btn btn-outline btn-sm" type="submit" name="do" value="test" formnovalidate title="Sends a sample alert to the saved receivers">Send a test</button>
       <button class="btn btn-outline btn-sm" type="submit" name="do" value="test_plan" formnovalidate title="Sends this shift's plan Excel to the saved receivers now, even before it is Verified">Send a test plan</button>
+      <button class="btn btn-outline btn-sm" type="submit" name="do" value="test_loaded" formnovalidate title="Sends this shift's Loaded Excel so far to the saved receivers now">Send a test Loaded</button>
       <button class="btn btn-sm" type="submit">Save</button>
     </span>
   </div>
@@ -602,15 +604,24 @@ foreach ($rows as $r):
   // A switch, a role or a filter saves or shows at once (plain form posts and gets, no other script).
   for (const form of document.querySelectorAll('form[data-autosubmit]')) form.addEventListener('change', () => form.submit());
   // Users -> Show: only the rows of the picked role; kept for the tab (sessionStorage) since a row change reloads the page
+  // Search: a name, with the role picked (the user 2026-12-11); both kept for the tab since a row change reloads the page
   const roleFilter = document.querySelector('#user_role_filter');
+  const userSearch = document.querySelector('#user_search');
   const showRole = () => {
-    for (const row of document.querySelectorAll('.user-list .user-row[data-role]')) row.hidden = roleFilter.value !== '' && row.dataset.role !== roleFilter.value;
+    const words = userSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    for (const row of document.querySelectorAll('.user-list .user-row[data-role]')) {
+      const name = row.querySelector('.user-name').textContent.toLowerCase();
+      row.hidden = (roleFilter.value !== '' && row.dataset.role !== roleFilter.value) || !words.every((w) => name.includes(w));
+    }
     sessionStorage.setItem('plan_board_user_role', roleFilter.value);
+    sessionStorage.setItem('plan_board_user_search', userSearch.value);
   };
   if (roleFilter) {
     roleFilter.value = sessionStorage.getItem('plan_board_user_role') ?? '';
     if (roleFilter.selectedIndex < 0) roleFilter.value = ''; // a role with no users any more
+    userSearch.value = sessionStorage.getItem('plan_board_user_search') ?? '';
     roleFilter.addEventListener('change', showRole);
+    userSearch.addEventListener('input', showRole);
     showRole();
   }
   // Lab -> Plan + scans: "of 48 machines · 24 not scanned" from the checked lines; too many = a red note (the server caps it too)

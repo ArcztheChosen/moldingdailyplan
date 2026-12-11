@@ -45,7 +45,7 @@ moldingdailyplan/
 ├── storage/                cache/, logs/, sessions/ — contents are safe to delete; mail-sent.json = the automatic emails already sent; mail-problem.json = why they fail now (the red box) (MailJobs; deleting it may resend the running shift's alerts once); test-data.json = the ids Settings → Lab made (do NOT delete while test data exists)
 ├── scripts/                Maintenance scripts (sitemap, image compression) — none yet
 ├── tests/                  run_now_check.php, copy_day_check.php, data_edit_check.php, material_check.php, material_link_check.php, planned_by_check.php, tc22_loads_check.php (checks that change nothing; run with C:\xampp\php\php.exe tests\<name>.php, exit 0 = pass), mail_check.php, mail_jobs_check.php, ran_before_check.php
-├── bin/                    mail-jobs.php + mail-jobs.bat: the every-minute automatic emails (Task Scheduler; CLI only, outside public/)
+├── bin/                    mail-jobs.php + mail-jobs.bat: the every-minute automatic emails (Task Scheduler; CLI only, outside public/); set-mail-pass.bat + .ps1: a new App Password into MAIL_PASS of .env
 └── docs/                   CHECKLIST.md, STRUCTURE.md, DOMAIN.md, CODEMAP.md (where each route/function lives), DEPLOY.md (setting up another PC or server), MATERIAL_LINKS.md (material names to make the same as a resin name, to confirm), features/ (one spec per page), archive/ (the old CLAUDE.md)
 ```
 

@@ -36,6 +36,7 @@ Sacks whose QR still carries an old id (424–484) are not found by the Scanner:
 
 ## 6. Email (alerts, 2026-12-10)
 - `.env` needs `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USER` (the sending Google Workspace account), `MAIL_PASS` (its App Password: 2-Step Verification on, then Google Account -> Security -> App passwords), `MAIL_FROM` (empty = MAIL_USER), `MAIL_FROM_NAME`. See `.env.example`.
+- A new App Password (expired or changed): double-click `bin\set-mail-pass.bat` on that PC, type it (hidden; Google's spaces are fine), then press Send a test in Settings -> Alerts. It changes only the `MAIL_PASS` line of `.env` (added when missing) and checks it is 16 letters.
 - PHP needs the `openssl` extension (on in XAMPP's PHP 8.2) and the PC needs to reach smtp.gmail.com on port 587.
 - Test: `C:\xampp\php\php.exe tests/mail_check.php someone@example.com` -> "SENT to …", or "NOT SET UP" / "FAILED: <the server's answer>".
 - **Automatic emails** (alerts + the shift's plan Excel, 2026-12-10): run migration **045** first (the sent emails are kept in `storage/mail-sent.json`, no table; the web root never serves storage/), then add ONE Windows Task Scheduler job on the PC that is always on. In PowerShell as Administrator:

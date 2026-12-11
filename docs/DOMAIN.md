@@ -141,6 +141,7 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 - **Update notice** (the user 2026-12-11, option B): `/version` = the newest file time; the Machine Board reloads itself after 10 s, other pages ask Reload / Later (again after 5 min).
 - **Last shift** (the user 2026-12-11): under Mats, "Running · N pcs" when the part had boxes on that machine the shift before, "Planned · did not run" when it was planned there but got no box; it stays for the whole shift. Under it "Planned by" (Dashboard and Machine Board): the planners who edited that line in the shown shift (per line, not per run; no migration).
 - **Plan keeps your place** (the user 2026-12-11, option B): leaving the Plan keeps the open machine, an open Edit with what was typed, and an unfinished new run, back on the same shift. Masterlist: Cav. / PW / RW headers sort (to find wrong PW / RW). Board: a 2+ run card with nothing on any run shows one centered "Not scanned yet" (option B).
+- **Loaded email** (the user 2026-12-11): the Loaded Excel of each shift is emailed to every receiver when the shift ends (Day 19:00, Night 07:00), with a Send a test Loaded button in Settings -> Alerts. One file for all lines, like the plan; nothing loaded = no email.
 - **MH == scanner** (the user): the `scanner` role accounts are MH people; they get the same pages as the MH role (Stock rail, Production stock, Loaded, History, Preview). No account changed.
 
 ## What the planner's Excel looks like

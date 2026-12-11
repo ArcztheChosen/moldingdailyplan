@@ -189,6 +189,12 @@ final class SettingsController
             $_SESSION['settings_note'] = $error === null ? 'Test plan sent to ' . count($to) . ' receiver' . (count($to) === 1 ? '' : 's') . '.' : 'Not sent: ' . $error;
             self::back('alerts', $error === null ? 'email_note' : 'email_error');
         }
+        if (($_POST['do'] ?? '') === 'test_loaded') { // this shift's Loaded Excel so far, now (the user 2026-12-11)
+            $to = array_column(AlertMail::receivers() ?? [], 'email');
+            $error = $to === [] ? 'Add and save a receiver first.' : (Mailer::missing() ? 'Fill ' . implode(', ', Mailer::missing()) . ' in .env.' : MailJobs::testLoaded($to));
+            $_SESSION['settings_note'] = $error === null ? 'Test Loaded sent to ' . count($to) . ' receiver' . (count($to) === 1 ? '' : 's') . '.' : 'Not sent: ' . $error;
+            self::back('alerts', $error === null ? 'email_note' : 'email_error');
+        }
         $lineIds = array_map('intval', array_keys(DataBrowser::lookup('lines')));
         $error = AlertMail::saveReceivers((array) ($_POST['r'] ?? []), $lineIds, (int) Auth::user()['id']);
         if ($error === null) {
