@@ -7,6 +7,7 @@ final class AppSettings
 {
     /** name => default value, used while no row is saved (or before migration 014 is run). */
     public const DEFAULTS = [
+        'board_planned_by' => '1', // "Planned by" under Last shift on the Dashboard and Machine Board (Settings -> General, the user 2026-12-11)
         'board_card_view' => '1', // an eye on each Machine board card opens it large (replaced board_hover_zoom, 2026-11-17)
         // the admins the super admin made sub admins, as user ids "3,7" (the user, 2026-11-19); shortcut: 255 characters
         // hold about 50 ids, a column on users is the upgrade if more are ever needed

@@ -622,7 +622,7 @@ final class ScanService
         $produced = self::produced($today, $shift['key']);
         $before = self::ranBefore($today, $shift['key']);
         $plannedBefore = self::plannedBefore($today, $shift['key']);
-        $plannedBy = PlannerActivity::forShift($shift, 0)['editors']; // line name => planners who edited it this shift ("Planned by", the user 2026-12-11)
+        $plannedBy = AppSettings::on('board_planned_by') ? PlannerActivity::forShift($shift, 0)['editors'] : []; // off in Settings -> General: no row // line name => planners who edited it this shift ("Planned by", the user 2026-12-11)
         $sacks = self::sacks($today, $shift['key']);
         $scannedParts = self::scannedParts([$today]); // for 'unscanned' below
 

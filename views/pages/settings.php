@@ -89,6 +89,10 @@ $tabIcons = [
     <div class="set-label"><b><label for="board_card_view">Enlarge a card on click</label></b><span>On the Dashboard and the TV board (/board), a click on a machine opens it large. Target and Mats show only there.</span></div>
     <div class="set-control"><input class="switch" type="checkbox" role="switch" id="board_card_view" name="board_card_view" value="1"<?= $cardView ? ' checked' : '' ?>></div>
   </div>
+  <div class="set-row" id="set_planned_by">
+    <div class="set-label"><b><label for="board_planned_by">Planned by</label></b><span>On the Dashboard and the TV board (/board), the planner of the line under Last shift on each card.</span></div>
+    <div class="set-control"><input class="switch" type="checkbox" role="switch" id="board_planned_by" name="board_planned_by" value="1"<?= ($plannedBy ?? true) ? ' checked' : '' ?>></div>
+  </div>
   </div>
   <p class="set-group">Alerts</p>
   <div class="card set-card">
