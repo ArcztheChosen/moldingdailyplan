@@ -82,12 +82,45 @@ final class MailJobs
         return $out;
     }
 
-    /** Settings -> Alerts "Send a test Loaded" (the user 2026-12-11): the running shift's Loaded Excel so far to $to now. Null = sent. */
+    /** Settings -> Alerts "Send a test Loaded": the newest shift with sacks loaded (real data) to $to now. Null = sent. */
     public static function testLoaded(array $to): ?string
     {
-        $line = self::loaded(Shift::current(), $to, false, true);
+        $shift = self::newest(fn (array $s) => StockController::loadedRows($s) !== []);
+        if ($shift === null) {
+            return 'nothing loaded in the last ' . self::LOOK_BACK / 2 . ' days.';
+        }
+        $line = self::loaded($shift, $to, false, true);
 
         return str_starts_with($line, 'SENT') ? null : $line;
+    }
+
+    /** Settings -> Alerts "Send a test": the newest real "Different from plan" alert (not made up, the user 2026-12-11) to $to now. Null = sent. */
+    public static function testAlert(array $to): ?string
+    {
+        $jobs = [];
+        if (self::newest(function (array $s) use (&$jobs) { $jobs = self::alerts($s); return $jobs !== []; }) === null) {
+            return 'no "Different from plan" in the last ' . self::LOOK_BACK / 2 . ' days.';
+        }
+        $job = end($jobs);
+        [$text, $html] = AlertMail::body($job['data']);
+        $line = self::send('alert', $job['key'], 'TEST · ' . AlertMail::subject($job['data']['machine'], $job['data']['shift_key']), $to, $text, $html, [], false, true);
+
+        return str_starts_with($line, 'SENT') ? null : $line;
+    }
+
+    /** Test emails use real data (the user 2026-12-11): this many shifts back (1 week) for one that has something. */
+    private const LOOK_BACK = 14;
+
+    /** The newest shift, from the running one back LOOK_BACK shifts, for which $has is true; null = none. */
+    private static function newest(callable $has): ?array
+    {
+        for ($s = Shift::current(), $i = 0; $i < self::LOOK_BACK; $i++, $s = Shift::previous($s)) {
+            if ($has($s)) {
+                return $s;
+            }
+        }
+
+        return null;
     }
 
     /** The Loaded email of $shift (every sack loaded, all lines), not sent when nothing was loaded. */
@@ -103,10 +136,15 @@ final class MailJobs
         return self::send('loaded', 'loaded|' . $shift['date'] . '|' . $shift['key'], ($test ? 'TEST · ' : '') . AlertMail::loadedSubject($shift), $to, $text, $html, fn () => [$file => StockController::loadedFile($rows)], $dry, $test);
     }
 
-    /** Settings -> Alerts "Send a test plan" (the user 2026-12-11): the running shift's plan Excel to $to now, Verified or not. Null = sent. */
+    /** Settings -> Alerts "Send a test plan": the newest shift with a plan (real data) as its Excel to $to now, Verified or not. Null = sent. */
     public static function testPlan(array $to): ?string
     {
-        $line = self::plan(Shift::current(), $to, false, true);
+        $has = Database::connection()->prepare('SELECT 1 FROM plan_items WHERE plan_date = ? AND shift = ? AND is_draft = 0 LIMIT 1');
+        $shift = self::newest(function (array $s) use ($has) { $has->execute([$s['date'], $s['key']]); return (bool) $has->fetchColumn(); });
+        if ($shift === null) {
+            return 'no plan in the last ' . self::LOOK_BACK / 2 . ' days.';
+        }
+        $line = self::plan($shift, $to, false, true);
 
         return str_starts_with($line, 'SENT') ? null : $line;
     }

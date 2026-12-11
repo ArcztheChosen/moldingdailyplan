@@ -177,11 +177,11 @@ final class SettingsController
         }
         if (($_POST['do'] ?? '') === 'test') {
             $to = array_column(AlertMail::receivers() ?? [], 'email');
-            $error = $to === [] ? 'Add and save a receiver first.' : AlertMail::sendSample($to);
+            $error = $to === [] ? 'Add and save a receiver first.' : (Mailer::missing() ? 'Fill ' . implode(', ', Mailer::missing()) . ' in .env.' : MailJobs::testAlert($to)); // the newest real alert (2026-12-11)
             if ($to !== []) {
                 $error === null ? MailJobs::clearProblem() : MailJobs::problem($error);
             }
-            $_SESSION['settings_note'] = $error === null ? 'Sample sent to ' . count($to) . ' receiver' . (count($to) === 1 ? '' : 's') . '.' : 'Not sent: ' . $error;
+            $_SESSION['settings_note'] = $error === null ? 'Test alert sent to ' . count($to) . ' receiver' . (count($to) === 1 ? '' : 's') . '.' : 'Not sent: ' . $error;
             self::back('alerts', $error === null ? 'email_note' : 'email_error');
         }
         if (($_POST['do'] ?? '') === 'test_plan') { // this shift's plan Excel now, even before Verified (the user 2026-12-11)

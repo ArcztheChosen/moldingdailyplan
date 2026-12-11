@@ -474,9 +474,9 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
     <input class="input" type="email" id="email_new" placeholder="name@trc-ph.com" aria-label="New receiver email">
     <button class="btn btn-outline btn-sm" type="button" id="email_add">Add</button>
     <span class="email-actions">
-      <button class="btn btn-outline btn-sm" type="submit" name="do" value="test" formnovalidate title="Sends a sample alert to the saved receivers">Send a test</button>
-      <button class="btn btn-outline btn-sm" type="submit" name="do" value="test_plan" formnovalidate title="Sends this shift's plan Excel to the saved receivers now, even before it is Verified">Send a test plan</button>
-      <button class="btn btn-outline btn-sm" type="submit" name="do" value="test_loaded" formnovalidate title="Sends this shift's Loaded Excel so far to the saved receivers now">Send a test Loaded</button>
+      <button class="btn btn-outline btn-sm" type="submit" name="do" value="test" formnovalidate title="Sends the newest real Different from plan alert (up to 1 week back) to the saved receivers">Send a test</button>
+      <button class="btn btn-outline btn-sm" type="submit" name="do" value="test_plan" formnovalidate title="Sends the newest shift's plan Excel (up to 1 week back) to the saved receivers now, even before it is Verified">Send a test plan</button>
+      <button class="btn btn-outline btn-sm" type="submit" name="do" value="test_loaded" formnovalidate title="Sends the Loaded Excel of the newest shift with sacks loaded (up to 1 week back) to the saved receivers now">Send a test Loaded</button>
       <button class="btn btn-sm" type="submit">Save</button>
     </span>
   </div>
