@@ -1573,6 +1573,7 @@ a.stock-kpi:hover .stock-kpi-icon, a.stock-kpi[aria-current] .stock-kpi-icon { b
 .history-filters[hidden] { display: none; }
 .history-filters { display: flex; gap: 0.5rem; }
 .history-filters .input { flex: 1; min-width: 0; }
+.history-filters input[type="date"] { flex: none; min-width: 8.75rem; } /* the date never cut ("putol ang date", the user 2026-12-11) */
 /* The Plan + Running pair has a green border while they match (the user, 2026-12-09); the thin line between them stays gray */
 .mpair[data-same] > .mcard, .mpair[data-same] > .mrun { border-color: var(--success); }
 .mpair[data-same] > .mrun { border-top-color: var(--border); }
