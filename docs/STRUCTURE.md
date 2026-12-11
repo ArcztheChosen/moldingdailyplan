@@ -42,9 +42,10 @@ moldingdailyplan/
 ├── resources/images/       Original images before compression
 ├── resources/labels/       Printable TEST sack labels (resin-labels-test.pdf and its .html), not served by the web
 ├── database/               migrations/ (SQL files the user runs in phpMyAdmin: 000 base tables up to 042 plan_items draft, table below; 025 part_resins lives in molding_resin; each must be run before the code that reads it) and seeds/ (data dumps, e.g. molding_resin_masterlist_2026-12-01.sql: the masterlist with its PRIMARY KEY inside CREATE)
-├── storage/                cache/, logs/, sessions/ — contents are safe to delete; test-data.json = the ids Settings → Lab made (do NOT delete while test data exists)
+├── storage/                cache/, logs/, sessions/ — contents are safe to delete; mail-sent.json = the automatic emails already sent; mail-problem.json = why they fail now (the red box) (MailJobs; deleting it may resend the running shift's alerts once); test-data.json = the ids Settings → Lab made (do NOT delete while test data exists)
 ├── scripts/                Maintenance scripts (sitemap, image compression) — none yet
-├── tests/                  run_now_check.php, copy_day_check.php, data_edit_check.php, material_check.php, material_link_check.php, planned_by_check.php, tc22_loads_check.php (checks that change nothing; run with C:\xampp\php\php.exe tests\<name>.php, exit 0 = pass)
+├── tests/                  run_now_check.php, copy_day_check.php, data_edit_check.php, material_check.php, material_link_check.php, planned_by_check.php, tc22_loads_check.php (checks that change nothing; run with C:\xampp\php\php.exe tests\<name>.php, exit 0 = pass), mail_check.php, mail_jobs_check.php, ran_before_check.php
+├── bin/                    mail-jobs.php + mail-jobs.bat: the every-minute automatic emails (Task Scheduler; CLI only, outside public/)
 └── docs/                   CHECKLIST.md, STRUCTURE.md, DOMAIN.md, CODEMAP.md (where each route/function lives), DEPLOY.md (setting up another PC or server), MATERIAL_LINKS.md (material names to make the same as a resin name, to confirm), features/ (one spec per page), archive/ (the old CLAUDE.md)
 ```
 

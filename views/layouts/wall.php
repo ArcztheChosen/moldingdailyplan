@@ -33,5 +33,6 @@
 <?php if ($script): ?>
   <script type="module" src="<?= e(asset('js/' . $script . '.js')) ?>"></script>
 <?php endif; ?>
+  <script defer src="<?= e(asset('js/modules/update-notice.js')) ?>" data-version-url="<?= e(url('version')) ?>" data-board></script>
 </body>
 </html>

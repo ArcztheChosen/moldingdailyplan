@@ -23,9 +23,10 @@ final class Mailer
      * pictures the HTML shows as src="cid:KEY" (KEY => file), sent inside the email.
      * @param list<string> $to
      * @param array<string,string> $inline
+     * @param array<string,string> $attach files to attach, file name => bytes (the plan Excel, 2026-12-10)
      * @throws RuntimeException with the server's answer when a step fails (the password is never in it)
      */
-    public static function send(array $to, string $subject, string $text, ?string $html = null, array $inline = []): void
+    public static function send(array $to, string $subject, string $text, ?string $html = null, array $inline = [], array $attach = []): void
     {
         if ($missing = self::missing()) {
             throw new RuntimeException('Email is not set up: fill ' . implode(', ', $missing) . ' in .env.');
@@ -65,7 +66,7 @@ final class Mailer
                 self::expect($smtp, "RCPT TO:<$address>", 250);
             }
             self::expect($smtp, 'DATA', 354);
-            self::expect($smtp, self::message($from, $name, $to, $subject, $text, $html, $inline) . "\r\n.", 250);
+            self::expect($smtp, self::message($from, $name, $to, $subject, $text, $html, $inline, $attach) . "\r\n.", 250);
             fwrite($smtp, "QUIT\r\n");
         } finally {
             fclose($smtp);
@@ -93,9 +94,9 @@ final class Mailer
 
     /**
      * Headers + body; every part base64 (UTF-8 safe, no long lines, and no line starts with "." so no dot-stuffing).
-     * Text only; or multipart/alternative (text + HTML); or with pictures, multipart/related around it.
+     * Text only; or multipart/alternative (text + HTML); with pictures the HTML is multipart/related (HTML + pictures).
      */
-    private static function message(string $from, string $name, array $to, string $subject, string $text, ?string $html, array $inline = []): string
+    private static function message(string $from, string $name, array $to, string $subject, string $text, ?string $html, array $inline = [], array $attach = []): string
     {
         $word = fn (string $s) => '=?UTF-8?B?' . base64_encode($s) . '?=';
         $domain = substr(strrchr($from, '@') ?: '@localhost', 1);
@@ -114,18 +115,30 @@ final class Mailer
             return "Content-Type: multipart/$kind; boundary=\"$b\"\r\n\r\n--$b\r\n" . implode("\r\n--$b\r\n", $parts) . "\r\n--$b--";
         };
 
-        $body = $html === null ? $part('text/plain', $text) : $multi('alternative', [$part('text/plain', $text), $part('text/html', $html)]);
-        if ($html !== null && $inline !== []) {
-            $parts = [$body];
+        // With pictures: alternative( text, related( html, pictures ) ). The pictures belong to the HTML only; wrapped the
+        // other way round, Gmail lists them as attachments too (the user 2026-12-10: "bakit nag sesend ng image").
+        $rich = $html === null ? null : $part('text/html', $html);
+        if ($rich !== null && $inline !== []) {
+            $parts = [$rich];
             foreach ($inline as $cid => $file) {
                 $data = @file_get_contents($file);
                 if ($data === false) {
                     continue; // a missing picture: the email still goes, without it
                 }
                 $type = (getimagesize($file)['mime'] ?? '') ?: 'application/octet-stream';
-                $parts[] = "Content-Type: $type; name=\"" . basename($file) . "\"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <$cid>\r\nContent-Disposition: inline; filename=\"" . basename($file) . "\"\r\n\r\n" . $b64($data);
+                $parts[] = "Content-Type: $type\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <$cid>\r\nX-Attachment-Id: $cid\r\n\r\n" . $b64($data);
             }
-            $body = $multi('related', $parts);
+            $rich = $multi('related', $parts);
+        }
+        $body = $rich === null ? $part('text/plain', $text) : $multi('alternative', [$part('text/plain', $text), $rich]);
+        if ($attach !== []) { // mixed( the message, the files )
+            $parts = [$body];
+            foreach ($attach as $file => $bytes) {
+                $file = str_replace(["\r", "\n", '"'], '', (string) $file);
+                $type = str_ends_with(strtolower($file), '.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/octet-stream';
+                $parts[] = "Content-Type: $type; name=\"$file\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$file\"\r\n\r\n" . $b64($bytes);
+            }
+            $body = $multi('mixed', $parts);
         }
         [$type, $rest] = explode("\r\n", $body, 2);
 

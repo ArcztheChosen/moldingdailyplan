@@ -16,9 +16,11 @@ return [
     'POST /settings/approvals/decide' => [SettingsController::class, 'decideApproval'],
     'POST /settings/approvals/masterlist' => [SettingsController::class, 'decideMasterlist'], // material changes from the Masterlist (2026-12-04)
     'POST /settings/users/update' => [SettingsController::class, 'updateUser'],
+    'POST /settings/alerts/email' => [SettingsController::class, 'saveEmail'], // alert email receivers by line (2026-12-10)
     'GET /board'         => [DashboardController::class, 'publicIndex'], // public, read only (the TV)
     'GET /board/different' => [DashboardController::class, 'publicDifferent'], // public like /board (2026-12-08)
     'GET /board/data'      => [DashboardController::class, 'publicBoard'],
+    'GET /version'         => [DashboardController::class, 'version'], // public: "New update" on every page (2026-12-11)
     'GET /planner'              => [PlannerController::class, 'index'],
     'GET /planner/machine'      => [PlannerController::class, 'machine'],
     'GET /planner/notes'        => [PlannerController::class, 'notes'],

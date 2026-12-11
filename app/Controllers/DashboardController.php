@@ -28,6 +28,23 @@ final class DashboardController
         ], 'app');
     }
 
+    /**
+     * The newest change time of the app's files (public, like /board): every open page asks it each minute and shows
+     * "New update" when it changes (js/modules/update-notice.js, option B, the user 2026-12-11).
+     */
+    public static function version(): void
+    {
+        $newest = 0;
+        foreach (['app', 'views', 'routes', 'public/assets'] as $dir) {
+            $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/' . $dir, FilesystemIterator::SKIP_DOTS));
+            foreach ($files as $file) {
+                $newest = max($newest, $file->getMTime());
+            }
+        }
+        header('Cache-Control: no-store');
+        json_response(['v' => $newest]);
+    }
+
     /** The same board without login (for the TV on the floor). Read only; no user, no menu, no other page. */
     public static function publicIndex(bool $diffPage = false): void
     {

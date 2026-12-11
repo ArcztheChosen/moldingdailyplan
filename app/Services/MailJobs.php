@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * The automatic emails (the user, 2026-12-10), run every minute by bin/mail-jobs.php (Windows Task Scheduler):
+ *  - alert: each machine that is Different from plan in the running shift (the same rule as the board's wallWrong in
+ *    dashboard.js), ONCE per run + loaded sack, to the receivers of its line (Settings -> Alerts -> Alert email);
+ *  - plan: the shift's plan Excel to every receiver, once the plan is Verified (at 7:00 / 19:00, or as soon as it is
+ *    verified after that).
+ * Each one goes out once: storage/mail-sent.json keeps the sent ones (no table, the user 2026-12-10: "no need mail_log");
+ * a failed one is tried again, up to 3 tries; entries older than 2 days are dropped.
+ * Lab test lines are skipped. The Alert email switch turns both off.
+ * A failure (an expired App Password, no internet) is kept in storage/mail-problem.json and shown in Settings -> General
+ * (views/partials/mail-problem.php) until an email goes out again (the user, 2026-12-11).
+ */
+final class MailJobs
+{
+    private const TRIES = 3;
+    private const KEEP_DAYS = 2;
+
+    /**
+     * @param array{shift?:?array, dry?:bool, to?:?string} $opt shift = another shift (default the running one); dry = only
+     *        say what would be sent; to = send everything to this one address instead, and keep nothing (a test)
+     * @return list<string> what happened, one line each
+     */
+    public static function run(array $opt = []): array
+    {
+        $shift = $opt['shift'] ?? Shift::current();
+        $dry = (bool) ($opt['dry'] ?? false);
+        $testTo = $opt['to'] ?? null;
+        $out = [];
+        if ($testTo === null && !AppSettings::on('alert_email')) {
+            return ['OFF: the Alert email switch in Settings -> Alerts is off.'];
+        }
+        if (!$dry && Mailer::missing()) {
+            return [self::problem('NOT SET UP: fill ' . implode(', ', Mailer::missing()) . ' in .env.', $testTo === null)];
+        }
+        $receivers = AlertMail::receivers();
+        if ($receivers === null) {
+            return [self::problem('Run database/migrations/045_alert_email_receivers.sql first.', !$dry && $testTo === null)];
+        }
+        $lineIds = array_flip(array_map('strval', DataBrowser::lookup('lines'))); // name => id
+
+        foreach (self::alerts($shift) as $job) {
+            $to = $testTo !== null ? [$testTo] : array_column(array_filter($receivers, fn (array $r) => in_array($lineIds[$job['data']['line']] ?? 0, $r['lines'], true)), 'email');
+            $subject = AlertMail::subject($job['data']['machine'], $shift['key']);
+            [$text, $html] = AlertMail::body($job['data']);
+            $out[] = self::send('alert', $job['key'], $subject, $to, $text, $html, [], $dry, $testTo !== null);
+        }
+
+        $out[] = self::plan($shift, $testTo !== null ? [$testTo] : array_column(array_filter($receivers, fn (array $r) => $r['lines'] !== []), 'email'), $dry, $testTo !== null);
+
+        return $out;
+    }
+
+    /** Settings -> Alerts "Send a test plan" (the user 2026-12-11): the running shift's plan Excel to $to now, Verified or not. Null = sent. */
+    public static function testPlan(array $to): ?string
+    {
+        $line = self::plan(Shift::current(), $to, false, true);
+
+        return str_starts_with($line, 'SENT') ? null : $line;
+    }
+
+    /** The plan email of $shift: held until Verified, except a test (sent anyway, "TEST" in the subject, never remembered). */
+    private static function plan(array $shift, array $to, bool $dry, bool $test): string
+    {
+        $sign = PlanSignoff::forShift($shift);
+        $verified = (bool) ($sign['verified']['valid'] ?? false);
+        if (!$verified && !$test) {
+            return 'plan: ' . $shift['label'] . ' ' . $shift['date'] . ' is not Verified yet, not sent.';
+        }
+        $file = 'Conversion ' . $shift['date'] . ' ' . $shift['label'] . '.xlsx'; // the same name as the Plan's download
+        [$text, $html] = AlertMail::planBody($shift, $verified ? (string) $sign['verified']['by'] : 'nobody yet (a test)', $file);
+        $build = fn () => [$file => PlanExcel::build(['issued_by' => 'System'] + PlannerController::sheetData($shift))]; // no one is logged in here
+
+        return self::send('plan', 'plan|' . $shift['date'] . '|' . $shift['key'], ($test ? 'TEST · ' : '') . AlertMail::planSubject($shift), $to, $text, $html, $build, $dry, $test);
+    }
+
+    /**
+     * The machines Different from plan in $shift, one job per wrong run: with 2 or more runs, each run whose own last
+     * scan is not the same; with one, the machine's status "wrong" (dashboard.js wallWrong).
+     * @return list<array{key:string, data:array}>
+     */
+    public static function alerts(array $shift): array
+    {
+        $test = TestData::ofShift($shift)['lines'] ?? []; // Lab test lines: no email
+        $label = ($shift['key'] === Shift::NIGHT ? 'Night' : 'Day') . ' shift · ' . date('M j', strtotime($shift['date']));
+        $jobs = [];
+        foreach (ScanService::board($shift) as $line) {
+            if (in_array($line['name'], $test, true)) {
+                continue;
+            }
+            foreach ($line['machines'] as $m) {
+                $runs = count($m['items']) > 1
+                    ? array_filter($m['items'], fn (array $i) => !empty($i['run_scan']['why']))
+                    : ($m['status'] === 'wrong' && isset($m['items'][0]) ? [$m['items'][0] + ['run_scan' => null]] : []);
+                foreach ($runs as $i) {
+                    $scan = $i['run_scan'] ?? $m['last'] ?? [];
+                    $part = !empty($scan['part_wrong']) && !empty($scan['part'])
+                        ? $scan['part'] . (!empty($scan['mold']) && !preg_match('/^0+$/', (string) $scan['mold']) ? ' #' . $scan['mold'] : '')
+                        : ($i['code'] ?? null);
+                    $jobs[] = [
+                        'key' => implode('|', ['alert', $shift['date'], $shift['key'], $m['code'], $scan['run'] ?? 0, $scan['id'] ?? 0]),
+                        'data' => [
+                            'machine' => $m['code'], 'line' => $line['name'], 'shift' => $label, 'shift_key' => $shift['key'],
+                            'part_code' => $part, 'part_name' => $scan['part_name'] ?? $i['name'] ?? null,
+                            'plan_material' => $i['material'] ?? null, 'loaded_material' => $scan['name'] ?? 'Not linked to a material',
+                            'mh' => $scan['by'] ?? null, 'it_operator' => $i['box_by'] ?? null, 'loaded_at' => $scan['time'] ?? null,
+                        ],
+                    ];
+                }
+            }
+        }
+
+        return $jobs;
+    }
+
+    private static function problemFile(): string
+    {
+        return dirname(__DIR__, 2) . '/storage/mail-problem.json';
+    }
+
+    /** Keeps $message as the email problem (the first time it started stays) and returns it. */
+    public static function problem(string $message, bool $keep = true): string
+    {
+        if ($keep) {
+            $since = self::lastProblem()['since'] ?? time();
+            file_put_contents(self::problemFile(), json_encode(['since' => $since, 'message' => $message]), LOCK_EX);
+        }
+
+        return $message;
+    }
+
+    /** The email problem shown to the email admins, or null when the last email went out. @return ?array{since:int, message:string} */
+    public static function lastProblem(): ?array
+    {
+        $data = is_file(self::problemFile()) ? json_decode((string) file_get_contents(self::problemFile()), true) : null;
+
+        return is_array($data) && isset($data['since'], $data['message']) ? $data : null;
+    }
+
+    /** An email went out: the problem is fixed. */
+    public static function clearProblem(): void
+    {
+        if (is_file(self::problemFile())) {
+            unlink(self::problemFile());
+        }
+    }
+
+    public static function file(): string
+    {
+        return dirname(__DIR__, 2) . '/storage/mail-sent.json';
+    }
+
+    /** job_key => ['s' => sent|failed, 't' => tries, 'at' => unix time]. */
+    private static function sent(): array
+    {
+        $data = is_file(self::file()) ? json_decode((string) file_get_contents(self::file()), true) : [];
+
+        return is_array($data) ? $data : [];
+    }
+
+    /** Writes one job's result, dropping the ones older than KEEP_DAYS so the file stays small. */
+    private static function remember(string $key, bool $ok): void
+    {
+        $data = array_filter(self::sent(), fn ($v) => is_array($v) && ($v['at'] ?? 0) > time() - self::KEEP_DAYS * 86400);
+        $data[$key] = ['s' => $ok ? 'sent' : 'failed', 't' => ($data[$key]['t'] ?? 0) + 1, 'at' => time()];
+        file_put_contents(self::file(), json_encode($data, JSON_PRETTY_PRINT), LOCK_EX);
+    }
+
+    /** Sends one job unless it was sent (or failed 3 times); remembers it unless it is a test. @param callable|array $attach */
+    private static function send(string $kind, string $key, string $subject, array $to, string $text, string $html, $attach, bool $dry, bool $test): string
+    {
+        $was = $test ? [] : (self::sent()[$key] ?? []);
+        if (($was['s'] ?? '') === 'sent' || ($was['t'] ?? 0) >= self::TRIES) {
+            return "SKIP $kind \"$subject\": " . (($was['s'] ?? '') === 'sent' ? 'sent already' : 'failed ' . $was['t'] . ' times');
+        }
+        if ($to === []) {
+            return "SKIP $kind \"$subject\": no receiver for it";
+        }
+        if ($dry) {
+            return "WOULD SEND $kind \"$subject\" to " . implode(', ', $to);
+        }
+        $error = null;
+        try {
+            Mailer::send($to, $subject, $text, $html, [], is_callable($attach) ? $attach() : $attach);
+        } catch (Throwable $e) { // a mail or Excel error: remembered and tried again next minute
+            $error = mb_substr($e->getMessage(), 0, 250);
+        }
+        if (!$test) {
+            self::remember($key, $error === null);
+        }
+        if ($error === null) {
+            self::clearProblem();
+        } elseif (!$test) {
+            self::problem($error);
+        }
+
+        return ($error === null ? 'SENT' : 'FAILED') . " $kind \"$subject\" to " . implode(', ', $to) . ($error !== null ? ": $error" : '');
+    }
+}

@@ -20,22 +20,16 @@ $app = require __DIR__ . '/../app/Config/app.php';
 $when = date('M j, Y H:i');
 $sample = ($argv[2] ?? '') === '--sample' ? ($argv[3] ?? '1S3B') : null;
 if ($sample !== null) {
-    $shift = Shift::current();
-    $subject = AlertMail::subject($sample, $shift['key']);
-    [$text, $html] = AlertMail::body([
-        'machine' => strtoupper($sample), 'line' => 'Line 1', 'shift_key' => $shift['key'], 'shift' => ucfirst($shift['key']) . ' shift · ' . date('M j', strtotime($shift['date'])),
-        'part_code' => 'SAMPLE-00 #1', 'part_name' => 'SAMPLE PART', 'plan_material' => 'PP SUPOL HT940H 1001 NATURAL',
-        'loaded_material' => 'PS HI STYRON 438 NATURAL', 'mh' => 'Sample MH', 'it_operator' => 'Sample IT Operator', 'loaded_at' => $when,
-    ]);
-    $text = "SAMPLE ONLY: made-up data to see the look.\n\n" . $text;
-    $html = '<p style="font-family:Arial,sans-serif;color:#b45309"><b>SAMPLE ONLY</b>: made-up data to see the look.</p>' . $html;
+    $error = AlertMail::sendSample([$to], $sample);
+    echo $error === null ? "SENT the sample alert to $to\n" : "FAILED: $error\n";
+    exit($error === null ? 0 : 1);
 } else {
     $subject = 'Test email · ' . $app['name'];
     $text = "This is a test email from {$app['name']} ($when).\nThe alert emails will come from this address.";
     $html = '<p>This is a test email from <b>' . htmlspecialchars($app['name']) . "</b> ($when).</p><p>The alert emails will come from this address.</p>";
 }
 try {
-    Mailer::send([$to], $subject, $text, $html, $sample !== null ? AlertMail::images() : []);
+    Mailer::send([$to], $subject, $text, $html);
     echo "SENT \"$subject\" to $to\n";
 } catch (RuntimeException $e) {
     echo 'FAILED: ' . $e->getMessage() . "\n";

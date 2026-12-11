@@ -58,6 +58,12 @@ final class Shift
         return date('Y-m-d', strtotime(self::current($now)['date'] . ' +' . $aheadDays . ' days'));
     }
 
+    /** The shift before: Day -> the Night of the day before, Night -> the Day of the same date. */
+    public static function previous(array $shift): array
+    {
+        return $shift['key'] === self::NIGHT ? self::of($shift['date'], self::DAY) : self::of(date('Y-m-d', strtotime($shift['date'] . ' -1 day')), self::NIGHT);
+    }
+
     /** The same array for any shift (a past shift on the Dashboard). */
     public static function of(string $date, string $key): array
     {

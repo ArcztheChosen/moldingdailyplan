@@ -3,3 +3,6 @@ storage/cache/*
 storage/logs/*
 storage/sessions/*
 storage/test-data.json
+bin/mail-jobs.log
+storage/mail-sent.json
+storage/mail-problem.json

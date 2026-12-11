@@ -20,6 +20,7 @@ final class AppSettings
         // a closed red alert comes back while the machine is still different from plan (option B, the user 2026-12-01)
         'alert_again' => '1',
         'alert_again_min' => '30', // 15, 30 or 60
+        'alert_email' => '1', // the alert email on/off (Settings -> Alerts, the user 2026-12-10); no receivers = none sent
     ];
 
     public const ALERT_AGAIN_MINUTES = [15, 30, 60];

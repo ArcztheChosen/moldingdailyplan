@@ -25,6 +25,8 @@ final class SettingsController
         'material_decided' => ['error', 'That change was decided already.'],
         'no_material_table' => ['error', 'Could not save. Run database/migrations/041_masterlist_requests.sql first, then try again.'],
         'add_failed' => ['error', 'Not added.'],
+        'email_note' => ['success', ''], // the text is in $_SESSION['settings_note'] (Alerts -> Email)
+        'email_error' => ['error', ''],
         'no_table' => ['error', 'Could not save. Run database/migrations/015_part_approvals.sql first, then try again.'],
         'denied'  => ['error', 'Only the super admin can do that.'],
         'test_made' => ['success', 'Test data made.'],
@@ -70,6 +72,13 @@ final class SettingsController
             $alertMessage = 'Not added: ' . $_SESSION['settings_error'];
             unset($_SESSION['settings_error']);
         }
+        if (in_array($_GET['msg'] ?? '', ['email_note', 'email_error'], true)) {
+            $alertMessage = (string) ($_SESSION['settings_note'] ?? '');
+            unset($_SESSION['settings_note']);
+            if ($alertMessage === '') { // a reload: the note was shown already, so no empty toast (the user 2026-12-10)
+                $alertType = '';
+            }
+        }
 
         $data = [
             'tab'          => $tab,
@@ -108,6 +117,12 @@ final class SettingsController
             }
         } elseif ($tab === 'alerts') {
             $data += self::alertsData();
+            if (Auth::may('email')) { // the Email card: super admin and Admin of Admin (the user 2026-12-10)
+                $data['receivers'] = AlertMail::receivers();
+                $data['emailLines'] = DataBrowser::lookup('lines');
+                $data['emailOn'] = AppSettings::on('alert_email');
+                $data['emailReady'] = Mailer::missing() === [];
+            }
         } elseif ($tab === 'data') {
             $data['d'] = DataBrowser::view($_GET);
             $data['menu'] = DataBrowser::menu();
@@ -149,6 +164,37 @@ final class SettingsController
             self::back('general', 'failed'); // most likely migration 014 is not run yet
         }
         self::back('general', 'saved');
+    }
+
+    /** Alerts -> Email (super admin and Admin of Admin): the on/off switch and the receivers grid; "test" sends the sample to the saved ones. */
+    public static function saveEmail(): void
+    {
+        self::guardPost('alerts');
+        if (!Auth::may('email')) { // super admin and Admin of Admin
+            self::back('alerts', 'denied');
+        }
+        if (($_POST['do'] ?? '') === 'test') {
+            $to = array_column(AlertMail::receivers() ?? [], 'email');
+            $error = $to === [] ? 'Add and save a receiver first.' : AlertMail::sendSample($to);
+            if ($to !== []) {
+                $error === null ? MailJobs::clearProblem() : MailJobs::problem($error);
+            }
+            $_SESSION['settings_note'] = $error === null ? 'Sample sent to ' . count($to) . ' receiver' . (count($to) === 1 ? '' : 's') . '.' : 'Not sent: ' . $error;
+            self::back('alerts', $error === null ? 'email_note' : 'email_error');
+        }
+        if (($_POST['do'] ?? '') === 'test_plan') { // this shift's plan Excel now, even before Verified (the user 2026-12-11)
+            $to = array_column(AlertMail::receivers() ?? [], 'email');
+            $error = $to === [] ? 'Add and save a receiver first.' : (Mailer::missing() ? 'Fill ' . implode(', ', Mailer::missing()) . ' in .env.' : MailJobs::testPlan($to));
+            $_SESSION['settings_note'] = $error === null ? 'Test plan sent to ' . count($to) . ' receiver' . (count($to) === 1 ? '' : 's') . '.' : 'Not sent: ' . $error;
+            self::back('alerts', $error === null ? 'email_note' : 'email_error');
+        }
+        $lineIds = array_map('intval', array_keys(DataBrowser::lookup('lines')));
+        $error = AlertMail::saveReceivers((array) ($_POST['r'] ?? []), $lineIds, (int) Auth::user()['id']);
+        if ($error === null) {
+            AppSettings::set('alert_email', isset($_POST['alert_email']) ? '1' : '0', (int) Auth::user()['id']);
+        }
+        $_SESSION['settings_note'] = $error ?? 'Saved.';
+        self::back('alerts', $error === null ? 'email_note' : 'email_error');
     }
 
     /** Data: change a row of a table, or add a machine or a material (super admin only). */
@@ -400,10 +446,15 @@ final class SettingsController
             return self::TABS;
         }
 
-        return array_keys(array_filter(['users' => Auth::may('overall'), 'alerts' => Auth::may('overall'), 'approvals' => Auth::may('overall')]));
+        return array_keys(array_filter(['users' => Auth::may('overall'), 'alerts' => Auth::may('overall') || Auth::may('email'), 'approvals' => Auth::may('overall')]));
     }
 
     /** What waits in Settings -> Approvals for this admin: 4M runs (who may approve 4M) + Masterlist requests (who may decide them); the red number on Approvals and on the rail's Settings (2026-12-10). */
+    public static function mailFailing(): int
+    {
+        return Auth::isSuperAdmin() && MailJobs::lastProblem() !== null ? 1 : 0; // 1 on Settings and its General tab while the emails fail (the user 2026-12-11)
+    }
+
     public static function waiting(): int
     {
         return (Auth::may('4m') ? PartApprovals::pendingCount() : 0) + (Auth::may('overall') ? MasterlistRequests::pendingCount() : 0);

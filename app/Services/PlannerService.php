@@ -11,6 +11,8 @@ final class PlannerService
         $plan = ScanService::plan($date, $shift, !$all, $all); // the Plan page shows every run (drafts too), the Excel only the approved, saved ones
         $waiting = PartApprovals::byMachine('pending');
         $rejected = PartApprovals::byMachine('rejected');
+        $before = ScanService::ranBefore($date, $shift); // "Ran last shift" under Mats (the user, 2026-12-11)
+        $plannedBefore = ScanService::plannedBefore($date, $shift); // ... or "Planned · did not run"
         $lines = [];
         $rows = Database::connection()->query('SELECT l.name AS line, m.id, m.code FROM ' . ScanService::machinesTable() . ' m JOIN production_lines l ON l.id = m.line_id WHERE m.is_active = 1 ORDER BY l.id, m.sort_order, m.id')->fetchAll();
         foreach ($rows as $row) {
@@ -30,6 +32,8 @@ final class PlannerService
                 'critical'  => $i['critical'], // the red star: the CRITICAL status or the ★ Critical button (2026-11-25)
                 'critical_flag' => $i['critical_flag'], // the button alone (plan_items.is_critical), for the edit form
                 'circled'   => $i['circled'], // the Circle button (plan_items.is_circled, migration 038)
+                'ran_before' => $i['part_code'] === null ? null : ($before[strtoupper($row['code'])][ScanService::normPart((string) $i['part_code'])]['pcs'] ?? null),
+                'planned_before' => $i['part_code'] !== null && isset($plannedBefore[(int) $row['id']][ScanService::normPart((string) $i['part_code'])]),
                 'draft'     => $i['draft'], // copied by Copy all, not on the Board until its line is saved (migration 042)
                 // not registered for this machine: its status is always 4M (the user, 2026-11-19); null = no part
                 'registered' => $i['part_code'] === null ? null : ScanService::isApproved($row['code'], (string) $i['part_code'], $i['mold']),

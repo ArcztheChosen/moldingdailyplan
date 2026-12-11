@@ -121,7 +121,7 @@ final class Auth
     /**
      * What an admin may decide (the user 2026-12-10): '4m' = approve 4M runs (sub admin of Planner), 'overall' = approve
      * Masterlist requests, add any user, and Alerts (sub admin of Admin), 'users' = Settings -> Users (sub admin
-     * of Admin: any user; Admin of MH: MH, Logistics and Admin of MH). The super admin may all.
+     * of Admin: any user; Admin of MH: MH, Logistics and Admin of MH), 'email' = the Alert email card (Admin of Admin). The super admin may all.
      */
     public static function may(string $power): bool
     {
@@ -139,6 +139,7 @@ final class Auth
             '4m'      => $sub && $side === 'planner',
             'overall' => $sub && $side === 'admin',
             'users'   => ($sub && $side === 'admin') || $side === 'mh',
+            'email'   => $side === 'admin', // Alerts -> Alert email: Admin of Admin, sub or not (the user 2026-12-10)
             default   => false,
         };
     }

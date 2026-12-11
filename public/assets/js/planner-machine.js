@@ -7,6 +7,13 @@ const root = document.querySelector('#machine');
 const $ = (id) => document.getElementById(id);
 let code = root.dataset.code; // the picked machine, '' = none yet
 try { if (!code) code = JSON.parse(localStorage.getItem('plan_board_plan_draft') ?? 'null')?.code ?? ''; } catch { /* none */ } // a kept unfinished run opens its machine (2026-12-10)
+// Leaving the Plan (the sidebar, a link, a reload) keeps the open machine and an open Edit with what was typed; they come
+// back when the Plan opens again on the same shift (option B, the user 2026-12-11: "hindi na alam kung ano machine yung ineedit mo").
+const OPEN_KEY = 'plan_board_plan_open';
+let kept = null;
+try { kept = JSON.parse(localStorage.getItem(OPEN_KEY) ?? 'null'); localStorage.removeItem(OPEN_KEY); } catch { /* none */ }
+if (!code && kept?.code) code = kept.code;
+let editKept = kept?.edit ?? null; // {id, values}: renderEdit opens with these values once
 let data = null;
 let machine = null;
 let siblings = [];
@@ -384,6 +391,10 @@ function renderItems() {
       el('dt', 'text-xs text-muted', label, fields);
       el('dd', 'text-sm', value || '—', fields);
     }
+    if ((item.ran_before || item.planned_before) && editing !== item.id) { // "Last shift" under Mats, like the Board (the user, 2026-12-11)
+      el('dt', 'text-xs text-muted', 'Last shift', fields);
+      el('span', item.ran_before ? 'ran-chip' : 'ran-chip is-not-run', item.ran_before ? `Running · ${Number(item.ran_before).toLocaleString('en-US')} pcs` : 'Planned · did not run', el('dd', 'text-sm', undefined, fields));
+    }
     if (editing === item.id) renderEdit(text, item);
     if (data?.read_only) return; // an earlier date: seen, never changed (the user, 2026-11-19)
     const actions = el('div', 'item-actions', undefined, row);
@@ -404,6 +415,7 @@ function renderItems() {
 
 // The fields of a saved run the planner may change; the part itself stays (remove the run and add it again to change it).
 function renderEdit(parent, item) {
+  if (editKept?.id === item.id) { item = { ...item, ...editKept.values }; editKept = null; } // back from another page: what was typed
   const form = el('div', 'edit-run', undefined, parent);
   const inputs = {};
   for (const [key, label, value, max] of [['mold', 'Mold #', item.mold, 10], ['target', 'Target', item.target, 100], ['kls', 'Mats (kls)', item.kls, 50]]) {
@@ -436,6 +448,8 @@ function renderEdit(parent, item) {
   marks.setAttribute('aria-label', 'Marks');
   const critical = el('button', undefined, undefined, marks);
   const circled = el('button', undefined, undefined, marks);
+  critical.id = 'edit_critical';
+  circled.id = 'edit_circled';
   circleButton(circled, item.circled);
   criticalButton(critical, select, item.critical_flag);
   const row = el('div', 'machine-actions', undefined, form);
@@ -670,7 +684,20 @@ $('machine_form').addEventListener('submit',async (event) => {
   }
 });
 
-load().then(restoreDraft).then(beat);
+// The kept machine and Edit belong to one shift: on another shift (or a machine picked in the address) they are dropped.
+function restoreOpen() {
+  if (!kept) return;
+  if (kept.day !== data?.day && !root.dataset.code && code === kept.code) { code = ''; machine = null; render(); }
+  if (kept.day === data?.day && editKept && machine?.items.some((i) => i.id === editKept.id) && !data?.read_only) { editing = editKept.id; renderItems(); } else editKept = null;
+}
+load().then(restoreOpen).then(restoreDraft).then(beat);
+addEventListener('pagehide', () => {
+  if (!code || !data) return;
+  keepDraft(); // a new run with a part picked, not saved yet
+  const v = (id) => $(id)?.value ?? '';
+  const edit = editing && $('edit_status') ? { id: editing, values: { mold: v('edit_mold'), target: v('edit_target'), kls: v('edit_kls'), status: v('edit_status'), priority: v('edit_priority'), critical_flag: $('edit_critical').critical(), circled: $('edit_circled').circled() } } : null;
+  try { localStorage.setItem(OPEN_KEY, JSON.stringify({ code, day: data.day, edit })); } catch { /* not kept, still works */ }
+});
 
 // "I am on this line / machine" every 20 s while the page is in front (option C, the user 2026-11-23); the answer redraws
 // the initials and the last edit. shortcut: leaving sends nothing, the initials go after 60 s (PlannerActivity::FRESH_SECONDS).

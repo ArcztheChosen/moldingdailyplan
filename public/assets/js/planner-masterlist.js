@@ -187,3 +187,16 @@ split.addEventListener('dblclick', () => { body.style.removeProperty('--ml-edit'
 
 // "N missing Cavity / PW / RW" in the header: shows only those red rows (the user 2026-12-01)
 document.querySelector('#ml_gaps')?.addEventListener('click', () => { search.value = 'missing'; filter(); search.focus(); });
+
+// Sort by Cav. / PW / RW (the user 2026-12-11: many wrong 0s, mostly PW and RW): smallest first, so empty and 0 come to
+// the top; a second click turns it around, a third gives back the masterlist order.
+const tbody = document.querySelector('#ml_rows');
+const sortValue = (tr, key) => { const v = JSON.parse(tr.dataset.row)[key]; return v === null || v === '' ? -1 : Number(v); }; // empty before 0
+document.querySelectorAll('.ml-table th[data-sort]').forEach((th) => th.querySelector('button').addEventListener('click', () => {
+  const next = { none: 'ascending', ascending: 'descending', descending: 'none' }[th.getAttribute('aria-sort') ?? 'none'];
+  document.querySelectorAll('.ml-table th[data-sort]').forEach((h) => h.removeAttribute('aria-sort'));
+  if (next !== 'none') th.setAttribute('aria-sort', next);
+  const key = th.dataset.sort;
+  const order = next === 'none' ? rows : [...rows].sort((a, b) => (sortValue(a, key) - sortValue(b, key)) * (next === 'ascending' ? 1 : -1));
+  tbody.append(...order);
+}));

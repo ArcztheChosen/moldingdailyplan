@@ -32,7 +32,7 @@ require __DIR__ . '/../components/alert.php';
   </div>
   <div class="card ml-list">
     <table class="history-table ml-table">
-      <thead><tr><th>Part Code</th><th>Mold</th><th>Part Name</th><th>Material</th><th>Cav.</th><th title="Part Weight, grams per piece">PW (g)</th><th title="Runner Weight, grams per shot">RW (g)</th><th>Machines</th></tr></thead>
+      <thead><tr><th>Part Code</th><th>Mold</th><th>Part Name</th><th>Material</th><th data-sort="cavity"><button class="th-sort" type="button">Cav.</button></th><th data-sort="pw" title="Part Weight, grams per piece"><button class="th-sort" type="button">PW (g)</button></th><th data-sort="rw" title="Runner Weight, grams per shot"><button class="th-sort" type="button">RW (g)</button></th><th>Machines</th></tr></thead>
 <?php if ($requests): // new parts waiting for the super admin or a sub admin (2026-12-04): shown grayed, not editable, outside #ml_rows (the search and the edit panel skip them) ?>
       <tbody class="ml-requests">
 <?php foreach ($requests as $q): $d = (array) json_decode((string) $q['data'], true); ?>

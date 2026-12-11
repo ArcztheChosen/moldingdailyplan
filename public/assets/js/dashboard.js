@@ -104,6 +104,7 @@ const BAD_ROWS = { part: ['name', 'code'], wrong: ['material'], unknown: ['mater
 // The rows of a scan that are not the same: a wrong MOLD (the part is right) marks only the Part Code row, not the Name (2026-11-24)
 const badOf = (why, s) => (BAD_ROWS[why] ?? []).filter((k) => !(s?.mold_wrong && k === 'name'));
 // /board: a machine runs something that is not the plan. With 2 or more runs, any run whose own last scan is not the same.
+// MailJobs::alerts (PHP) uses the same rule for the alert email: change both together.
 const wallWrong = (m) => (m.items.length > 1 ? m.items.some((i) => i.run_scan?.why) : m.status === 'wrong');
 
 // /board: the Plan rows get the same ✓ / ✗ as the Running rows under them once that run was scanned (the user,
@@ -114,6 +115,20 @@ function planMarks(m, item, runs) {
   return m.last && m.status !== 'noplan' ? badOf(m.why, m.last) : null;
 }
 // A mark on the compared rows (Name, Code, Material); Mats gets a ✗ once the sacks pass its max (2026-11-26); blank otherwise.
+// "Last shift" under Mats (the user, 2026-12-11): "Running · N pcs" when this part had boxes on this machine in the shift
+// before; "Planned · did not run" when it was in that plan but no box came.
+function ranRow(fields, item, cmp, m) {
+  if (item.ran_before || item.planned_before) {
+    el('dt', 'text-xs text-muted', 'Last shift', fields);
+    el('span', item.ran_before ? 'ran-chip' : 'ran-chip is-not-run', item.ran_before ? `Running · ${Number(item.ran_before).toLocaleString('en-US')} pcs` : 'Planned · did not run', el('dd', 'text-sm', undefined, fields));
+    if (cmp) el('dd', 'run-mark', '', fields);
+  }
+  if (m?.planned_by?.length) { // "Planned by" under Last shift (the user 2026-12-11): the planners who edited this line in the shift shown (plan_line_edits; per line, not per run)
+    el('dt', 'text-xs text-muted', 'Planned by', fields);
+    el('dd', 'text-xs planned-by', m.planned_by.join(', '), fields); // small: a note, not plan data (the user 2026-12-11)
+    if (cmp) el('dd', 'run-mark', '', fields);
+  }
+}
 function markOrBlank(parent, tag, bad, key, item) {
   if (['name', 'code', 'material'].includes(key)) markRow(parent, tag, bad, key);
   else if (key === 'kls' && overMats(item)) overMark(parent, tag, item);
@@ -163,6 +178,7 @@ function renderCard(m, parent, eye = true) {
       el('dd', 'text-sm', fieldValue(item, key), fields);
       if (cmp) markOrBlank(fields, 'dd', cmp, key, item);
     }
+    ranRow(fields, item, cmp, m);
     if (items.length > 1) runChip(item, run);
   });
 
@@ -198,6 +214,7 @@ function renderCard(m, parent, eye = true) {
         if (key === 'name' && item.waiting) el('span', 'mcard-waiting', WAITING[item.waiting], dd);
         if (cmp) markOrBlank(fields, 'dd', cmp, key, item);
       }
+      ranRow(fields, item, cmp, m);
       if (shownScan(item)) runChip(item, col); // the scan state of each run, under its own column
     });
   }
@@ -513,6 +530,14 @@ function renderRunColumns(m, box, head) {
   const scans = m.items.map((i) => i.run_scan);
   box.dataset.result = scans.some((x) => x?.why) ? 'wrong' : scans.some(Boolean) ? 'ok' : 'none'; // something runs once any run was scanned
   el('span', 'mrun-time', `${m.progress.done} of ${m.progress.total} runs done`, head);
+  // Nothing yet for any run (no scan, no box, no material in the machine): one "Not scanned yet" for the whole Running part,
+  // like a one-run card (option B, the user 2026-12-11: "bakit may dalawang version"). Columns come back once a run has something.
+  if (m.items.every((i) => !i.run_scan && i.produced == null && !i.in_machine && !i.unscanned && !(i.sacks ?? []).length)) {
+    el('p', 'mrun-empty', 'Not scanned yet', box);
+    diffNote(box, []);
+    scannedBy(box, [null], m.items);
+    return;
+  }
   // Each run column is the one-run card in small, with its own labels, Sacks, Total Produced, MH and IT Operator
   // (the user, 2026-12-02: "meron ding Name, Part Code, Material, Sacks, Total Produced bawat isa"). Run 1 also takes
   // the Plan's label column, so Run 2, 3 ... stay under their own Plan columns.

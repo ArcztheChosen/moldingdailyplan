@@ -40,6 +40,9 @@ $savedMark = $alertType === 'success';
     <script>
       (() => {
         const t = document.getElementById('saved_toast');
+        const u = new URL(location.href); // drop ?msg= so a reload does not show the toast again (the user 2026-12-10)
+        u.searchParams.delete('msg');
+        history.replaceState(history.state, '', u);
         document.body.append(t);
         const hide = () => { t.classList.remove('is-open'); setTimeout(() => t.remove(), 260); };
         t.addEventListener('click', hide);
@@ -65,7 +68,7 @@ $tabIcons = [
 <div class="settings-layout">
 <nav class="settings-nav" aria-label="Settings">
 <?php foreach ($tabs as $key => $label): ?>
-  <a href="<?= e(url('settings?tab=' . $key)) ?>"<?= $tab === $key ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $tabIcons[$key] ?></svg><?= e($label) ?><?php if ($key === 'approvals' && $pendingCount > 0): ?> <span class="tab-count" aria-label="<?= $pendingCount ?> waiting"><?= $pendingCount ?></span><?php endif; ?></a>
+  <a href="<?= e(url('settings?tab=' . $key)) ?>"<?= $tab === $key ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $tabIcons[$key] ?></svg><?= e($label) ?><?php if ($key === 'approvals' && $pendingCount > 0): ?> <span class="tab-count" aria-label="<?= $pendingCount ?> waiting"><?= $pendingCount ?></span><?php elseif ($key === 'general' && SettingsController::mailFailing()): ?> <span class="tab-count" aria-label="Emails are failing">1</span><?php endif; ?></a>
 <?php endforeach; ?>
 </nav>
 <div class="settings-pane">
@@ -76,6 +79,7 @@ $tabIcons = [
 <?php if ($tab === 'general'): ?>
 <h2 class="settings-title">General</h2>
 <p class="text-sm text-muted settings-sub">How the Dashboard and the Machine board work. A change is saved at once.</p>
+<?php if ($mailProblem = MailJobs::lastProblem()) { require __DIR__ . '/../partials/mail-problem.php'; } // the automatic emails are failing: here in General, not on every page (the user 2026-12-11) ?>
 <?php // option A (the user, 2026-12-04): Teams rows, grouped under a small heading, the name and help on the left and the control on the right ?>
 <form class="settings-rows" method="post" action="<?= e(url('settings')) ?>" data-autosubmit>
   <?= csrf_field() ?>
@@ -426,6 +430,103 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
 </section>
 
 <?php elseif ($tab === 'alerts'): ?>
+<?php if (isset($emailLines)): // Email (super admin; grid C, the user 2026-12-10): receivers down, lines across, one check each ?>
+<form class="card email-card" method="post" action="<?= e(url('settings/alerts/email')) ?>" id="email_form">
+  <?= csrf_field() ?>
+  <div class="set-row">
+    <div class="set-label"><b><label for="alert_email">Alert email</label></b><span>Sent once when a machine is Different from plan, to the receivers of its line.<?= $emailReady ? '' : ' Not set up yet: the MAIL_* keys of .env are empty.' ?></span></div>
+    <div class="set-control"><input class="switch" type="checkbox" role="switch" id="alert_email" name="alert_email" value="1"<?= $emailOn ? ' checked' : '' ?>></div>
+  </div>
+<?php if ($receivers === null): ?>
+  <p class="text-sm text-muted">Run database/migrations/045_alert_email_receivers.sql first.</p>
+<?php else: ?>
+  <div class="email-scroll">
+  <table class="email-grid">
+    <thead><tr><th>Receiver</th>
+<?php foreach ($emailLines as $name): ?>
+      <th title="<?= e($name) ?>"><?= e(preg_replace('/^Line\s*/i', 'L', $name)) ?></th>
+<?php endforeach; ?>
+      <th><span class="sr-only">Remove</span></th></tr></thead>
+    <tbody id="email_rows">
+<?php foreach ($receivers as $i => $rc): ?>
+      <tr>
+        <td class="email-who"><input type="hidden" name="r[<?= $i ?>][email]" value="<?= e($rc['email']) ?>"><?= e($rc['email']) ?></td>
+<?php foreach ($emailLines as $id => $name): ?>
+        <td><input type="checkbox" name="r[<?= $i ?>][lines][]" value="<?= (int) $id ?>" aria-label="<?= e($rc['email'] . ', ' . $name) ?>"<?= in_array((int) $id, $rc['lines'], true) ? ' checked' : '' ?>></td>
+<?php endforeach; ?>
+        <td><button class="btn btn-ghost btn-sm" type="button" data-remove aria-label="Remove <?= e($rc['email']) ?>">✕</button></td>
+      </tr>
+<?php endforeach; ?>
+      <tr class="email-none"<?= $receivers ? ' hidden' : '' ?>><td colspan="<?= count($emailLines) + 2 ?>" class="text-muted">No receivers yet. Add an email below.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="email-add">
+    <input class="input" type="email" id="email_new" placeholder="name@trc-ph.com" aria-label="New receiver email">
+    <button class="btn btn-outline btn-sm" type="button" id="email_add">Add</button>
+    <span class="email-actions">
+      <button class="btn btn-outline btn-sm" type="submit" name="do" value="test" formnovalidate title="Sends a sample alert to the saved receivers">Send a test</button>
+      <button class="btn btn-outline btn-sm" type="submit" name="do" value="test_plan" formnovalidate title="Sends this shift's plan Excel to the saved receivers now, even before it is Verified">Send a test plan</button>
+      <button class="btn btn-sm" type="submit">Save</button>
+    </span>
+  </div>
+  <p class="text-xs text-muted" id="email_hint">A new receiver gets every line checked; uncheck the lines they do not need, then Save.</p>
+<?php endif; ?>
+</form>
+<script>
+(() => {
+  const rows = document.querySelector('#email_rows');
+  if (!rows) return;
+  const lines = <?= json_encode(array_map('strval', array_keys($emailLines)), JSON_HEX_TAG) ?>;
+  const names = <?= json_encode(array_values($emailLines), JSON_HEX_TAG) ?>;
+  const input = document.querySelector('#email_new');
+  const hint = document.querySelector('#email_hint');
+  const tip = hint.textContent;
+  const none = rows.querySelector('.email-none');
+  let next = rows.querySelectorAll('tr:not(.email-none)').length;
+  const add = () => {
+    const email = input.value.trim().toLowerCase();
+    const taken = [...rows.querySelectorAll('input[type=hidden]')].some((h) => h.value === email);
+    if (!input.checkValidity() || !email || taken) {
+      hint.textContent = taken ? 'That email is already in the list.' : 'Type a full email address, like name@trc-ph.com.';
+      hint.classList.add('is-error');
+      input.focus();
+      return;
+    }
+    const i = next++;
+    const tr = document.createElement('tr');
+    const who = tr.insertCell();
+    who.className = 'email-who';
+    const h = Object.assign(document.createElement('input'), { type: 'hidden', name: `r[${i}][email]`, value: email });
+    who.append(h, email);
+    lines.forEach((id, k) => {
+      const c = Object.assign(document.createElement('input'), { type: 'checkbox', name: `r[${i}][lines][]`, value: id, checked: true });
+      c.setAttribute('aria-label', `${email}, ${names[k]}`);
+      tr.insertCell().append(c);
+    });
+    const x = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-ghost btn-sm', textContent: '✕' });
+    x.dataset.remove = '';
+    x.setAttribute('aria-label', `Remove ${email}`);
+    tr.insertCell().append(x);
+    rows.insertBefore(tr, none);
+    none.hidden = true;
+    input.value = '';
+    hint.textContent = 'Added. Save to keep it.';
+    hint.classList.remove('is-error');
+  };
+  document.querySelector('#email_add').addEventListener('click', add);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  input.addEventListener('input', () => { hint.textContent = tip; hint.classList.remove('is-error'); });
+  rows.addEventListener('click', (e) => {
+    const x = e.target.closest('[data-remove]');
+    if (!x) return;
+    x.closest('tr').remove();
+    none.hidden = rows.querySelectorAll('tr:not(.email-none)').length > 0;
+    hint.textContent = 'Removed. Save to keep it.';
+  });
+})();
+</script>
+<?php endif; ?>
 <?php // Alerts (a table, the user 2026-12-08; were cards): every "not same" scan and the other alerts, Plan next to Actual. ?>
 <?php
 $link = fn (int $p) => url('settings?' . http_build_query(['tab' => 'alerts'] + $filters + ['page' => $p]));

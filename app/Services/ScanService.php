@@ -620,6 +620,9 @@ final class ScanService
         // A machine with two or more runs is OK only when EVERY run is done: the right part and the right resin (and the last scan is not wrong).
         $doneRuns = self::doneRuns($today, $shift['key']);
         $produced = self::produced($today, $shift['key']);
+        $before = self::ranBefore($today, $shift['key']);
+        $plannedBefore = self::plannedBefore($today, $shift['key']);
+        $plannedBy = PlannerActivity::forShift($shift, 0)['editors']; // line name => planners who edited it this shift ("Planned by", the user 2026-12-11)
         $sacks = self::sacks($today, $shift['key']);
         $scannedParts = self::scannedParts([$today]); // for 'unscanned' below
 
@@ -677,6 +680,7 @@ final class ScanService
                 default => 'ok',
             };
             $lines[$row['line']][] = [
+                'planned_by' => array_values(array_unique($plannedBy[$row['line']] ?? [])),
                 'code'    => $row['code'],
                 'planned' => array_map(fn (array $p) => ['id' => $p['id'], 'name' => $p['name']], $planned[$id] ?? []),
                 // What the tile detail shows, like the Excel's rows: name, code, material, target, mats (kls), plus the resin.
@@ -688,6 +692,8 @@ final class ScanService
                     // Total Produced: the boxes packed for this machine, shift and part (box_scans), null = no box yet
                     'produced' => $i['part_code'] === null ? null : ($produced[strtoupper($row['code'])][self::normPart($i['part_code'])]['pcs'] ?? null),
                     'last_box' => $i['part_code'] === null ? null : ($produced[strtoupper($row['code'])][self::normPart($i['part_code'])]['last'] ?? null),
+                    'ran_before' => $i['part_code'] === null ? null : ($before[strtoupper($row['code'])][self::normPart($i['part_code'])]['pcs'] ?? null), // pieces of the shift before, null = did not run
+                    'planned_before' => $i['part_code'] !== null && isset($plannedBefore[$id][self::normPart($i['part_code'])]), // in the plan of the shift before (with ran_before null: "Planned · did not run")
                     // who scanned the newest box (box_scans.scanned_by, a user id; shortcut: shown as "ID 13" until the user names its table)
                     'box_by' => $i['part_code'] === null ? null : ($produced[strtoupper($row['code'])][self::normPart($i['part_code'])]['by'] ?? null),
                     // boxes packed and NO material in the machine at all: "No material scanned" (option B 2026-11-25; the user 2026-12-02: a machine
@@ -812,6 +818,36 @@ final class ScanService
      * Also the time of the last box ("Last box 13:58" under the bar, the user's option A, 2026-11-24).
      * @return array<string, array<string, array{pcs:int,last:string}>> MACHINE CODE => normalized part code => pieces, last box HH:MM
      */
+    /**
+     * "Ran last shift" (the user, 2026-12-11): the boxes of the shift BEFORE, so a run whose part (same machine) was produced
+     * then shows "Ran · 1,200 pcs" under Mats on the Plan and the Board. Same shape as produced().
+     */
+    public static function ranBefore(string $date, string $shift): array
+    {
+        $before = Shift::previous(Shift::of($date, $shift));
+
+        return self::produced($before['date'], $before['key']);
+    }
+
+    /**
+     * "Planned · did not run" (the user, 2026-12-11: planned on Day, no box, planned again on Night): the parts each
+     * machine had in the plan of the shift BEFORE (saved runs, as the Board showed them). @return array<int, array<string, true>> machine id => normalized part
+     */
+    public static function plannedBefore(string $date, string $shift): array
+    {
+        $before = Shift::previous(Shift::of($date, $shift));
+        $out = [];
+        foreach (self::plan($before['date'], $before['key'], false) as $id => $items) {
+            foreach ($items as $i) {
+                if ($i['part_code'] !== null) {
+                    $out[(int) $id][self::normPart((string) $i['part_code'])] = true;
+                }
+            }
+        }
+
+        return $out;
+    }
+
     private static function produced(string $date, string $shift): array
     {
         $table = str_replace('`molding_masterlist`', '`box_scans`', self::partsTable());
