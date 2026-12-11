@@ -6,3 +6,5 @@ storage/test-data.json
 bin/mail-jobs.log
 storage/mail-sent.json
 storage/mail-problem.json
+storage/mail-tick
+storage/mail-jobs.lock

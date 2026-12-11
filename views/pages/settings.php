@@ -93,6 +93,10 @@ $tabIcons = [
     <div class="set-label"><b><label for="board_planned_by">Planned by</label></b><span>On the Dashboard and the TV board (/board), the planner of the line under Last shift on each card.</span></div>
     <div class="set-control"><input class="switch" type="checkbox" role="switch" id="board_planned_by" name="board_planned_by" value="1"<?= ($plannedBy ?? true) ? ' checked' : '' ?>></div>
   </div>
+  <div class="set-row" id="set_no_output">
+    <div class="set-label"><b><label for="board_no_output">No output yet</label></b><span>On the Dashboard and the TV board, "Running · no output yet" when the IT Operator put the part on the machine with No output and no box is packed yet. Turn it off if it shows wrong.</span></div>
+    <div class="set-control"><input class="switch" type="checkbox" role="switch" id="board_no_output" name="board_no_output" value="1"<?= ($noOutput ?? true) ? ' checked' : '' ?>></div>
+  </div>
   </div>
   <p class="set-group">Alerts</p>
   <div class="card set-card">

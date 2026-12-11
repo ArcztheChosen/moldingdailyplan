@@ -45,6 +45,22 @@ final class DashboardController
         json_response(['v' => $newest]);
     }
 
+    /**
+     * GET /mail/tick (public, like /version): every open page asks each minute, so the automatic emails go out with no
+     * Task Scheduler (the user, 2026-12-11). Answers nothing about what was sent.
+     */
+    public static function mailTick(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close(); // a slow send must not hold this user's other pages
+        }
+        ignore_user_abort(true); // a tab closed mid-send still finishes the run
+        set_time_limit(120);
+        MailJobs::tick();
+        header('Cache-Control: no-store');
+        json_response(['ok' => true]);
+    }
+
     /** The same board without login (for the TV on the floor). Read only; no user, no menu, no other page. */
     public static function publicIndex(bool $diffPage = false): void
     {

@@ -60,6 +60,9 @@ async function check() {
     else if (v !== first) show();
   } catch { /* offline: try again next minute */ }
 }
+// every open page also runs the automatic emails (GET /mail/tick, the user 2026-12-11); the server sends at most once a minute
+const mail = () => fetch(url.replace(/version$/, 'mail/tick'), { cache: 'no-store' }).catch(() => {});
 check();
-setInterval(check, EVERY);
+mail();
+setInterval(() => { check(); mail(); }, EVERY);
 })();

@@ -274,9 +274,10 @@ function renderRunning(m, parent) {
       el('dt', 'text-xs text-muted', 'Sacks', fields); el('dd', 'text-sm', '', fields); el('dd', 'run-mark', '', fields);
       produced(fields, item);
     } else {
+
       el('p', 'mrun-empty', m.status === 'noplan' ? '' : 'Not scanned yet', box); // no "Nothing to scan" text (the user, 2026-11-19)
-      // boxes can be packed before the MH scans here: show the count anyway (the user, 2026-11-24)
-      if (item?.produced != null) produced(el('dl', 'item-fields mrun-fields', undefined, box), item);
+      // boxes can be packed before the MH scans here: show the count anyway (the user, 2026-11-24); a part running with no box yet too
+      if (item?.produced != null || item?.no_output) produced(el('dl', 'item-fields mrun-fields', undefined, box), item);
     }
     if (m.status !== 'noplan') { diffNote(box, []); scannedBy(box, [null], m.items); }
     return;
@@ -447,12 +448,18 @@ function sackList(parent, m) {
 function produced(fields, item) {
   el('dt', 'text-xs text-muted', 'Total Produced', fields);
   if (item?.produced == null) { // no box yet: an empty value and the hourglass in the mark column
-    el('dd', 'text-sm prod-row', '', fields);
+    const dd = el('dd', 'text-sm prod-row', '', fields);
+    if (item?.no_output) noOutputChip(dd, item);
     hourglass(fields, 'dd');
     return;
   }
   producedValue(el('dd', 'text-sm prod-row', undefined, fields), item);
   el('dd', 'run-mark', '', fields);
+}
+// Running with no box yet (machine_item_history.is_no_output, the user 2026-12-11): the first box of the part takes long.
+function noOutputChip(parent, item) {
+  const chip = el('span', 'ran-chip no-output', 'Running · no output yet', parent);
+  chip.title = `On the machine since ${String(item.no_output).slice(11, 16)}; no box packed yet`;
 }
 // The Target in pieces (the user, 2026-11-24): "25 000 / CONT" = 25,000 then continue past it; "25 000 / 100 000" =
 // at least 25,000, up to 100,000; one number = that target. null for kilos or no number.
@@ -532,7 +539,7 @@ function renderRunColumns(m, box, head) {
   el('span', 'mrun-time', `${m.progress.done} of ${m.progress.total} runs done`, head);
   // Nothing yet for any run (no scan, no box, no material in the machine): one "Not scanned yet" for the whole Running part,
   // like a one-run card (option B, the user 2026-12-11: "bakit may dalawang version"). Columns come back once a run has something.
-  if (m.items.every((i) => !i.run_scan && i.produced == null && !i.in_machine && !i.unscanned && !(i.sacks ?? []).length)) {
+  if (m.items.every((i) => !i.run_scan && i.produced == null && !i.no_output && !i.in_machine && !i.unscanned && !(i.sacks ?? []).length)) {
     el('p', 'mrun-empty', 'Not scanned yet', box);
     diffNote(box, []);
     scannedBy(box, [null], m.items);
@@ -573,7 +580,7 @@ function renderRunColumns(m, box, head) {
     if (loaded(item.sacks).length) sacksRow(fields, item, s, { code: m.code, run: `Run ${index + 1}` });
     else if (loaded(machineSacks).length) sacksRow(fields, { sacks: machineSacks }, s, { code: m.code, run: `Run ${index + 1}` }); // the machine's sacks of this shift, loaded for another run
     else sacksRow(fields, item, s, { code: m.code, run: `Run ${index + 1}` }); // empty, or "Loaded Dec 9, 06:04" for the material carried in the machine
-    if (s || item.produced != null) produced(fields, item); // the hourglass only once scanned; boxes also before the scan (the user, 2026-11-24)
+    if (s || item.produced != null || item.no_output) produced(fields, item); // the hourglass only once scanned; boxes also before the scan (the user, 2026-11-24)
     else { el('dt', 'text-xs text-muted', 'Total Produced', fields); el('dd', 'text-sm prod-row', '', fields); el('dd', 'run-mark', '', fields); }
     diffNote(col, [[item, s, bad, '']]); // "Different from plan" in its own run column, always there (the user, 2026-12-02)
     scannedBy(col, [s], [item]);

@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-// The automatic emails (alerts + the shift's plan Excel), run EVERY MINUTE by Windows Task Scheduler (the user, 2026-12-10;
-// see docs/DEPLOY.md). Each email goes out once (storage/mail-sent.json).
+// The automatic emails (alerts + the shift's plan Excel + the Loaded Excel), run EVERY MINUTE by Windows Task Scheduler (the
+// user, 2026-12-10; see docs/DEPLOY.md). Open pages also run them through GET /mail/tick (2026-12-11), so the emails go out
+// without the task while a page (the TV board) is open. Each email goes out once (storage/mail-sent.json).
 //   php bin/mail-jobs.php                                  the real run (the running shift)
 //   php bin/mail-jobs.php --dry-run                        only lists what it would send; sends and writes nothing
 //   php bin/mail-jobs.php --shift="2026-12-09 day"         another shift (with --dry-run or --to)
@@ -36,8 +37,8 @@ if (isset($opt['to'])) {
 }
 
 // one run at a time: a slow send must not overlap the next minute's run
-$lock = fopen(sys_get_temp_dir() . '/molding-mail-jobs.lock', 'c');
-if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+$lock = MailJobs::lock(); // shared with GET /mail/tick (the open pages)
+if ($lock === null) {
     echo date('Y-m-d H:i') . " busy: the last run is still going\n";
     exit(0);
 }

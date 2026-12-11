@@ -1708,3 +1708,15 @@ th[aria-sort="descending"] .th-sort::after { content: "↓"; opacity: 1; color: 
 .xlsx-dialog .xlsx-pick { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.875rem; cursor: pointer; }
 .xlsx-dialog .xlsx-pick:has(:checked) { border-color: var(--foreground); }
 .xlsx-dialog .xlsx-dates input:disabled { opacity: 0.5; }
+
+/* the rail's links inside the circle's menu under 900px, where the rail is hidden (option A, the user 2026-12-11) */
+.menu-rail { display: grid; gap: 0.125rem; margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid #e5e7eb; }
+.menu-rail .arc-menu-link { gap: 0.625rem; margin: 0; min-height: 2.5rem; }
+.menu-rail svg { width: 1.125rem; height: 1.125rem; flex: none; color: #6b7280; }
+.menu-rail [aria-current="page"] { background: #f3f4f6; font-weight: 600; }
+.menu-rail [aria-current="page"] svg { color: var(--brand); }
+.menu-rail .tab-count { margin-left: auto; }
+.arc-menu:has(.menu-rail) { min-width: 15rem; }
+@media (min-width: 900px) { .menu-rail { display: none; } }
+.arc-menu .is-dup { display: none; } /* already in the rail (wide) or in .menu-rail (phone), the user 2026-12-11 */
+.ran-chip.no-output { background: none; padding-left: 0; padding-right: 0; } /* the no-output text without the fill (the user 2026-12-11) */

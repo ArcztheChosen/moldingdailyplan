@@ -75,6 +75,18 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
       var account = document.querySelector('.arc-account'), home = document.querySelector('.arc-header-top');
       if (!account || !home) return;
       var wide = window.matchMedia('(min-width: 900px)');
+      // Under 900px the rail is hidden: its links (icons, active page, waiting counts) are copied into the circle's menu
+      // (option A, the user 2026-12-11); CSS shows them only there. A menu link to the same page is hidden then (is-dup).
+      var role = document.querySelector('#account_menu .arc-menu-role');
+      if (role && !document.querySelector('.menu-rail')) {
+        var list = document.createElement('nav'), hrefs = {};
+        list.className = 'menu-rail'; list.setAttribute('aria-label', rail.getAttribute('aria-label') || 'Pages');
+        rail.querySelectorAll(':scope > a').forEach(function (a) {
+          var c = a.cloneNode(true); c.className = 'arc-menu-link'; c.removeAttribute('id'); list.appendChild(c); hrefs[a.getAttribute('href')] = 1;
+        });
+        role.after(list);
+        document.querySelectorAll('#account_menu > a.arc-menu-link').forEach(function (a) { if (hrefs[a.getAttribute('href')]) a.classList.add('is-dup'); });
+      }
       var place = function () {
         var menu = document.getElementById('account_menu'), btn = document.getElementById('account_btn');
         if (menu) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }

@@ -26,6 +26,28 @@ final class MailJobs
      *        say what would be sent; to = send everything to this one address instead, and keep nothing (a test)
      * @return list<string> what happened, one line each
      */
+    /**
+     * The every-minute run from any open page (GET /mail/tick, the user 2026-12-11: the emails must go out even with no
+     * Task Scheduler). At most once a minute however many pages are open, and never while bin/mail-jobs.php runs.
+     */
+    public static function tick(): void
+    {
+        $lock = self::lock();
+        $stamp = dirname(__DIR__, 2) . '/storage/mail-tick';
+        if ($lock === null || (is_file($stamp) && time() - filemtime($stamp) < 55)) {
+            return;
+        }
+        touch($stamp);
+        self::run();
+    }
+
+    /** One mail run at a time (pages and bin/mail-jobs.php share it); held until the returned handle is dropped. */
+    public static function lock()
+    {
+        $h = fopen(dirname(__DIR__, 2) . '/storage/mail-jobs.lock', 'c');
+        return $h !== false && flock($h, LOCK_EX | LOCK_NB) ? $h : null;
+    }
+
     public static function run(array $opt = []): array
     {
         $shift = $opt['shift'] ?? Shift::current();

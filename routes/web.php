@@ -20,6 +20,7 @@ return [
     'GET /board'         => [DashboardController::class, 'publicIndex'], // public, read only (the TV)
     'GET /board/different' => [DashboardController::class, 'publicDifferent'], // public like /board (2026-12-08)
     'GET /board/data'      => [DashboardController::class, 'publicBoard'],
+    'GET /mail/tick'       => [DashboardController::class, 'mailTick'], // public: open pages send the automatic emails (2026-12-11)
     'GET /version'         => [DashboardController::class, 'version'], // public: "New update" on every page (2026-12-11)
     'GET /planner'              => [PlannerController::class, 'index'],
     'GET /planner/machine'      => [PlannerController::class, 'machine'],

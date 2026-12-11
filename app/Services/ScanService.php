@@ -623,6 +623,7 @@ final class ScanService
         $before = self::ranBefore($today, $shift['key']);
         $plannedBefore = self::plannedBefore($today, $shift['key']);
         $plannedBy = AppSettings::on('board_planned_by') ? PlannerActivity::forShift($shift, 0)['editors'] : []; // off in Settings -> General: no row // line name => planners who edited it this shift ("Planned by", the user 2026-12-11)
+        $noOutput = AppSettings::on('board_no_output') ? self::noOutput($shift) : []; // machine => part => since ("Running · no output yet", the user 2026-12-11)
         $sacks = self::sacks($today, $shift['key']);
         $scannedParts = self::scannedParts([$today]); // for 'unscanned' below
 
@@ -633,7 +634,7 @@ final class ScanService
         foreach ($rows as $row) {
             $id = (int) $row['id'];
             $lastScan = $last[$id] ?? null;
-            $now = self::runNow($planned[$id] ?? [], $produced[strtoupper($row['code'])] ?? [], $inMachine[$id]['id'] ?? null);
+            $now = self::runNow($planned[$id] ?? [], ($produced[strtoupper($row['code'])] ?? []) + ($noOutput[strtoupper($row['code'])] ?? []), $inMachine[$id]['id'] ?? null); // a part running with no box yet counts as running
             // TC22 LOAD rows know the machine, not the run (2026-12-04): a sack goes to the first run whose material it is
             // (Same as plan, counted), else to the run running now (Different from plan: listed, not counted).
             foreach ($loads[$id] ?? [] as $s) {
@@ -691,11 +692,14 @@ final class ScanService
                     'target' => $i['target'], 'kls' => $i['kls'], 'resin' => $i['resin'], 'production' => $i['production'], 'priority' => $i['priority'],
                     // Total Produced: the boxes packed for this machine, shift and part (box_scans), null = no box yet
                     'produced' => $i['part_code'] === null ? null : ($produced[strtoupper($row['code'])][self::normPart($i['part_code'])]['pcs'] ?? null),
+                    // the IT Operator put the part on the machine with "no output" (machine_item_history.is_no_output = 1) and no box is packed yet: it runs, the first box takes long
+                    'no_output' => $i['part_code'] === null || isset($produced[strtoupper($row['code'])][self::normPart($i['part_code'])]) ? null : ($noOutput[strtoupper($row['code'])][self::normPart($i['part_code'])]['since'] ?? null),
                     'last_box' => $i['part_code'] === null ? null : ($produced[strtoupper($row['code'])][self::normPart($i['part_code'])]['last'] ?? null),
                     'ran_before' => $i['part_code'] === null ? null : ($before[strtoupper($row['code'])][self::normPart($i['part_code'])]['pcs'] ?? null), // pieces of the shift before, null = did not run
                     'planned_before' => $i['part_code'] !== null && isset($plannedBefore[$id][self::normPart($i['part_code'])]), // in the plan of the shift before (with ran_before null: "Planned · did not run")
                     // who scanned the newest box (box_scans.scanned_by, a user id; shortcut: shown as "ID 13" until the user names its table)
-                    'box_by' => $i['part_code'] === null ? null : ($produced[strtoupper($row['code'])][self::normPart($i['part_code'])]['by'] ?? null),
+                    'box_by' => $i['part_code'] === null ? null : ($produced[strtoupper($row['code'])][self::normPart($i['part_code'])]['by']
+                        ?? $noOutput[strtoupper($row['code'])][self::normPart($i['part_code'])]['by'] ?? null), // no box yet: the IT Operator who put the part on with No output (2026-12-11)
                     // boxes packed and NO material in the machine at all: "No material scanned" (option B 2026-11-25; the user 2026-12-02: a machine
                     // with material in it, carried from any earlier scan, is not alerted: the same material is ✓, another one is a Mismatch)
                     'unscanned' => $i['part_code'] !== null && ($produced[strtoupper($row['code'])][self::normPart($i['part_code'])]['pcs'] ?? 0) > 0 && !isset($inMachine[$id]) && !self::wasScanned($scannedParts, $id, (int) $i['id'], (string) $i['part_code'], $today, $shift['key']),
@@ -842,6 +846,38 @@ final class ScanService
                 if ($i['part_code'] !== null) {
                     $out[(int) $id][self::normPart((string) $i['part_code'])] = true;
                 }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The parts running with no output yet (the user, 2026-12-11): production_monitoring.machine_item_history, read only.
+     * The IT Operator records each part put on a machine; is_no_output = 1 while it runs with no item out yet, and it turns 0
+     * once they put an output. The newest row of each machine in this shift or the one before counts (a long first box may
+     * start in the shift before). machine (upper) => normPart => ['since' => created_at]. Off: Settings -> General.
+     */
+    private static function noOutput(array $shift): array
+    {
+        $prev = $shift['key'] === Shift::DAY ? [date('Y-m-d', strtotime($shift['date'] . ' -1 day')), Shift::NIGHT] : [$shift['date'], Shift::DAY];
+        try {
+            $stmt = Database::connection()->prepare('SELECT machine_id, partcode, is_no_output, created_at, recorded_by_user_id, recorded_by_name FROM ' . str_replace('`molding_masterlist`', '`machine_item_history`', self::partsTable())
+                . ' WHERE (shift_date = ? AND shift_type = ?) OR (shift_date = ? AND shift_type = ?) ORDER BY created_at, id');
+            $stmt->execute([$shift['date'], $shift['key'], $prev[0], $prev[1]]);
+        } catch (PDOException) {
+            return []; // the table is not on this server (or no SELECT on it): the cards stay as before
+        }
+        $newest = [];
+        foreach ($stmt as $r) {
+            $newest[strtoupper((string) $r['machine_id'])] = $r; // the last one wins: the part on the machine now
+        }
+        // by = the IT Operator who put it on: the name in production_monitoring.users by recorded_by_user_id (like the box scanner), else the name typed in the row
+        $names = self::boxUsers(array_map(fn (array $r) => (string) $r['recorded_by_user_id'], array_values($newest)));
+        $out = [];
+        foreach ($newest as $machine => $r) {
+            if ((int) $r['is_no_output'] === 1) {
+                $out[$machine][self::normPart((string) $r['partcode'])] = ['since' => (string) $r['created_at'], 'by' => ($names[(string) $r['recorded_by_user_id']] ?? '') ?: (trim((string) $r['recorded_by_name']) ?: null)];
             }
         }
 
