@@ -122,19 +122,40 @@ final class PlannerController
         return $out;
     }
 
-    /** POST /planner/copy (form, CSRF): Copy all, {from} = one of copySources (the user, 2026-12-07; menu 2026-12-08). */
+    /**
+     * The shift a Copy form copies from: one of copySources, or with $anyDate (Settings -> General "Copy from any date",
+     * the user 2026-12-14) {from: pick, from_date, from_shift} = any shift before $shift. Null = not allowed.
+     */
+    public static function copyFrom(array $shift, array $post, bool $anyDate): ?array
+    {
+        if (($post['from'] ?? null) !== 'pick') {
+            return self::copySources($shift)[is_string($post['from'] ?? null) ? $post['from'] : ''] ?? null;
+        }
+        $date = $post['from_date'] ?? null;
+        $key = $post['from_shift'] ?? null;
+        if (!$anyDate || !is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !strtotime($date) || !in_array($key, [Shift::DAY, Shift::NIGHT], true)) {
+            return null;
+        }
+        $from = Shift::of($date, $key);
+
+        return self::readOnly($from, $shift) ? $from : null; // before the shift it is copied to
+    }
+
+    /** POST /planner/copy (form, CSRF): Copy, {from} = see copyFrom (the user, 2026-12-07; menu 2026-12-08). */
     public static function copyDay(): void
     {
         Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
         $shift = self::shift();
+        $from = self::copyFrom($shift, $_POST, AppSettings::on('plan_copy_date'));
         if (!Auth::verifyCsrf($_POST['_token'] ?? null)) {
             $_SESSION['copy_flash'] = ['error', 'The page expired. Try again.'];
-        } elseif (($_POST['shown'] ?? '') !== $shift['date'] . ' ' . $shift['key'] || !isset(self::copySources($shift)[is_string($_POST['from'] ?? null) ? $_POST['from'] : ''])) {
+        } elseif ($from === null && ($_POST['from'] ?? null) === 'pick') {
+            $_SESSION['copy_flash'] = ['error', 'Nothing copied: pick a shift before this one.'];
+        } elseif (($_POST['shown'] ?? '') !== $shift['date'] . ' ' . $shift['key'] || $from === null) {
             $_SESSION['copy_flash'] = ['warning', 'The shift changed in another tab. Check the shift, then copy again.'];
         } elseif (self::readOnly($shift)) {
             $_SESSION['copy_flash'] = ['error', 'A past shift is read only.'];
         } else {
-            $from = self::copySources($shift)[$_POST['from']];
             $line = is_string($_POST['line'] ?? null) && $_POST['line'] !== '' ? $_POST['line'] : null; // Copy Line N (the user, 2026-12-09)
             $done = PlannerService::copyShift($from, $shift, $line);
             foreach ($done['machines'] as $id) {
@@ -322,7 +343,7 @@ final class PlannerController
     public static function saveNote(): void
     {
         self::guardApi(true);
-        self::guardWritable(); // an earlier date is read only
+        self::guardWritable(); // an ended shift is read only
         $body = self::body();
         $id = ($body['id'] ?? null) === null ? null : filter_var($body['id'], FILTER_VALIDATE_INT);
         $line = ($body['line'] ?? null) === null ? null : filter_var($body['line'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 255]]); // 0 = under the last line, beside the legend (2026-12-01)
@@ -339,7 +360,7 @@ final class PlannerController
     public static function removeNote(): void
     {
         self::guardApi(true);
-        self::guardWritable(); // an earlier date is read only
+        self::guardWritable(); // an ended shift is read only
         $id = filter_var(self::body()['id'] ?? null, FILTER_VALIDATE_INT);
         if ($id === false) {
             json_response(['ok' => false, 'error' => 'invalid'], 422);
@@ -358,7 +379,7 @@ final class PlannerController
     public static function addItem(): void
     {
         self::guardApi(true);
-        self::guardWritable(); // an earlier date is read only
+        self::guardWritable(); // an ended shift is read only
         $body = self::body();
         $machine = ScanService::findMachine(is_string($body['machine'] ?? null) ? mb_substr(trim($body['machine']), 0, 30) : '');
         $partCode = is_string($body['part_code'] ?? null) && trim($body['part_code']) !== '' ? mb_substr(trim($body['part_code']), 0, 40) : null; // none: a status-only run
@@ -368,6 +389,9 @@ final class PlannerController
         }
 
         $shift = self::shift();
+        if (($body['shown'] ?? null) !== $shift['date'] . ' ' . $shift['key']) {
+            json_response(['ok' => false, 'error' => 'stale'], 409); // a page left open past the shift's end, or another tab picked a shift: never add to a shift the page does not show
+        }
         $error = PlannerService::addItem($shift['date'], $shift['key'], $machine, $partCode, self::text($body, 'target', 100), self::text($body, 'kls', 50), self::text($body, 'status', 40), self::text($body, 'mold', 10), self::int($body, 'priority'), ($body['critical'] ?? false) === true, ($body['circled'] ?? false) === true, self::text($body, 'extra', 20)); // ★ Critical (2026-11-25), Circle (2026-12-03), extra = SHAFT / ELASTOMER (2026-12-09)
         if ($error === null) {
             PlannerActivity::edited((int) $machine['id'], 'add', (int) Auth::user()['id'], $shift);
@@ -379,7 +403,7 @@ final class PlannerController
     public static function saveLine(): void
     {
         self::guardApi(true);
-        self::guardWritable(); // an earlier date is read only
+        self::guardWritable(); // an ended shift is read only
         $line = self::body()['line'] ?? null;
         if ($line !== null && !is_string($line)) {
             json_response(['ok' => false, 'error' => 'invalid'], 422);
@@ -408,7 +432,7 @@ final class PlannerController
         if ($id === false) {
             json_response(['ok' => false, 'error' => 'invalid'], 422);
         }
-        self::guardWritable($id); // a run of an earlier date is read only
+        self::guardWritable($id); // a run of an ended shift is read only
 
         $error = PlannerService::setItemStatus($id, self::text($body, 'status', 40));
         json_response($error === null ? ['ok' => true] : ['ok' => false, 'error' => $error], $error === null ? 200 : 422);
@@ -423,7 +447,7 @@ final class PlannerController
         if ($id === false) {
             json_response(['ok' => false, 'error' => 'invalid'], 422);
         }
-        self::guardWritable($id); // a run of an earlier date is read only
+        self::guardWritable($id); // a run of an ended shift is read only
 
         $error = PlannerService::updateItem($id, self::text($body, 'mold', 10), self::text($body, 'target', 100), self::text($body, 'kls', 50), self::text($body, 'status', 40), self::int($body, 'priority'), ($body['critical'] ?? false) === true, ($body['circled'] ?? false) === true);
         if ($error === null && ($run = PlannerActivity::runOf($id)) !== null) {
@@ -439,7 +463,7 @@ final class PlannerController
         if ($id === false) {
             json_response(['ok' => false, 'error' => 'invalid'], 422);
         }
-        self::guardWritable($id); // a run of an earlier date is read only
+        self::guardWritable($id); // a run of an ended shift is read only
         $run = PlannerActivity::runOf($id); // read before it is gone
         PlannerService::removeItem($id);
         if ($run !== null) {
@@ -456,7 +480,7 @@ final class PlannerController
         if (!is_array($ids) || $ids === [] || count($ids) > 50 || array_filter($ids, fn ($id) => filter_var($id, FILTER_VALIDATE_INT) === false) !== []) {
             json_response(['ok' => false, 'error' => 'invalid'], 422);
         }
-        self::guardWritable((int) $ids[0]); // an earlier date is read only
+        self::guardWritable((int) $ids[0]); // an ended shift is read only
         $run = PlannerActivity::runOf((int) $ids[0]);
         if (!PlannerService::reorderItems($ids)) {
             json_response(['ok' => false, 'error' => 'changed'], 409); // not all runs of one machine: the page reloads them
@@ -471,7 +495,7 @@ final class PlannerController
      * The shift the Plan pages work on: the shift running now, the other shift of the same date (the user, 2026-11-19:
      * the Night shift is planned early), the NEXT shift even on the next date (the user, 2026-11-26: the Day shift is
      * planned during the Night shift, before 07:00), any shift up to 15 days ahead (Shift::lastPlanDate, the user 2026-12-04:
-     * they plan ahead, Monday 7 -> up to 11), or a shift of an EARLIER date (the user, 2026-11-19: to see a past plan and
+     * they plan ahead, Monday 7 -> up to 11), or a shift that has ENDED (the user, 2026-11-19: to see a past plan and
      * download its Excel; read only). Picked with the date and the Day/Night dropdown of the Plan page (?date=&shift=)
      * and kept in the session until another is picked. Every Plan page, the notes and the Excel use it.
      */
@@ -485,10 +509,12 @@ final class PlannerController
             : $now;
     }
 
-    /** A shift of an earlier date is read only: it can be seen and downloaded, not changed. */
-    public static function readOnly(array $shift): bool
+    /** A shift that has ended is read only, today's Day shift too once the Night runs (the user, 2026-12-14): seen and downloaded, not changed. */
+    public static function readOnly(array $shift, ?array $now = null): bool
     {
-        return $shift['date'] < Shift::current()['date'];
+        $now ??= Shift::current();
+
+        return $shift['date'] . ' ' . $shift['key'] < $now['date'] . ' ' . $now['key']; // "day" sorts before "night"
     }
 
     /** The badge beside a picked shift that is not the one running now (Plan, Notes, Sheet preview); null for the shift now. */
@@ -498,8 +524,7 @@ final class PlannerController
             $shift === Shift::current() => null,
             self::readOnly($shift) => 'Past shift · read only',
             $shift === Shift::next() => 'Next shift',
-            $shift['date'] > Shift::current()['date'] => 'Planned ahead · ' . date('M j', strtotime($shift['date'])) . ' ' . ($shift['key'] === Shift::DAY ? 'Day' : 'Night'), // the user 2026-12-04
-            default => 'Past shift', // the earlier shift of today
+            default => 'Planned ahead · ' . date('M j', strtotime($shift['date'])) . ' ' . ($shift['key'] === Shift::DAY ? 'Day' : 'Night'), // the user 2026-12-04
         };
     }
 
@@ -514,16 +539,16 @@ final class PlannerController
         $_SESSION['plan_shift'] = $shift['date'] . ' ' . $shift['key'];
     }
 
-    /** Stops a change of a read-only (earlier date) shift: 409 read_only, nothing written. */
+    /** Stops a change of a read-only (ended) shift: 409 read_only, nothing written. */
     private static function guardWritable(?int $itemId = null): void
     {
         if ($itemId === null) {
             $locked = self::readOnly(self::shift());
-        } else { // a run is changed by its id: its own date decides
-            $stmt = Database::connection()->prepare('SELECT plan_date FROM plan_items WHERE id = ?');
+        } else { // a run is changed by its id: its own shift decides
+            $stmt = Database::connection()->prepare('SELECT plan_date, shift FROM plan_items WHERE id = ?');
             $stmt->execute([$itemId]);
-            $date = $stmt->fetchColumn();
-            $locked = $date !== false && (string) $date < Shift::current()['date'];
+            $run = $stmt->fetch(PDO::FETCH_ASSOC);
+            $locked = $run !== false && self::readOnly(Shift::of((string) $run['plan_date'], (string) $run['shift']));
         }
         if ($locked) {
             json_response(['ok' => false, 'error' => 'read_only'], 409);

@@ -131,6 +131,10 @@ $tabIcons = [
     <div class="set-label"><b><label for="plan_signoff">Plan sign-off</label></b><span>The admins whose Admin of is Planner (Settings → Users) verify the plan on the Sheet preview, a planner receives it, and their names go in the Excel. Off: no Sign-off card, the cells stay empty to sign on paper.</span></div>
     <div class="set-control"><input class="switch" type="checkbox" role="switch" id="plan_signoff" name="plan_signoff" value="1"<?= $planSignoff ? ' checked' : '' ?>></div>
   </div>
+  <div class="set-row" id="set_plan_copy_date">
+    <div class="set-label"><b><label for="plan_copy_date">Copy from any date</label></b><span>On the Plan, Copy also has "Pick a date": the planner picks the date and shift to copy from, for example Friday's plan on a Monday. Off: only the 2 shifts before.</span></div>
+    <div class="set-control"><input class="switch" type="checkbox" role="switch" id="plan_copy_date" name="plan_copy_date" value="1"<?= $copyDate ? ' checked' : '' ?>></div>
+  </div>
   </div>
   <noscript><button class="btn btn-sm" type="submit">Save</button></noscript>
 </form>

@@ -17,6 +17,7 @@ final class AppSettings
         // decides who verifies the plan (Planner only), replacing the "Can verify" list ('verifiers', 2026-11-25)
         'admin_sides' => '',
         'receivers' => '',
+        'plan_copy_date' => '0', // Copy on the Plan may copy from any picked date, not only the 2 shifts before (the user 2026-12-14: off at first)
         'plan_signoff' => '1', // the Sign-off card on the Sheet preview + names in the Excel; off = signed on paper (the user, 2026-11-25)
         // a closed red alert comes back while the machine is still different from plan (option B, the user 2026-12-01)
         'alert_again' => '1',

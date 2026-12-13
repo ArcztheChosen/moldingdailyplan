@@ -99,6 +99,7 @@ final class SettingsController
             $data['plannedBy'] = AppSettings::on('board_planned_by');
             $data['noOutput'] = AppSettings::on('board_no_output');
             $data['planSignoff'] = PlanSignoff::on();
+            $data['copyDate'] = AppSettings::on('plan_copy_date');
             $data['alertSound'] = AppSettings::alertSound()['key'];
             $data['alertAgain'] = AppSettings::on('alert_again');
             $data['alertAgainMin'] = (int) AppSettings::get('alert_again_min');
@@ -155,7 +156,7 @@ final class SettingsController
             if (in_array((int) ($_POST['alert_again_min'] ?? 0), AppSettings::ALERT_AGAIN_MINUTES, true)) { // only 15, 30 or 60
                 AppSettings::set('alert_again_min', (string) (int) $_POST['alert_again_min'], (int) Auth::user()['id']);
             }
-            foreach (['board_card_view', 'board_planned_by', 'board_no_output', 'plan_signoff', 'alert_again'] as $name) { // Scan without a plan + Scanner removed from Settings (the user 2026-12-04): both stay off // every switch of the form; unchecked sends nothing = off
+            foreach (['board_card_view', 'board_planned_by', 'board_no_output', 'plan_signoff', 'plan_copy_date', 'alert_again'] as $name) { // Scan without a plan + Scanner removed from Settings (the user 2026-12-04): both stay off // every switch of the form; unchecked sends nothing = off
                 AppSettings::set($name, isset($_POST[$name]) ? '1' : '0', (int) Auth::user()['id']);
             }
             $sounds = require __DIR__ . '/../Config/alert_sounds.php';

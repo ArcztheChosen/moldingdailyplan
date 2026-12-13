@@ -250,7 +250,7 @@ async function load() {
   const body = await res.json();
   if (!body?.ok) throw new Error('bad answer');
   lines = body.lines.map((l) => lineNumber(l.name)); // every line (the user, 2026-11-25; was only Lines 3, 5 and 7)
-  readOnly = !!body.read_only; // an earlier date: the notes are shown, not changed (the user, 2026-11-19)
+  readOnly = !!body.read_only; // an ended shift: the notes are shown, not changed (the user, 2026-11-19, 2026-12-14)
   items = body.notes.map((n) => ({ id: n.id, t: n.text, line: n.line === null ? '' : String(n.line), by: n.by, at: n.at }));
 }
 

@@ -186,6 +186,7 @@ final class PlannerService
                         'resin'    => ($v['material'] ?? $p['material']) === '' ? null : ($v['material'] ?? $p['material']),
                         'registered' => $machineCode === '' ? null : isset($registered[$key]),
                         'weights'  => self::weights($p['code'], $v['extra'] ?? null),
+                        'molds'    => self::moldList($v['molds'] ?? $p['molds'], $machineCode, $p['code']), // the Mold # dropdown (2026-12-14)
                     ];
                 }
             }
@@ -193,6 +194,20 @@ final class PlannerService
         usort($found, fn (array $a, array $b) => [!$a['registered'], $a['code']] <=> [!$b['registered'], $b['code']]);
 
         return array_slice($found, 0, 50);
+    }
+
+    /** The Mold # dropdown of a picked part: its Masterlist molds (0 = no mold, left out), cavity, and whether this machine lists it. */
+    private static function moldList(array $molds, string $machineCode, string $code): array
+    {
+        ksort($molds);
+        $out = [];
+        foreach ($molds as $mold => [, , $cavity]) {
+            if ($mold > 0) {
+                $out[] = ['mold' => $mold, 'cavity' => $cavity, 'registered' => $machineCode === '' ? null : ScanService::isApproved($machineCode, $code, (string) $mold)];
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -212,13 +227,13 @@ final class PlannerService
         $look = ScanService::resinLookups();
         $names = $variants = [];
         try {
-            foreach ($db->query('SELECT id, part_key, part_code, part_name, mold, extra, material FROM planner_masterlist ORDER BY mold, id') as $r) {
+            foreach ($db->query('SELECT id, part_key, part_code, part_name, mold, extra, material, cavity FROM planner_masterlist ORDER BY mold, id') as $r) {
                 $name = trim((string) preg_replace(['/\s*#\s*\d+\b/', '/\s+/'], ['', ' '], (string) $r['part_name'])); // "PGU LEFT B S15 #2" -> "PGU LEFT B S15", also mid-name: the Mold # is its own column (the user, 2026-12-01)
                 $names[$r['part_key']] ??= [(string) $r['part_code'], $name, (int) $r['id'], []];
-                $names[$r['part_key']][3][(int) $r['mold']] ??= [$name, (int) $r['id']];
+                $names[$r['part_key']][3][(int) $r['mold']] ??= [$name, (int) $r['id'], (int) $r['cavity'] ?: null];
                 $v = &$variants[$r['part_key']][(string) $r['extra']];
                 $v ??= ['extra' => (string) $r['extra'], 'name' => $name, 'id' => (int) $r['id'], 'material' => trim((string) $r['material']), 'molds' => []];
-                $v['molds'][(int) $r['mold']] ??= [$name, (int) $r['id']];
+                $v['molds'][(int) $r['mold']] ??= [$name, (int) $r['id'], (int) $r['cavity'] ?: null];
                 unset($v);
             }
         } catch (PDOException) {
@@ -301,6 +316,16 @@ final class PlannerService
         $done['machines'] = array_values($done['machines']);
 
         return $done;
+    }
+
+    /** The newest shift before $shift with a saved plan (what "Pick a date" of the Copy menu starts on); null = none. */
+    public static function lastPlanned(array $shift): ?array
+    {
+        $stmt = Database::connection()->prepare("SELECT plan_date, shift FROM plan_items WHERE is_draft = 0 AND (plan_date < ? OR (plan_date = ? AND shift < ?)) ORDER BY plan_date DESC, shift DESC LIMIT 1"); // 'day' sorts before 'night'
+        $stmt->execute([$shift['date'], $shift['date'], $shift['key']]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row === false ? null : Shift::of((string) $row['plan_date'], (string) $row['shift']);
     }
 
     /**

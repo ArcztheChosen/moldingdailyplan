@@ -18,7 +18,7 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
       <span class="live live-pill text-xs">Today · editable</span>
 <?php endif; ?>
       <?php // the date and shift right beside the pill (the user 2026-12-10: "ilapit mo dito") ?>
-      <form class="shift-pick plan-shift" method="get" action="<?= e(url('planner')) ?>" data-autosubmit><?php // a date (today or earlier: read only) and Day or Night; the session keeps it (the user, 2026-11-19) ?>
+      <form class="shift-pick plan-shift" method="get" action="<?= e(url('planner')) ?>" data-autosubmit><?php // a date and Day or Night (an ended shift: read only); the session keeps it (the user, 2026-11-19) ?>
         <span class="pick-seg"><input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required><select class="input" name="shift" aria-label="Shift"><option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
         <noscript><button class="btn btn-outline btn-sm" type="submit">Show</button></noscript>
       </form>
@@ -71,6 +71,13 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
         <button class="arc-menu-link" type="submit" name="from" value="<?= e($key) ?>" data-scope="<?= $scope ?>">From <?= e($from['label']) ?> · <?= e(date('M j', strtotime($from['date']))) ?></button>
 <?php endforeach; ?>
 <?php endforeach; ?>
+<?php if (AppSettings::on('plan_copy_date')): $before = Shift::previous($shift); $from = PlannerService::lastPlanned($shift) ?? $before; // Settings -> General "Copy from any date" (the user 2026-12-14), starts on the newest planned shift ?>
+        <p class="copy-group">Pick a date</p>
+        <div class="copy-pick">
+          <span class="pick-seg"><input class="input" type="date" name="from_date" value="<?= e($from['date']) ?>" max="<?= e($before['date']) ?>" aria-label="Copy from date"><select class="input" name="from_shift" aria-label="Copy from shift"><option value="day"<?= $from['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $from['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
+          <span class="copy-pick-actions"><button class="btn btn-outline btn-sm" type="submit" name="from" value="pick" data-scope="line">This line</button><button class="btn btn-outline btn-sm" type="submit" name="from" value="pick" data-scope="all">All lines</button></span>
+        </div>
+<?php endif; ?>
       </div>
     </form>
 <?php endif; ?>
@@ -103,7 +110,11 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
     <div class="modal-row2">
       <div>
         <label class="text-sm" for="mold">Mold #</label>
-        <input class="input" id="mold" type="number" min="0" step="1" placeholder="3" inputmode="numeric"><?php // a number box with up / down like the Lab (the user, 2026-11-26); 0 = no mold ?>
+        <div class="mold-pick"><?php // type it, or pick one of the part's Masterlist molds (design A, the user 2026-12-14); 0 = no mold ?>
+          <input class="input" id="mold" maxlength="4" placeholder="3" inputmode="numeric">
+          <button class="mold-btn" type="button" id="mold_btn" aria-label="Show molds" aria-expanded="false" aria-controls="mold_list" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="mold-list" id="mold_list" hidden></div>
+        </div>
       </div>
       <div>
         <label class="text-sm" for="target">Target</label>
@@ -114,6 +125,7 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
         <input class="input" id="kls" maxlength="50" placeholder="50 KGS">
       </div>
     </div>
+    <p class="text-xs text-muted" id="mold_note" hidden></p>
     <p class="mats-calc text-xs text-muted" id="kls_calc" hidden></p><?php // the Mats formula, worked out (planner-machine.js autoMats) ?>
     <div class="status-row"><?php // the priority sits beside the status (the user, 2026-11-20) ?>
       <div>

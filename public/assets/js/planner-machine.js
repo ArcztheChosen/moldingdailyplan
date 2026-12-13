@@ -42,6 +42,9 @@ async function call(url, body) {
 }
 
 
+// 409: the shift ended while the page was open, or another tab picked another shift (the user, 2026-12-14)
+const lockedText = (res) => ({ read_only: 'This shift has ended · read only. Reload the page.', stale: 'The shift changed. Reload the page, then try again.' })[res?.error];
+
 function showError(text) {
   $('plan_error').textContent = text;
   $('plan_error').hidden = text === '';
@@ -83,13 +86,55 @@ async function restoreDraft() {
   criticalButton($('critical'), $('status'), draft.critical);
   circleButton($('circled'), draft.circled);
   setPart(p);
+  $('mold').value = draft.mold ?? ''; // setPart just cleared it: back to what was typed
+  moldNote();
   fillMats();
   $('form_title').textContent = 'Your unfinished run';
+}
+
+// Mold # of the picked part (design A, the user 2026-12-14): a dropdown of its Masterlist molds, or typed. One mold fills
+// itself in; the note under the row says cavity and registration.
+function moldOptions() {
+  return part?.molds ?? [];
+}
+function moldNote() {
+  const note = $('mold_note'), molds = moldOptions(), typed = $('mold').value.trim();
+  note.hidden = !molds.length;
+  const m = molds.find((x) => String(x.mold) === typed);
+  note.textContent = typed === ''
+    ? (molds.length === 1 ? '' : `${molds.length} molds in the Masterlist · pick one or type it`)
+    : m ? `Mold #${m.mold}${m.cavity ? ` · ${m.cavity} cavity` : ''}${m.registered === null ? '' : m.registered ? ` · Registered on ${code}` : ` · Not registered on ${code}`}`
+      : `Mold #${typed} is not in the Masterlist · type Mats by hand`;
+}
+function showMolds(all) {
+  const list = $('mold_list'), typed = all ? '' : $('mold').value.trim();
+  list.textContent = '';
+  for (const m of moldOptions().filter((x) => String(x.mold).startsWith(typed))) {
+    const b = el('button', 'mold-option', undefined, list);
+    b.type = 'button';
+    el('span', undefined, `#${m.mold}${m.cavity ? ` · ${m.cavity} cavity` : ''}`, b);
+    if (m.registered !== null) el('span', m.registered ? 'mold-reg' : 'mold-unreg', m.registered ? 'Registered' : 'Not registered', b);
+    b.addEventListener('click', () => { $('mold').value = String(m.mold); hideMolds(); moldNote(); fillMats(); });
+  }
+  list.hidden = !list.children.length;
+  $('mold_btn').setAttribute('aria-expanded', String(!list.hidden));
+}
+function hideMolds() {
+  $('mold_list').hidden = true;
+  $('mold_btn').setAttribute('aria-expanded', 'false');
+}
+function setMolds() {
+  const molds = moldOptions();
+  $('mold').value = molds.length === 1 ? String(molds[0].mold) : ''; // another part's Mold # means nothing here
+  $('mold_btn').hidden = molds.length < 2;
+  hideMolds();
+  moldNote();
 }
 
 function setPart(p) {
   const wasLocked = part?.registered === false;
   part = p;
+  setMolds();
   const chosen = $('part_chosen'); // the same fields as the Excel: name, code, material
   chosen.hidden = !p;
   chosen.textContent = '';
@@ -249,6 +294,7 @@ document.addEventListener('click', (e) => {
 });
 
 function resetForm() {
+  $('mold').value = '';
   setPart(null);
   $('part_q').value = '';
   $('part_results').hidden = true;
@@ -396,7 +442,7 @@ function renderItems() {
       el('span', item.ran_before ? 'ran-chip' : 'ran-chip is-not-run', item.ran_before ? `Running · ${Number(item.ran_before).toLocaleString('en-US')} pcs` : 'Planned · did not run', el('dd', 'text-sm', undefined, fields));
     }
     if (editing === item.id) renderEdit(text, item);
-    if (data?.read_only) return; // an earlier date: seen, never changed (the user, 2026-11-19)
+    if (data?.read_only) return; // an ended shift: seen, never changed (the user, 2026-11-19, 2026-12-14)
     const actions = el('div', 'item-actions', undefined, row);
     if (editing !== item.id) {
       const edit = el('button', 'btn btn-outline btn-sm', 'Edit', actions);
@@ -406,9 +452,9 @@ function renderItems() {
     const remove = el('button', 'btn btn-outline btn-sm', 'Remove', actions);
     remove.type = 'button';
     remove.addEventListener('click', async () => {
-      const { status } = await call(root.dataset.removeUrl, { id: item.id });
+      const { status, data: res } = await call(root.dataset.removeUrl, { id: item.id });
       if (status === 200) load();
-      else showError('Could not remove it. Reload the page and try again.');
+      else showError(lockedText(res) ?? 'Could not remove it. Reload the page and try again.');
     });
   });
 }
@@ -459,8 +505,8 @@ function renderEdit(parent, item) {
   cancel.addEventListener('click', () => { editing = 0; renderItems(); });
   save.addEventListener('click', async () => {
     if (!select.value) { showError('Choose the status of this run.'); return; } // required (the user, 2026-11-19)
-    const { status } = await call(root.dataset.updateUrl, { id: item.id, mold: inputs.mold.value, target: formatTarget(inputs.target.value), kls: formatKls(inputs.kls.value), status: select.value, priority: priority.value, critical: critical.critical(), circled: circled.circled() });
-    if (status === 200) { editing = 0; load(); } else showError('Could not save the changes. Reload the page and try again.');
+    const { status, data: res } = await call(root.dataset.updateUrl, { id: item.id, mold: inputs.mold.value, target: formatTarget(inputs.target.value), kls: formatKls(inputs.kls.value), status: select.value, priority: priority.value, critical: critical.critical(), circled: circled.circled() });
+    if (status === 200) { editing = 0; load(); } else showError(lockedText(res) ?? 'Could not save the changes. Reload the page and try again.');
   });
 }
 
@@ -608,8 +654,8 @@ function render() {
   $('machine_title').textContent = machine ? `Machine ${machine.code}` : 'Pick a machine';
   $('machine_hint').hidden = !!machine;
   renderItems();
-  $('machine_form').hidden = !machine || !!data?.read_only; // no add form before a machine is picked, or on an earlier date
-  $('add_hint').hidden = !$('machine_form').hidden; // the panel stays; before a machine is picked (or on an earlier date) it says why there is no form
+  $('machine_form').hidden = !machine || !!data?.read_only; // no add form before a machine is picked, or on an ended shift
+  $('add_hint').hidden = !$('machine_form').hidden; // the panel stays; before a machine is picked (or on an ended shift) it says why there is no form
   $('add_hint').textContent = data?.read_only ? 'Past shift · read only: no runs can be added.' : 'Add a run: pick a machine first.';
   if (machine) $('form_title').textContent = machine.items.length ? 'Add another run' : 'Add a run';
 }
@@ -670,17 +716,23 @@ capsField($('target'), formatTarget);
 capsField($('kls'), formatKls);
 const fillMats = () => autoMats($('target'), $('kls'), $('mold'), part?.weights, $('kls_calc'));
 for (const id of ['target', 'mold']) $(id).addEventListener('input', fillMats);
+$('mold').addEventListener('input', () => { $('mold').value = $('mold').value.replace(/\D/g, ''); moldNote(); fillMats(); showMolds(); });
+$('mold').addEventListener('focus', () => { if (moldOptions().length > 1) showMolds(true); });
+$('mold_btn').addEventListener('click', () => { if ($('mold_list').hidden) showMolds(true); else hideMolds(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.mold-pick')) hideMolds(); });
+document.querySelector('.mold-pick').addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMolds(); });
+document.querySelector('.mold-pick').addEventListener('focusout', (e) => { if (e.relatedTarget && !e.relatedTarget.closest('.mold-pick')) hideMolds(); });
 
 $('machine_form').addEventListener('submit',async (event) => {
   event.preventDefault();
   if (!$('status').value) { showError('Choose the status of this run.'); return; } // required (the user, 2026-11-19)
   showError('');
-  const { status, data: res } = await call(root.dataset.itemUrl, { machine: code, part_code: part?.code ?? null, extra: part?.extra ?? null, target: formatTarget($('target').value), kls: formatKls($('kls').value), status: $('status').value, mold: $('mold').value, priority: $('priority').value, critical: $('critical').critical(), circled: $('circled').circled() });
+  const { status, data: res } = await call(root.dataset.itemUrl, { shown: root.dataset.shown, machine: code, part_code: part?.code ?? null, extra: part?.extra ?? null, target: formatTarget($('target').value), kls: formatKls($('kls').value), status: $('status').value, mold: $('mold').value, priority: $('priority').value, critical: $('critical').critical(), circled: $('circled').circled() });
   if (status === 200 && res?.ok) {
     resetForm(); // stay on the machine: the planner may add another run
     load();
   } else {
-    showError(status === 400 ? 'Session expired. Reload the page.' : 'Could not add it. Pick the part again.');
+    showError(status === 400 ? 'Session expired. Reload the page.' : lockedText(res) ?? 'Could not add it. Pick the part again.');
   }
 });
 
@@ -751,11 +803,22 @@ if (copyBtn) {
     const all = pick?.dataset.scope === 'all';
     const where = all ? 'every line' : lineName;
     copyForm.elements.line.value = all ? '' : lineName;
-    if (!pick || !await askRemove(all ? 'Copy all lines?' : `Copy ${lineName}?`, `${pick.textContent.trim().replace(/^From /, 'From the ')}. Runs already on ${where} are skipped. The copied runs stay unsaved until you save each line.`, 'Copy', 'Cancel', false)) return;
+    const { from_date: date, from_shift: shift } = copyForm.elements; // "Pick a date" (Settings -> General, the user 2026-12-14)
+    const from = pick?.value === 'pick'
+      ? `From the ${shift.selectedOptions[0].text} · ${new Date(`${date.value}T00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`
+      : pick?.textContent.trim().replace(/^From /, 'From the ');
+    if (!pick || !await askRemove(all ? 'Copy all lines?' : `Copy ${lineName}?`, `${from}. Runs already on ${where} are skipped. The copied runs stay unsaved until you save each line.`, 'Copy', 'Cancel', false)) return;
     confirmed = true;
     copyForm.requestSubmit(pick);
   });
-  const toggleCopy = (open) => { copyMenu.hidden = !open; copyBtn.setAttribute('aria-expanded', String(open)); };
+  copyForm.elements.from_date?.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); // Enter would press the menu's first shift
+  const toggleCopy = (open) => {
+    copyMenu.hidden = !open;
+    copyBtn.setAttribute('aria-expanded', String(open));
+    const r = copyBtn.getBoundingClientRect(); // fixed under the button: the line's card scrolls and would cut the menu
+    if (open) Object.assign(copyMenu.style, { position: 'fixed', top: `${r.bottom + 8}px`, right: `${document.documentElement.clientWidth - r.right}px`, maxHeight: `calc(100dvh - ${r.bottom + 16}px)`, overflowY: 'auto' });
+  };
+  document.addEventListener('scroll', (e) => { if (!copyMenu.hidden && !copyMenu.contains(e.target)) toggleCopy(false); }, true);
   copyBtn.addEventListener('click', () => toggleCopy(copyMenu.hidden));
   document.addEventListener('click', (e) => { if (!copyMenu.hidden && !e.target.closest('.copy-menu')) toggleCopy(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !copyMenu.hidden) { toggleCopy(false); copyBtn.focus(); } });
