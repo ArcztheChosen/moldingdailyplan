@@ -133,14 +133,36 @@ final class StockService
         return ['rows' => $rows, 'total' => $total, 'page' => $pageNo ?? 1];
     }
 
-    /** The actions and machines the History dropdowns offer: what the movements hold. @return array{0:list<string>,1:list<string>} */
+    /** The actions and machines the History dropdowns offer: what the movements hold. @return array{0:list<string>,1:array<string,list<string>>} machines by line */
     public static function historyPicks(): array
     {
         $db = Database::connection();
         $table = self::table('molding_movements');
         $list = fn (string $col) => $db->query("SELECT DISTINCT $col FROM $table WHERE $col IS NOT NULL AND $col <> '' ORDER BY $col")->fetchAll(PDO::FETCH_COLUMN);
 
-        return [$list('action'), $list('machine_code')];
+        return [$list('action'), self::byLine($list('machine_code'))];
+    }
+
+    /**
+     * Machine codes grouped by their line, for the Machine dropdowns (the user 2026-12-14: "hindi makita yung Line"):
+     * line name => codes, lines in order, codes in natural order; a code with no line goes under "Other".
+     * @param list<string> $codes
+     * @return array<string,list<string>>
+     */
+    public static function byLine(array $codes): array
+    {
+        $line = [];
+        $groups = [];
+        foreach (Database::connection()->query('SELECT m.code, l.name FROM ' . ScanService::machinesTable() . ' m JOIN production_lines l ON l.id = m.line_id ORDER BY l.id') as $r) {
+            $line[strtoupper((string) $r['code'])] = (string) $r['name']; // production codes may differ in case (lesson 2026-11-24)
+            $groups[(string) $r['name']] = [];
+        }
+        natcasesort($codes);
+        foreach ($codes as $code) {
+            $groups[$line[strtoupper((string) $code)] ?? 'Other'][] = (string) $code;
+        }
+
+        return array_filter($groups);
     }
 
     /**

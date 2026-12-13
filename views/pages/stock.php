@@ -123,8 +123,16 @@ $actionName = StockService::actionName(...);
 <?php foreach (['machine' => 'All machines', 'name' => 'All materials'] as $field => $all): $options = array_unique(array_filter(array_column($moves, $field))); natcasesort($options); ?>
     <select class="input" id="move_<?= $field ?>" aria-label="<?= $field === 'machine' ? 'Machine' : 'Material' ?>">
       <option value=""><?= $all ?></option>
-<?php foreach ($options as $o): ?>
+<?php foreach ($field === 'machine' ? StockService::byLine(array_values($options)) : ['' => $options] as $group => $values): ?>
+<?php if ($group !== ''): // machines under their line ?>
+      <optgroup label="<?= e($group) ?>">
+<?php endif; ?>
+<?php foreach ($values as $o): ?>
       <option><?= e($o) ?></option>
+<?php endforeach; ?>
+<?php if ($group !== ''): ?>
+      </optgroup>
+<?php endif; ?>
 <?php endforeach; ?>
     </select>
 <?php endforeach; ?>

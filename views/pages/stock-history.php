@@ -11,8 +11,13 @@ $first = ($pageNo - 1) * StockService::IN_PAGE;
 $arrow = fn (bool $on, int $to, string $mark, string $label) => $on ? '<a href="' . e($link($to)) . '" aria-label="' . $label . '">' . $mark . '</a>' : '<span aria-hidden="true">' . $mark . '</span>';
 $pick = function (string $name, string $label, string $all, array $options) use ($f): void {
     echo '<select class="input" name="' . $name . '" aria-label="' . $label . '"><option value="">' . $all . '</option>';
+    $option = fn ($value, $text) => '<option value="' . e((string) $value) . '"' . ((string) $value === $f[$name] ? ' selected' : '') . '>' . e((string) $text) . '</option>';
     foreach ($options as $value => $text) {
-        echo '<option value="' . e((string) $value) . '"' . ((string) $value === $f[$name] ? ' selected' : '') . '>' . e((string) $text) . '</option>';
+        if (is_array($text)) { // machines by line: a group named after the line
+            echo '<optgroup label="' . e((string) $value) . '">' . implode('', array_map(fn ($code) => $option($code, $code), $text)) . '</optgroup>';
+        } else {
+            echo $option($value, $text);
+        }
     }
     echo '</select>';
 };
@@ -37,7 +42,7 @@ $pick = function (string $name, string $label, string $all, array $options) use 
         <label class="text-xs text-muted">To <input class="input" type="date" name="to" value="<?= e($f['to']) ?>"></label>
 <?php $pick('action', 'Action', 'All actions', array_combine($actions, array_map([StockService::class, 'actionName'], $actions))); ?>
 <?php $pick('form', 'Form', 'All forms', $forms); ?>
-<?php $pick('machine', 'Machine', 'All machines', array_combine($machines, $machines)); ?>
+<?php $pick('machine', 'Machine', 'All machines', $machines); ?>
         <span class="search-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input class="input" type="search" name="q" value="<?= e($f['q']) ?>" maxlength="60" placeholder="Search material, sack, By or note" aria-label="Search"></span><?php // a search icon inside the box (the user 2026-12-10) ?>
         <noscript><button class="btn btn-sm" type="submit">Show</button></noscript>
       </form>

@@ -37,7 +37,7 @@ Who (2026-12-04, redone 2026-12-10): the super admin, admins of MH and of Admin,
 - Columns: Date, From, Material, kg, Sack, MH; the note on hover. The date / shift picker changes only the Movements panel.
 - A form with no `_IN` row in the ledger shows "Nothing recorded as coming in", even with kg on its card: the cards read `molding_pool`, and the ledger does not log every change of it (on 2026-12-07 it had no R rows).
 
-- Under the date / shift pickers: "All machines" and "All materials" selects (the user 2026-12-08; the material name, since a movement has no part). They list what moved in the shift and filter the feed together, in the page; a picked machine leaves only its Loads. The count chips stay the whole shift's; the minute refresh keeps the picks.
+- Under the date / shift pickers: "All machines" and "All materials" selects (machines grouped under their line, `StockService::byLine`, here and on History, the user 2026-12-14) (the user 2026-12-08; the material name, since a movement has no part). They list what moved in the shift and filter the feed together, in the page; a picked machine leaves only its Loads. The count chips stay the whole shift's; the minute refresh keeps the picks.
 
 ## Loaded (`/stock/loaded`, option C3, the user 2026-12-04)
 - Rail item under Stock (`views/partials/stock-rail.php`, shared by the Stock pages). Same people as above.
