@@ -106,6 +106,11 @@ final class StockService
             $where[] = '(r.partcode LIKE ? OR v.sack_no LIKE ? OR v.employee_name LIKE ? OR v.note LIKE ?)';
             array_push($params, $like, $like, $like, $like);
         }
+        if ($f['line'] !== '' && $f['machine'] === '') { // a Line alone: every machine of it
+            $codes = self::machineGroups()[$f['line']] ?? [];
+            $where[] = $codes === [] ? '0' : 'v.machine_code IN (' . implode(',', array_fill(0, count($codes), '?')) . ')';
+            array_push($params, ...$codes);
+        }
         $from = ' FROM ' . self::table('molding_movements') . ' v LEFT JOIN ' . self::table('masterlist') . ' r ON r.id = v.resin_id'
             . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where));
 
@@ -133,16 +138,35 @@ final class StockService
         return ['rows' => $rows, 'total' => $total, 'page' => $pageNo ?? 1];
     }
 
-    /** The actions and machines the History dropdowns offer: what the movements hold. @return array{0:list<string>,1:array<string,list<string>>} machines by line */
+    /** The History dropdowns: the actions the movements hold, and every machine by line. @return array{0:list<string>,1:array<string,list<string>>} */
     public static function historyPicks(): array
     {
         $db = Database::connection();
         $table = self::table('molding_movements');
         $list = fn (string $col) => $db->query("SELECT DISTINCT $col FROM $table WHERE $col IS NOT NULL AND $col <> '' ORDER BY $col")->fetchAll(PDO::FETCH_COLUMN);
 
-        return [$list('action'), self::byLine($list('machine_code'))];
+        return [$list('action'), self::machineGroups()];
     }
 
+    /**
+     * Every machine by line, for the Line + Machine filters (the user 2026-12-14: all machines, not only the moved ones),
+     * plus the $seen codes the machines table lacks.
+     * @param list<string> $seen
+     * @return array<string,list<string>>
+     */
+    public static function machineGroups(array $seen = []): array
+    {
+        $codes = Database::connection()->query('SELECT code FROM ' . ScanService::machinesTable())->fetchAll(PDO::FETCH_COLUMN);
+        $known = array_map('strtoupper', $codes);
+        foreach ($seen as $code) {
+            if (!in_array(strtoupper($code), $known, true)) {
+                $codes[] = $code;
+                $known[] = strtoupper($code);
+            }
+        }
+
+        return self::byLine($codes);
+    }
     /**
      * Machine codes grouped by their line, for the Machine dropdowns (the user 2026-12-14: "hindi makita yung Line"):
      * line name => codes, lines in order, codes in natural order; a code with no line goes under "Other".

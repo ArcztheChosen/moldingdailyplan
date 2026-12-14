@@ -172,6 +172,7 @@ final class StockController
             'wide'    => true,
             'loads'   => $loads,
             'lines'   => Database::connection()->query('SELECT name FROM production_lines ORDER BY id')->fetchAll(PDO::FETCH_COLUMN),
+            'machineGroups' => StockService::machineGroups(array_values(array_diff(array_column($loads, 'machine'), ['—']))),
             'shift'   => $shift,
             'error'   => $error,
         ], 'app');
@@ -267,9 +268,15 @@ final class StockController
         };
         $text = fn (string $key, int $max) => mb_substr(trim(is_string($_GET[$key] ?? null) ? $_GET[$key] : ''), 0, $max);
 
-        return [
+        $f = [
             'from' => $date('from', date('Y-m-d', strtotime('-6 days'))), 'to' => $date('to', date('Y-m-d')),
-            'action' => $text('action', 30), 'form' => $text('form', 1), 'machine' => $text('machine', 30), 'q' => $text('q', 60),
+            'action' => $text('action', 30), 'form' => $text('form', 1), 'line' => $text('line', 30), 'machine' => $text('machine', 30), 'q' => $text('q', 60),
         ];
+        // Line first, then Machine: a machine of another line (the Line was just changed) is dropped
+        if ($f['machine'] !== '' && !in_array($f['machine'], StockService::machineGroups()[$f['line']] ?? [], true)) {
+            $f['machine'] = '';
+        }
+
+        return $f;
     }
 }

@@ -1,6 +1,6 @@
 <?php
-// Stock -> Loaded (option C3, the user 2026-12-04): every sack the TC22 loaded into a machine in a shift, a Line dropdown + search, totals on top.
-// Requires: $loads, $lines, $shift, $error (StockController::loaded).
+// Stock -> Loaded (option C3, the user 2026-12-04): every sack the TC22 loaded into a machine in a shift, Line and Machine dropdowns + search, totals on top.
+// Requires: $loads, $lines, $machineGroups (line => codes), $shift, $error (StockController::loaded).
 $machines = count(array_unique(array_map('strtoupper', array_column($loads, 'machine'))));
 $twice = count(array_unique(array_column(array_filter($loads, fn (array $l) => $l['twice'] !== null), 'sack')));
 $now = Shift::current();
@@ -51,6 +51,16 @@ $now = Shift::current();
       <option><?= e($l) ?></option>
 <?php endforeach; ?>
     </select>
+    <select class="input" id="load_machine" aria-label="Machine" hidden><?php // shown once a Line is picked (the user 2026-12-14) ?>
+      <option value="">All machines</option>
+<?php foreach ($machineGroups as $group => $codes): ?>
+      <optgroup label="<?= e($group) ?>">
+<?php foreach ($codes as $code): ?>
+        <option value="<?= e(strtoupper($code)) ?>"><?= e($code) ?></option>
+<?php endforeach; ?>
+      </optgroup>
+<?php endforeach; ?>
+    </select>
     <input class="input" type="search" id="load_search" placeholder="Search machine, material, sack or MH" aria-label="Search the loads">
   </div>
   <nav class="table-pager text-xs text-muted" id="load_pager" aria-label="Pages"></nav>
@@ -60,7 +70,7 @@ $now = Shift::current();
     <thead><tr><th>Time</th><th>Line</th><th>Machine</th><th>Material</th><th>Form</th><th class="num">kg</th><th>Sack</th><th>MH</th></tr></thead>
     <tbody id="load_rows">
 <?php foreach ($loads as $l): ?>
-      <tr data-line="<?= e($l['line']) ?>">
+      <tr data-line="<?= e($l['line']) ?>" data-machine="<?= e(strtoupper($l['machine'])) ?>">
         <td data-label="Time"><?= e(date('H:i', strtotime($l['at']))) ?></td>
         <td data-label="Line"><?= e($l['line']) ?></td>
         <td data-label="Machine"><?= e($l['machine']) ?></td>

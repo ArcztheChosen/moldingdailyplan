@@ -1529,7 +1529,7 @@ a.stock-kpi:hover .stock-kpi-icon, a.stock-kpi[aria-current] .stock-kpi-icon { b
 .stock-kpi.is-warn { border-color: var(--warning); }
 .stock-kpi.is-warn .stock-kpi-icon { background: color-mix(in srgb, var(--warning) 12%, transparent); }
 .stock-kpi.is-warn .stock-kpi-icon, .stock-kpi.is-warn .stock-kpi-kg, .stock-kpi.is-warn p { color: var(--warning); }
-.load-tools { display: flex; flex: 1; flex-wrap: wrap; gap: 0.5rem; max-width: 28rem; }
+.load-tools { display: flex; flex: 1; flex-wrap: wrap; gap: 0.5rem; max-width: 38rem; }
 .load-tools select { width: 9rem; flex: none; }
 .load-tools input { flex: 1; min-width: 10rem; }
 .stock-table td.is-twice { color: var(--warning); font-weight: 600; }
