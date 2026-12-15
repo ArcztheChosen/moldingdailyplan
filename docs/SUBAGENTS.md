@@ -9,7 +9,7 @@ Docs: https://code.claude.com/docs/en/sub-agents
 | `sonnet-coder` | Sonnet | Write code from a clear plan (small changes: the main Sonnet session does them) | Yes, never commits |
 | `haiku-helper` | Haiku | Commit, push, code comments. Not a coder | Comments only |
 | `haiku-finder` | Haiku | Find things in the code | No |
-| `ui-designer` | Sonnet | Design and styling: Figma, CSS, Tailwind (not in this project: hand-written CSS only) | Yes, never commits |
+| `ui-ux-designer` | Sonnet | UI/UX: user flow, design and styling, Figma, CSS, Tailwind (not in this project: hand-written CSS only) | Yes, never commits |
 
 Flow for a feature: `opus-planner` plans -> you approve -> code -> `haiku-helper` pushes (only when you say so).
 
