@@ -16,6 +16,10 @@ $now = Shift::current();
 $picked = isset($_GET['date']) ? ['date' => $shift['date'], 'key' => $shift['key']] : [];
 $link = fn (array $to = []) => url('stock') . (($q = http_build_query($picked + $to)) === '' ? '' : '?' . $q);
 $actionName = StockService::actionName(...);
+$tab = ($_GET['tab'] ?? '') === 'moves' ? 'moves' : 'pools'; // the picked tab (stock.js keeps ?tab= in the address, the user chose small pill tabs 2026-12-15)
+$tabs = fn () => '<div class="pill stock-tabs" role="tablist" aria-label="Stock sections">'
+    . '<button type="button" role="tab" data-tab="pools" aria-selected="' . ($tab === 'pools' ? 'true' : 'false') . '">Production pools<span class="n">' . count($pools) . '</span></button>'
+    . '<button type="button" role="tab" data-tab="moves" aria-selected="' . ($tab === 'moves' ? 'true' : 'false') . '">Movements<span class="n">' . count($moves) . '</span></button></div>';
 ?>
 <div class="teams-page">
 <?php $railActive = 'stock'; require __DIR__ . '/../partials/stock-rail.php'; ?>
@@ -28,7 +32,7 @@ $actionName = StockService::actionName(...);
       <p class="text-sm text-muted">Material in the molding area, in kg (virgin, recycled, mixed)</p>
     </div>
     <div class="page-actions">
-      <a class="btn btn-ghost btn-sm" href="<?= e($link($in ? ['in' => $in, 'p' => $incoming['page'] ?? 1] : [])) ?>"><svg <?= $svg ?>><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($link($in ? ['in' => $in, 'p' => $incoming['page'] ?? 1] : ($tab === 'moves' ? ['tab' => 'moves'] : []))) ?>"><svg <?= $svg ?>><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a>
       <?php $xlsx = ['title' => 'Download stock', 'note' => 'Stock now: the kg of each material now. In and out: what came in and went out of each material, per Day and Night shift, between the dates.', 'action' => url('stock/excel'), 'choices' => ['name' => 'sheets', 'items' => [['both', 'Both sheets', 'Stock now + In and out', true], ['moves', 'In and out only', '', true], ['now', 'Stock now only', 'no dates', false]]], 'from' => date('Y-m-d', strtotime('-6 days')), 'to' => date('Y-m-d')]; require __DIR__ . '/../partials/xlsx-dialog.php'; ?>
     </div>
   </div>
@@ -44,10 +48,12 @@ $actionName = StockService::actionName(...);
 <?php endforeach; ?>
   </div>
 
+<div id="panel_pools"<?= $tab === 'moves' ? ' hidden' : '' ?>>
 <?php if ($incoming): ?>
 <?php $pageNo = $incoming['page']; $total = $incoming['total']; $pages = (int) ceil($total / StockService::IN_PAGE); $first = ($pageNo - 1) * StockService::IN_PAGE; ?>
   <div class="card history table-card" id="stock_in">
     <div class="table-bar">
+      <?= $tabs() ?>
       <h2 class="stock-title">Coming in · <?= e($cards[$in][0]) ?></h2>
       <nav class="table-pager text-xs text-muted" aria-label="Pages">
         <span><?= $total ? ($first + 1) . '–' . min($total, $first + StockService::IN_PAGE) . ' of ' . $total : '0 rows' ?></span>
@@ -80,7 +86,7 @@ $actionName = StockService::actionName(...);
 <?php else: ?>
   <div class="card history table-card">
   <div class="table-bar">
-    <h2 class="stock-title" id="stock_count">Production pools · <?= count($pools) ?> material<?= count($pools) === 1 ? '' : 's' ?></h2>
+    <div id="stock_count"><?= $tabs() ?></div>
     <input class="input approval-search" type="search" id="stock_search" placeholder="Search material or type" aria-label="Search material">
     <button type="button" class="btn btn-ghost btn-sm" id="stock_clear" hidden>Clear filters</button>
     <nav class="table-pager text-xs text-muted" id="stock_pager" aria-label="Pages"></nav>
@@ -114,14 +120,15 @@ $actionName = StockService::actionName(...);
   </div>
 <?php endif; ?>
 </div>
+</div>
 
-<aside class="teams-side stock-moves" aria-label="Movements"><?php // clean feed with colored labels (option A, the user 2026-12-08) ?>
+<aside class="teams-side stock-moves" aria-label="Movements"<?= $tab === 'pools' ? ' hidden' : '' ?>><?php // data table like the Record page (option A, the user 2026-12-15) ?>
   <div class="move-head">
-  <h2 class="stock-title">Movements</h2>
-<?php if ($moves): // Machine + Material filter the feed in the page (stock.js; option A, 2026-12-08) ?>
+  <?= $tabs() ?>
+<?php if ($moves): // Machine + Material filter the table in the page (stock.js) ?>
   <div class="stock-pick">
-<?php foreach (['machine' => 'All machines', 'name' => 'All materials'] as $field => $all): $options = array_unique(array_filter(array_column($moves, $field))); natcasesort($options); ?>
-    <select class="input" id="move_<?= $field ?>" aria-label="<?= $field === 'machine' ? 'Machine' : 'Material' ?>">
+<?php foreach (['machine' => 'Machine', 'name' => 'Material'] as $field => $all): $options = array_unique(array_filter(array_column($moves, $field))); natcasesort($options); ?>
+    <select class="input mv-pick" id="move_<?= $field ?>" aria-label="<?= $all ?>">
       <option value=""><?= $all ?></option>
 <?php foreach ($field === 'machine' ? StockService::byLine(array_values($options)) : ['' => $options] as $group => $values): ?>
 <?php if ($group !== ''): // machines under their line ?>
@@ -140,6 +147,7 @@ $actionName = StockService::actionName(...);
 <?php endif; ?>
   <form class="stock-shift" method="get" action="<?= e(url('stock')) ?>">
     <?php if ($in): ?><input type="hidden" name="in" value="<?= e($in) ?>"><?php endif; ?>
+    <input type="hidden" name="tab" value="moves">
     <input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e($now['date']) ?>" aria-label="Date">
     <select class="input" name="key" aria-label="Shift">
       <option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day</option>
@@ -147,27 +155,34 @@ $actionName = StockService::actionName(...);
     </select>
   </form>
   </div>
-  <p class="move-counts"><?php // press one to list only that action (stock.js) ?><?php foreach ($count as $a => $n): ?><button type="button" data-action="<?= e($a) ?>" aria-pressed="false"><?= e($actionName($a)) ?> <?= $n ?></button><?php endforeach; ?></p>
-<?php if (!$moves): ?>
-  <p class="text-sm text-muted">No movements in this shift.</p>
-<?php endif; ?>
-  <p class="text-sm text-muted" id="move_none" role="status" hidden>No movement matches.</p>
-  <ul class="stock-feed">
+<?php if ($moves): ?>
+  <p class="move-counts"><?php // press one to list only that action; All lists everything (stock.js) ?><button type="button" data-action="" aria-pressed="true">All <em><?= count($moves) ?></em></button><?php foreach ($count as $a => $n): ?><button type="button" data-action="<?= e($a) ?>" aria-pressed="false"><?= e($actionName($a)) ?> <em><?= $n ?></em></button><?php endforeach; ?></p>
+  <div class="mv-scroll">
+  <table class="mv-grid">
+    <thead><tr><th>Time</th><th>Action</th><th>Material</th><th>Sack · by</th><th class="num">Kg</th><th class="num">Stock after</th></tr></thead>
+    <tbody id="move_rows">
 <?php foreach ($moves as $m): ?>
 <?php // green came in, blue went out (Load, Mix out), amber anything else (Adjust)
-      $tone = str_ends_with($m['action'], '_IN') ? 'success' : (in_array($m['action'], ['LOAD', 'MIX_OUT'], true) ? 'info' : 'warning');
-      $sign = StockService::sign($m['action'], $m['note'], $m['kg']); ?>
-    <li title="<?= e($m['note']) ?>" data-action="<?= e($m['action']) ?>" data-machine="<?= e($m['machine']) ?>" data-name="<?= e($m['name']) ?>">
-      <span class="text-sm text-muted"><?= e(date('H:i', strtotime($m['at']))) ?></span>
-      <div class="move-what">
-        <span class="badge badge-<?= $tone ?>"><?= e($actionName($m['action'])) ?><?= $m['machine'] ? ' → ' . e($m['machine']) : '' ?></span>
-        <span class="text-sm"><?= e($m['name']) ?></span>
-        <span class="text-xs text-muted"><?= e(implode(' · ', array_filter([$m['sack'] ? 'Sack ' . $m['sack'] : '', (string) $m['by']]))) ?></span>
-      </div>
-      <div class="move-kg"><strong class="text-sm<?= [-1 => ' is-out', 0 => '', 1 => ' is-in'][$sign] ?>"><?= [-1 => '−', 0 => '', 1 => '+'][$sign] ?><?= number_format(abs($m['kg']), 2) ?> kg</strong><span class="text-xs"><?= e($cards[$m['form']][0] ?? $m['form']) ?> stock after: <?= number_format($m['left'], 2) ?> kg</span></div>
-    </li>
+      $tone = str_ends_with($m['action'], '_IN') ? 'in' : (in_array($m['action'], ['LOAD', 'MIX_OUT'], true) ? 'out' : 'adj');
+      $sign = StockService::sign($m['action'], $m['note'], $m['kg']);
+      $icon = ['in' => '<path d="M17 7 7 17M7 8v9h9"/>', 'out' => '<path d="M7 17 17 7M8 7h9v9"/>', 'adj' => '<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>'][$tone]; ?>
+      <tr title="<?= e($m['note']) ?>" data-action="<?= e($m['action']) ?>" data-machine="<?= e($m['machine']) ?>" data-name="<?= e($m['name']) ?>">
+        <td data-label="Time" class="mv-time"><?= e(date('H:i', strtotime($m['at']))) ?></td>
+        <td data-label="Action"><span class="mv-act is-<?= $tone ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $icon ?></svg><?= e($actionName($m['action'])) ?><?= $m['machine'] ? ' → ' . e($m['machine']) : '' ?></span></td>
+        <td data-label="Material"><?= e($m['name']) ?></td>
+        <td data-label="Sack · by"><?php if ($m['sack']): ?><span class="mv-time"><?= e($m['sack']) ?></span> <?php endif; ?><span class="text-xs text-muted"><?= e(($m['sack'] && $m['by'] ? '· ' : '') . (string) $m['by']) ?></span></td>
+        <td data-label="Kg" class="num"><strong class="<?= [-1 => 'is-out', 0 => '', 1 => 'is-in'][$sign] ?>"><?= [-1 => '−', 0 => '', 1 => '+'][$sign] ?><?= number_format(abs($m['kg']), 2) ?></strong></td>
+        <td data-label="Stock after" class="num"><?= number_format($m['left'], 2) ?><br><span class="text-xs text-muted"><?= e($cards[$m['form']][0] ?? $m['form']) ?></span></td>
+      </tr>
 <?php endforeach; ?>
-  </ul>
+    </tbody>
+  </table>
+  </div>
+  <p class="text-sm text-muted mv-none" id="move_none" role="status" hidden>No movement matches.</p>
+  <p class="text-xs text-muted mv-foot" id="move_foot"><?= count($moves) ?> movements in this shift</p>
+<?php else: ?>
+  <div class="mv-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg><b>No movements in this shift</b><span class="text-xs text-muted">Loads, receipts and adjustments show here as they happen.</span></div>
+<?php endif; ?>
 </aside>
 </div>
 </div>

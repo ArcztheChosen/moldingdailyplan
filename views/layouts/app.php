@@ -122,6 +122,7 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
 <?php if ($script): ?>
   <script type="module" src="<?= e(asset('js/' . $script . '.js')) ?>"></script>
 <?php endif; ?>
+  <script type="module" src="<?= e(asset('js/modules/rail-slide.js')) ?>"></script>
   <script defer src="<?= e(asset('js/modules/update-notice.js')) ?>" data-version-url="<?= e(url('version')) ?>"></script>
 </body>
 </html>

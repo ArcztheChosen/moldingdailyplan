@@ -151,7 +151,7 @@ $chips = ['pending' => 'Waiting', 'approved' => 'Approved', 'rejected' => 'Rejec
 $moves = ['pending' => ['approved' => 'Approve', 'rejected' => 'Reject'], 'approved' => ['rejected' => 'Reject'], 'rejected' => ['approved' => 'Approve']][$show];
 $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'btn btn-sm' : 'btn btn-sm btn-outline';
 ?>
-<?php if ($can4m): // 4M: the super admin and the sub admins of Planner (2026-12-10) ?>
+<?php if ($can4m): // 4M: the super admin and the sub admins of Planner and of Admin (2026-12-15) ?>
 <p class="text-sm text-muted">Parts planned or scanned on a machine they are not registered for (production monitoring). Such a run still shows on the Dashboard, but it is left out of the Excel until it is approved. Approve to count the part as registered for that machine in this system only; engineering still has to register it in production monitoring.</p>
 <div class="card history table-card">
 <?php $apLink = fn (array $q) => url(($railMode ? 'planner/approvals?' : 'settings?') . http_build_query(($railMode ? [] : ['tab' => 'approvals']) + $q)); ?>

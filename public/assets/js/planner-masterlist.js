@@ -7,18 +7,37 @@ const save = document.querySelector('#ml_save');
 const addLabel = form.dataset.addLabel || 'Add to masterlist'; // a planner sends a request, the super / sub admin adds at once (2026-12-04)
 const fields = ['id', 'part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'machines'];
 const words = new Map(rows.map((tr) => [tr, tr.textContent.toLowerCase().replace(/-/g, '') + ' ' + tr.dataset.row.toLowerCase() + (tr.dataset.gap !== undefined ? ' missing' : '')])); // "missing" finds the red rows
+let card = 'all'; // the header card picked: all | missing | nomachine | new
+const inCard = { all: () => true, missing: (tr) => tr.dataset.gap !== undefined, nomachine: (tr) => JSON.parse(tr.dataset.row).machines === '', new: () => false };
+const requestRows = document.querySelector('.ml-requests'); // new parts waiting for approval
 
 function filter() {
   const q = search.value.trim().toLowerCase().replace(/-/g, '').split(/\s+/).filter(Boolean); // dashes ignored: 154852303 finds 1548523-03
   let shown = 0;
   for (const tr of rows) {
-    tr.hidden = !q.every((w) => words.get(tr).includes(w));
+    tr.hidden = !inCard[card](tr) || !q.every((w) => words.get(tr).includes(w));
     shown += tr.hidden ? 0 : 1;
   }
-  document.querySelector('#ml_none').hidden = shown > 0;
+  if (requestRows) requestRows.hidden = card !== 'all' && card !== 'new';
+  document.querySelector('#ml_none').hidden = shown > 0 || card === 'new';
+}
+
+// The edit panel is a drawer from the right (the user 2026-12-15): it opens with a row, + New part or Add; Cancel, Esc and the dim close it.
+const dim = document.querySelector('#ml_dim');
+function openDrawer() {
+  document.documentElement.style.setProperty('--drawer-top', (document.querySelector('.arc-header')?.getBoundingClientRect().bottom ?? 0) + 'px'); // under the header, so the bell stays in reach
+  form.inert = false;
+  form.classList.add('is-open');
+  dim.classList.add('is-open');
+}
+function closeDrawer() {
+  form.classList.remove('is-open');
+  dim.classList.remove('is-open');
+  form.inert = true;
 }
 
 function fill(row, heading) {
+  openDrawer();
   for (const f of fields) form.elements[f].value = row[f] ?? '';
   title.textContent = heading;
   save.disabled = false;
@@ -110,6 +129,12 @@ function endDrag(e) {
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);
 search.addEventListener('input', filter);
+// "+ New part" beside the search (the user 2026-12-15, design A): an empty panel for a new part + mold
+document.querySelector('#ml_new').addEventListener('click', () => {
+  rows.forEach((r) => r.removeAttribute('aria-selected'));
+  fill({}, 'New part + mold');
+  form.elements.part_code.focus();
+});
 document.querySelector('#ml_add').addEventListener('click', () => {
   rows.forEach((r) => r.removeAttribute('aria-selected'));
   const [code, mold] = search.value.split('#').map((s) => s.trim()); // "1580906-00 #4" -> Part Code + Mold #
@@ -128,7 +153,10 @@ document.querySelector('#ml_cancel').addEventListener('click', () => {
   form.reset();
   title.textContent = 'Pick a row to edit, or fill in to add a new part';
   save.disabled = true;
+  closeDrawer();
 });
+dim.addEventListener('click', () => document.querySelector('#ml_cancel').click());
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && form.classList.contains('is-open') && !delDlg.open) document.querySelector('#ml_cancel').click(); });
 
 // after a save: a refused row comes back as typed; a saved one is found by the search (its Part Code) and opened
 if (form.dataset.typed) {
@@ -151,42 +179,12 @@ if (params.get('from') === 'plan' && !form.dataset.typed && search.value) {
   if (hit) { pick(hit); hit.scrollIntoView({ block: 'nearest' }); form.elements.cavity.focus(); }
   else if (!shown.length || mold !== '') fill({ part_code: search.value, mold }, 'New part + mold');
 }
-// The splitter between the table and the edit panel (the user 2026-12-01): drag it (or arrow keys) to size the panel;
-// double-click puts it back. The width is remembered in this browser.
-const split = document.querySelector('#ml_split');
-const body = split.parentElement;
-const WIDTH_KEY = 'plan_board_masterlist_width';
-const MIN_EDIT = 256, MIN_LIST = 360; // px
-function setEdit(px, save = true) {
-  const w = Math.round(Math.max(MIN_EDIT, Math.min(body.clientWidth - 32 - MIN_LIST, px)));
-  body.style.setProperty('--ml-edit', `${w}px`);
-  split.setAttribute('aria-valuenow', String(w));
-  if (save) try { localStorage.setItem(WIDTH_KEY, String(w)); } catch { /* private window: not remembered */ }
-}
-try { const w = Number(localStorage.getItem(WIDTH_KEY)); if (w) setEdit(w, false); } catch { /* nothing remembered */ }
-split.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  split.setPointerCapture(e.pointerId);
-  split.classList.add('is-dragging');
-  const startX = e.clientX, startW = form.getBoundingClientRect().width;
-  const move = (ev) => setEdit(startW - (ev.clientX - startX), false); // dragging left widens the panel
-  split.addEventListener('pointermove', move);
-  split.addEventListener('pointerup', () => {
-    split.removeEventListener('pointermove', move);
-    split.classList.remove('is-dragging');
-    setEdit(form.getBoundingClientRect().width);
-  }, { once: true });
-});
-split.addEventListener('keydown', (e) => {
-  const step = { ArrowLeft: 32, ArrowRight: -32 }[e.key];
-  if (!step) return;
-  e.preventDefault();
-  setEdit(form.getBoundingClientRect().width + step);
-});
-split.addEventListener('dblclick', () => { body.style.removeProperty('--ml-edit'); try { localStorage.removeItem(WIDTH_KEY); } catch { /* ignore */ } });
-
-// "N missing Cavity / PW / RW" in the header: shows only those red rows (the user 2026-12-01)
-document.querySelector('#ml_gaps')?.addEventListener('click', () => { search.value = 'missing'; filter(); search.focus(); });
+// The header cards (the user 2026-12-15): each one shows only its rows.
+document.querySelectorAll('.ml-card').forEach((b) => b.addEventListener('click', () => {
+  card = b.dataset.card;
+  document.querySelectorAll('.ml-card').forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+  filter();
+}));
 
 // Sort by Cav. / PW / RW (the user 2026-12-11: many wrong 0s, mostly PW and RW): smallest first, so empty and 0 come to
 // the top; a second click turns it around, a third gives back the masterlist order.

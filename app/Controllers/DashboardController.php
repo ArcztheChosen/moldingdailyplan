@@ -10,7 +10,50 @@ final class DashboardController
     /** GET /dashboard/different: only the machines that are different from the plan, line by line, as the same cards (the user, 2026-12-08). */
     public static function different(): void
     {
+        Auth::requireRole('admin'); // only the admins see how many are different (the user 2026-12-15)
         self::index(true);
+    }
+
+    /** GET /dashboard/record (admins only, the user 2026-12-15): every machine that was different from the plan, with totals, filters and the Excel. */
+    public static function record(): void
+    {
+        Auth::requireRole('admin');
+        $f = MismatchRecord::filters();
+        $summary = MismatchRecord::summary($f);
+        $page = max(1, (int) ($_GET['p'] ?? 1));
+        $total = $summary['total'] ?? 0;
+        $app = require __DIR__ . '/../Config/app.php';
+        render('pages/dashboard-record', [
+            'title'    => 'Different from plan · record | ' . $app['name'],
+            'noindex'  => true,
+            'wide'     => true,
+            'f'        => $f,
+            'summary'  => $summary, // null = migration 046 not run; its total follows every filter (the table's pager)
+            'counts'   => MismatchRecord::summary(array_merge($f, ['status' => ''])), // the three tabs ignore the Status pick
+            'series'   => MismatchRecord::series($f),
+            'rows'     => $summary === null ? [] : MismatchRecord::rows($f, min($page, max(1, (int) ceil($total / MismatchRecord::PAGE)))),
+            'pageNo'   => min($page, max(1, (int) ceil($total / MismatchRecord::PAGE))),
+            'machines' => MismatchRecord::machines(),
+        ], 'app');
+    }
+
+    /** GET /dashboard/record/excel: every row of the record that the filters pick. */
+    public static function recordExcel(): void
+    {
+        Auth::requireRole('admin');
+        $f = MismatchRecord::filters();
+        $rows = array_map(fn (array $r) => [
+            new DateTimeImmutable($r['shift_date']), $r['shift'] === Shift::NIGHT ? 'Night' : 'Day', $r['line'], $r['machine'], $r['part_code'], $r['part_name'],
+            $r['plan_material'], $r['loaded_material'], MismatchRecord::whyLabel($r['why']), $r['fixed_at'] === null ? 'Open' : 'Plan changed', $r['fixed_by'], $r['mh'],
+        ], MismatchRecord::rows($f, 0));
+        $file = TableExcel::build('Record', ['Date' => 12, 'Shift' => 8, 'Line' => 10, 'Machine' => 12, 'Part Code' => 16, 'Part Name' => 30, 'Plan material' => 36, 'Loaded material' => 36, 'Why' => 22, 'Status' => 14, 'Plan changed by' => 24, 'MH' => 24], $rows);
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="Different from plan record.xlsx"');
+        header('Content-Length: ' . strlen($file));
+        header('Cache-Control: no-store');
+        echo $file;
+        exit;
     }
 
     public static function index(bool $diffPage = false): void
@@ -24,7 +67,7 @@ final class DashboardController
             'noindex' => true,
             'script'  => 'dashboard',
             'wide'    => true, // full width like /board (the user, 2026-11-23)
-            'bell'    => true, // the alerts bell in the navbar (only this page has the board data)
+            'bell'    => Auth::user()['role'] === 'admin', // the alerts bell in the navbar (only this page has the board data); admins only (2026-12-15)
         ], 'app');
     }
 

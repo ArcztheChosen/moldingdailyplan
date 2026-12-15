@@ -31,7 +31,7 @@ if ($rail !== null): ?>
       </div>
     </div>
     <div class="board-head-pills"><?php // every line's "different from plan" in one pill, left of Live (the user 2026-11-28) ?>
-<?php if (empty($diffPage)): // the red box opens the Different from plan page, on /board its public twin (2026-12-08) ?>
+<?php if (empty($diffPage) && (!empty($allLines) || Auth::user()['role'] === 'admin')): // the red box opens the Different from plan page, on /board its public twin (2026-12-08) ?>
       <span class="diff-pill is-same text-xs" id="board_same" hidden></span>
       <a class="diff-pill text-xs" id="board_diff" href="<?= e(url(!empty($allLines) ? 'board/different' : 'dashboard/different')) ?>" title="See these machines" hidden></a>
 <?php endif; ?>

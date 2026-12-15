@@ -98,7 +98,8 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
   </div>
 
   <div class="teams-right"><?php // Add a run, its own panel (the user 2026-11-28: "dapat hiwalay") ?>
-  <aside class="teams-side teams-add" id="add_panel"><?php // always there; says what to do before a machine is picked (the user 2026-11-28: "bakit nawawala") ?>
+  <aside class="teams-side teams-add" id="add_panel" inert><?php // always there; says what to do before a machine is picked (the user 2026-11-28: "bakit nawawala") ?>
+    <button class="add-close" type="button" id="add_close" aria-label="Close">×</button><?php // Add a run is a drawer from the right (the user 2026-12-15): a machine tile opens it, × / Done / Esc close it ?>
     <p class="text-sm text-muted" id="add_hint">Add a run: pick a machine first.</p>
   <form id="machine_form" class="modal-form" autocomplete="off" hidden>
     <h2 class="text-sm modal-label" id="form_title">Add a run</h2>
@@ -141,6 +142,7 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
     <p class="text-sm plan-error" id="plan_error" role="alert" hidden></p>
     <div class="machine-actions">
       <button class="btn" type="submit">Save</button>
+      <button class="btn btn-outline" type="button" id="add_done">Done</button>
     </div>
   </form>
   </aside>

@@ -54,6 +54,9 @@ final class MailJobs
         $dry = (bool) ($opt['dry'] ?? false);
         $testTo = $opt['to'] ?? null;
         $out = [];
+        if ($testTo === null && !$dry) {
+            MismatchRecord::capture($shift); // the Record page keeps every one, also with the Alert email switched off (the user 2026-12-15)
+        }
         if ($testTo === null && !AppSettings::on('alert_email')) {
             return ['OFF: the Alert email switch in Settings -> Alerts is off.'];
         }
@@ -193,6 +196,7 @@ final class MailJobs
                             'machine' => $m['code'], 'line' => $line['name'], 'shift' => $label, 'shift_key' => $shift['key'],
                             'part_code' => $part, 'part_name' => $scan['part_name'] ?? $i['name'] ?? null,
                             'plan_material' => $i['material'] ?? null, 'loaded_material' => $scan['name'] ?? 'Not linked to a material',
+                            'why' => $i['run_scan']['why'] ?? $m['why'] ?? null, // what was different (the Record page, 2026-12-15)
                             'mh' => $scan['by'] ?? null, 'it_operator' => $i['box_by'] ?? null, 'loaded_at' => $scan['time'] ?? null,
                         ],
                     ];

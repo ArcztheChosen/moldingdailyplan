@@ -90,6 +90,7 @@ async function restoreDraft() {
   moldNote();
   fillMats();
   $('form_title').textContent = 'Your unfinished run';
+  openAdd();
 }
 
 // Mold # of the picked part (design A, the user 2026-12-14): a dropdown of its Masterlist molds, or typed. One mold fills
@@ -556,7 +557,7 @@ function renderTiles() {
     if (m.items.length) el('span', 'plan-tile-pulse', undefined, t).setAttribute('aria-hidden', 'true'); // planned: a green pulsing dot, no text (the user 2026-11-28)
     if (draftsOf(m)) { t.dataset.draft = '1'; el('span', 'plan-tile-sub is-draft', 'Not saved', t); }
     t.setAttribute('aria-label', `${m.code}: ${m.items.length ? `${m.items.length} run${m.items.length > 1 ? 's' : ''} planned` : 'no plan'}${draftsOf(m) ? ', not saved' : ''}`);
-    t.addEventListener('click', () => openMachine(m.code));
+    t.addEventListener('click', () => { openMachine(m.code); openAdd(); });
   }
   renderDraftBar(line);
 }
@@ -635,6 +636,22 @@ function openLine(name) {
   render();
   beat();
 }
+
+// Add a run is a drawer from the right (the user 2026-12-15): a machine tile opens it (the table of runs keeps the rest of
+// the width and stays readable, no dim); Save keeps it open for the next run; ×, Done and Esc close it.
+function openAdd() {
+  if (!machine || data?.read_only) return;
+  document.documentElement.style.setProperty('--drawer-top', (document.querySelector('.arc-header')?.getBoundingClientRect().bottom ?? 0) + 'px'); // under the header, so the bell stays in reach
+  $('add_panel').inert = false;
+  root.classList.add('add-open');
+}
+function closeAdd() {
+  root.classList.remove('add-open');
+  $('add_panel').inert = true;
+}
+$('add_close').addEventListener('click', closeAdd);
+$('add_done').addEventListener('click', closeAdd);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('add-open') && !document.querySelector('dialog[open]')) closeAdd(); });
 
 function openMachine(c) {
   if (c !== code) { editing = 0; resetForm(); }

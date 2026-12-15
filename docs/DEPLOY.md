@@ -46,3 +46,5 @@ Sacks whose QR still carries an old id (424–484) are not found by the Scanner:
 - Test without sending: `C:\xampp\php\php.exe tests/mail_jobs_check.php "2026-12-09 day"` (checks + a dry run) or `C:\xampp\php\php.exe bin/mail-jobs.php --dry-run`. Test that sends: `C:\xampp\php\php.exe bin/mail-jobs.php --to=you@example.com --shift="2026-12-09 day"` (every email of that shift to you only, the plan even when not verified, nothing remembered).
 
 - **TV board on a PC** (the user 2026-12-15, Dahua screen): turn off sleep and screen-off on that PC and open `/board` as usual, F11. Steps: `docs/TV-BOARD.md`.
+
+- **Different from plan record** (2026-12-15): run migration **046** (`mismatch_log`) before using the Record page; `MailJobs::run` (the every-minute job or any open page) fills it, even with the Alert email switch off. It records from the day it is run; older shifts are not back-filled.

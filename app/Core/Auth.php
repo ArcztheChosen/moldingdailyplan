@@ -136,7 +136,7 @@ final class Auth
         $sub = self::isSubAdmin();
 
         return match ($power) {
-            '4m'      => $sub && $side === 'planner',
+            '4m'      => $sub && ($side === 'planner' || $side === 'admin'), // Admin too (the user 2026-12-15)
             'overall' => $sub && $side === 'admin',
             'users'   => ($sub && $side === 'admin') || $side === 'mh',
             'email'   => $side === 'admin', // Alerts -> Alert email: Admin of Admin, sub or not (the user 2026-12-10)

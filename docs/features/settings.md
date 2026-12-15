@@ -7,7 +7,7 @@ Current behavior. History and reasons: vault `10 Projects/molding-daily-plan/dec
 | | General | Users | Alerts | Approvals | Data | Lab |
 |---|---|---|---|---|---|---|
 | Super admin | ✓ | ✓ all | ✓ | ✓ (4M + Masterlist) | ✓ | ✓ |
-| Sub admin of Admin | — | ✓ every role, Admin too (not the super admin) | ✓ | Masterlist requests | — | — |
+| Sub admin of Admin | — | ✓ every role, Admin too (not the super admin) | ✓ | ✓ (4M since 2026-12-15 + Masterlist) | — | — |
 | Sub admin of Planner | 403: its 4M list is `/planner/approvals` on the Plan rail (2026-12-10) | | | | | |
 | Admin of MH (sub or not) | 403: its Users is `/stock/users` on the Stock rail (2026-12-10) | | | | | |
 | Admin of Planner (not sub), an admin with no side, Planner, MH, Logistics, Viewer, scanner | 403 | | | | | |

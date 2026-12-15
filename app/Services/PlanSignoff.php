@@ -26,24 +26,6 @@ final class PlanSignoff
     }
 
     /**
-     * The admins who can verify: every active admin whose Admin of is Planner, sub admins too (2026-12-10; not the super admin;
-     * the user, 2026-11-25: "makikita dapat kung sino pwede"; others hidden since 2026-12-04). Receive is every planner.
-     * @return list<array{name:string, verify:bool, receive:bool}>
-     */
-    public static function admins(): array
-    {
-        $sides = AppSettings::adminSides();
-        $out = [];
-        foreach (Database::connection()->query("SELECT id, full_name, employee_id FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY full_name") as $u) {
-            if (($sides[(int) $u['id']] ?? '') === 'planner') { // only who can verify: Admin of Planner (the user 2026-12-04: the other admins showed as "Not set")
-                $out[] = ['name' => (string) $u['full_name'], 'verify' => true, 'receive' => false];
-            }
-        }
-
-        return $out;
-    }
-
-    /**
      * Verify: a plain admin (not a sub admin) whose "Admin of" is Planner (2026-12-01). Receive: any active
      * planner (2026-11-26). The super admin only receives: it never verifies (the user 2026-12-04; it did both since 2026-11-26).
      */

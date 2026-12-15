@@ -8,6 +8,8 @@ return [
     'POST /'         => [AuthController::class, 'login'],
     'GET /dashboard'       => [DashboardController::class, 'index'],
     'GET /dashboard/different' => [DashboardController::class, 'different'], // 2026-12-08
+    'GET /dashboard/record' => [DashboardController::class, 'record'], // admins: the record of every different from plan (2026-12-15)
+    'GET /dashboard/record/excel' => [DashboardController::class, 'recordExcel'],
     'GET /dashboard/board' => [DashboardController::class, 'board'],
     'GET /settings'        => [SettingsController::class, 'index'], // super admin only
     'POST /settings'       => [SettingsController::class, 'save'],

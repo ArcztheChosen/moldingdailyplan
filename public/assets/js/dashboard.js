@@ -1185,6 +1185,20 @@ function drawLineJump(lines) {
 }
 if (lineJump) window.addEventListener('scroll', markLineJump, { passive: true });
 
+// /board: once scrolled down, a floating button at the middle right goes back to the top (the user, 2026-12-15).
+const toTop = ALL_LINES ? el('button', 'to-top', undefined, document.body) : null;
+if (toTop) {
+  toTop.type = 'button';
+  toTop.hidden = true;
+  toTop.title = 'Back to top';
+  toTop.setAttribute('aria-label', 'Back to top');
+  toTop.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  const showToTop = () => { toTop.hidden = window.scrollY < 300; };
+  window.addEventListener('scroll', showToTop, { passive: true });
+  showToTop();
+}
+
 function renderBoard() {
   // Redrawing empties the board for a moment, which pulled the page back to the top on every 30 s refresh (the user
   // noticed, 2026-11-18): keep the scroll position and put it back at the end.

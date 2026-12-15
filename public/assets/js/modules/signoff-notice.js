@@ -17,7 +17,7 @@ const open = (n) => requestAnimationFrame(() => requestAnimationFrame(() => n.cl
 function toast(item) {
   const t = el('div', 'toast is-warning signoff-toast', '', document.body);
   t.setAttribute('role', 'status');
-  el('span', '', `${item.title} · ${item.kind === 'verify' ? 'waiting for your verify' : 'waiting for your receive'}`, t);
+  el('span', '', item.kind === 'approve' ? `${item.text} · waiting for approval` : `${item.title} · ${item.kind === 'verify' ? 'waiting for your verify' : 'waiting for your receive'}`, t);
   const go = el('a', 'btn btn-sm btn-outline', 'Open', t);
   go.href = item.url;
   const x = el('button', 'btn btn-sm btn-ghost', 'Dismiss', t);
@@ -30,11 +30,11 @@ function modal(item) {
   return new Promise((done) => {
     const d = el('dialog', 'ios-alert', '', document.body);
     const body = el('div', 'ios-alert-body', '', d);
-    el('h2', '', item.kind === 'verify' ? 'Plan waiting for verify' : 'Plan waiting for receive', body);
-    el('p', '', `${item.title} · ${item.kind === 'verify' ? 'sent' : 'verified'} by ${item.by}`, body);
+    el('h2', '', item.kind === 'approve' ? 'Waiting for approval' : item.kind === 'verify' ? 'Plan waiting for verify' : 'Plan waiting for receive', body);
+    el('p', '', item.kind === 'approve' ? item.text : `${item.title} · ${item.kind === 'verify' ? 'sent' : 'verified'} by ${item.by}`, body);
     const acts = el('div', 'ios-alert-actions', '', d);
     const later = el('button', '', 'Later', acts);
-    const go = el('button', '', 'Open', acts);
+    const go = el('button', '', item.kind === 'approve' ? 'Review' : 'Open', acts);
     later.type = go.type = 'button';
     const close = (then) => { d.classList.remove('is-open'); setTimeout(() => { d.close(); d.remove(); then(); done(); }, 230); };
     later.addEventListener('click', () => close(() => toast(item)));
@@ -51,7 +51,15 @@ async function check() {
   busy = true;
   try {
     const body = await (await fetch(url, { headers: { Accept: 'application/json' } })).json();
+    if (!(body.items ?? []).some((i) => i.kind === 'approve')) sessionStorage.setItem('approve_seen', '0'); // nothing waits any more: the next one pops up
     for (const item of body.items ?? []) {
+      if (item.kind === 'approve') { // pops up only when the number goes up in this browser session; a lower number just lowers the mark
+        const mark = Number(sessionStorage.getItem('approve_seen') || 0);
+        sessionStorage.setItem('approve_seen', String(item.count));
+        if (item.count <= mark) continue;
+        await modal(item);
+        continue;
+      }
       if (seen.has(item.key)) continue;
       seen.add(item.key);
       sessionStorage.setItem('signoff_seen', JSON.stringify([...seen]));

@@ -224,7 +224,7 @@ final class PlannerController
             'shift'   => $shift,
             'wide'    => true,
             'sheet'   => PlanExcel::html(self::sheetData($shift)), // built HTML; every text in it is escaped by PlanExcel
-            'signoff' => !PlanSignoff::on() ? null : PlanSignoff::forShift($shift) + ['can_verify' => PlanSignoff::can('verified', (int) Auth::user()['id']), 'can_receive' => PlanSignoff::can('received', (int) Auth::user()['id']), 'admins' => PlanSignoff::admins(), 'me' => (int) Auth::user()['id']],
+            'signoff' => !PlanSignoff::on() ? null : PlanSignoff::forShift($shift) + ['can_verify' => PlanSignoff::can('verified', (int) Auth::user()['id']), 'can_receive' => PlanSignoff::can('received', (int) Auth::user()['id']), 'me' => (int) Auth::user()['id']],
         ], 'app');
     }
 
@@ -279,6 +279,18 @@ final class PlannerController
             'key'   => $w['kind'] . '|' . $w['shift']['date'] . '|' . $w['shift']['key'] . '|' . $w['at'],
             'url'   => url('planner/preview?date=' . $w['shift']['date'] . '&shift=' . $w['shift']['key']),
         ], PlanSignoff::waiting((int) Auth::user()['id']));
+        // 4M runs (who may approve 4M) and Masterlist requests (who may decide them) waiting: one more notice, shown when the
+        // number goes up (the user 2026-12-15, design A)
+        $four = Auth::may('4m') ? PartApprovals::pendingCount() : 0;
+        $lists = Auth::may('overall') ? MasterlistRequests::pendingCount() : 0;
+        if ($four + $lists > 0) {
+            $items[] = [
+                'kind'  => 'approve',
+                'count' => $four + $lists,
+                'text'  => implode(' and ', array_filter([$four ? $four . ' 4M run' . ($four > 1 ? 's' : '') : '', $lists ? $lists . ' Masterlist request' . ($lists > 1 ? 's' : '') : ''])),
+                'url'   => url(Auth::may('overall') ? 'settings?tab=approvals' : 'planner/approvals'),
+            ];
+        }
         json_response(['ok' => true, 'items' => $items]);
     }
 

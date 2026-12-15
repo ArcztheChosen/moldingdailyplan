@@ -51,10 +51,13 @@ function filterMoves() {
   const machine = document.querySelector('#move_machine')?.value ?? '';
   const name = document.querySelector('#move_name')?.value ?? '';
   const action = document.querySelector('.move-counts [aria-pressed="true"]')?.dataset.action ?? '';
-  const rows = [...document.querySelectorAll('.stock-feed li')];
-  for (const li of rows) li.hidden = (machine !== '' && li.dataset.machine !== machine) || (name !== '' && li.dataset.name !== name) || (action !== '' && li.dataset.action !== action);
+  const rows = [...document.querySelectorAll('#move_rows tr')];
+  for (const tr of rows) tr.hidden = (machine !== '' && tr.dataset.machine !== machine) || (name !== '' && tr.dataset.name !== name) || (action !== '' && tr.dataset.action !== action);
+  const shown = rows.filter((tr) => !tr.hidden).length;
   const none = document.querySelector('#move_none');
-  if (none) none.hidden = !rows.length || rows.some((li) => !li.hidden);
+  if (none) none.hidden = !rows.length || shown > 0;
+  const foot = document.querySelector('#move_foot');
+  if (foot) foot.textContent = shown === rows.length ? `${rows.length} movements in this shift` : `${shown} of ${rows.length} movements`;
 }
 
 // Light refresh (the user 2026-12-04: "1m, hindi mabigat"): one GET of this page, only these parts are swapped, the search stays; not while the tab is hidden.
@@ -74,7 +77,10 @@ async function refresh() {
       const select = document.querySelector(sel);
       if (select && [...select.options].some((o) => o.value === value)) select.value = value;
     }
-    if (action) document.querySelector(`.move-counts [data-action="${action}"]`)?.setAttribute('aria-pressed', 'true');
+    if (action) { // the fresh panel starts on All: put the picked action back
+      document.querySelector('.move-counts [data-action=""]')?.setAttribute('aria-pressed', 'false');
+      document.querySelector(`.move-counts [data-action="${action}"]`)?.setAttribute('aria-pressed', 'true');
+    }
     filterMoves();
     arrange();
     filter();
@@ -103,12 +109,22 @@ document.addEventListener('change', (e) => {
   e.target.closest('.stock-shift')?.requestSubmit();
   if (e.target.closest('.stock-pick')) filterMoves();
 });
-// A count chip lists only its action; pressing it again lists all.
+// A count button lists only its action; All (data-action empty) lists everything.
 document.addEventListener('click', (e) => {
   const chip = e.target.closest('.move-counts button');
   if (!chip) return;
-  const on = chip.getAttribute('aria-pressed') !== 'true';
-  for (const b of chip.parentElement.children) b.setAttribute('aria-pressed', String(on && b === chip));
+  for (const b of chip.parentElement.children) b.setAttribute('aria-pressed', String(b === chip));
   filterMoves();
+});
+// Production pools / Movements tabs (the user 2026-12-15): no reload; ?tab=moves stays in the address so a refresh or a shift pick keeps the tab.
+document.addEventListener('click', (e) => {
+  const tab = e.target.closest('.stock-tabs button')?.dataset.tab;
+  if (!tab) return;
+  document.querySelector('#panel_pools')?.toggleAttribute('hidden', tab !== 'pools');
+  document.querySelector('.stock-moves')?.toggleAttribute('hidden', tab !== 'moves');
+  for (const b of document.querySelectorAll('.stock-tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  const url = new URL(location.href);
+  if (tab === 'moves') url.searchParams.set('tab', 'moves'); else url.searchParams.delete('tab');
+  history.replaceState(null, '', url);
 });
 setInterval(refresh, 60000);

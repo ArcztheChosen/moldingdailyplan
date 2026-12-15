@@ -12,8 +12,18 @@ $gaps = count(array_filter($rows, fn (array $r) => $r['cavity'] === null || $r['
 <div class="page-header">
   <div>
     <h1 class="page-title">Masterlist</h1>
-    <p class="text-sm text-muted"><?= count($rows) ?> part + mold<?php if ($gaps): ?> · <button class="ml-gap-count" type="button" id="ml_gaps" title="Show only these"><?= $gaps ?> missing Cavity / PW / RW</button><?php endif; ?><?= $noMachine ? ' · ' . $noMachine . ' with no machine' : '' ?> · Cavity, PW and RW give the Plan's Mats</p>
+    <p class="text-sm text-muted">Every part + mold the Plan can run. Cavity, PW and RW give the Plan's Mats; the machines say where a part may run.<?= $gaps || $noMachine ? ' <span class="ml-todo">' . implode(' · ', array_filter([$gaps ? $gaps . ' to complete' : '', $noMachine ? $noMachine . ' with no machine' : ''])) . '</span>' : ' <span class="ml-done">Everything is complete.</span>' ?></p>
   </div>
+</div>
+<div class="ml-cards" role="group" aria-label="Show in the table"><?php // design A: the cards filter the table (the user 2026-12-15)
+foreach ([
+    'all'       => ['All parts', count($rows), 'part + mold', false, 'Every part + mold'],
+    'missing'   => ['Missing', $gaps, 'Cavity / PW / RW', true, "Cavity, PW and RW give the Plan's Mats"],
+    'nomachine' => ['No machine', $noMachine, 'no machine set', true, 'Parts with no machine'],
+    'new'       => ['New', count($requests ?: []), 'waiting for approval', false, 'New parts waiting for approval'],
+] as $key => [$label, $n, $hint, $bad, $tip]): ?>
+  <button class="ml-card<?= $bad ? ($n ? ' is-bad' : ' is-ok') : '' ?>" type="button" data-card="<?= $key ?>" title="<?= e($tip) ?>" aria-pressed="<?= $key === 'all' ? 'true' : 'false' ?>"<?= $n ? '' : ' disabled' ?>><span><?= e($label) ?></span><b><?= (int) $n ?></b><span><?= e($hint) ?></span></button>
+<?php endforeach; ?>
 </div>
 
 <?php
@@ -29,6 +39,7 @@ require __DIR__ . '/../components/alert.php';
   <div class="ml-left"><?php // the search sits above the table, at its right (the user, 2026-12-09: "sa taas neto" = over the Machines column) ?>
   <div class="ml-tools">
     <input class="input ml-search" type="search" id="ml_search" value="<?= e((string) ($_GET['q'] ?? '')) ?>" placeholder="Search part, name, material or machine" aria-label="Search the masterlist">
+    <button class="btn btn-sm btn-outline" type="button" id="ml_new" title="Start a new part + mold in the panel">+ New part</button><?php // the user 2026-12-15 (design A): a clear way to add; before, only the search or typing in the empty panel ?>
   </div>
   <div class="card ml-list">
     <table class="history-table ml-table">
@@ -67,16 +78,16 @@ require __DIR__ . '/../components/alert.php';
     <p class="text-sm text-muted ml-none" id="ml_none" hidden>Nothing matches. <button class="btn btn-sm btn-outline" type="button" id="ml_add">Add it as a new part</button></p><?php // search only, no Add part button (the user 2026-12-01): a new part starts from a search that finds nothing ?>
   </div>
   </div>
-  <div class="notes-split" id="ml_split" role="separator" aria-orientation="vertical" aria-label="Resize the edit panel (arrow keys)" aria-valuemin="256" tabindex="0"></div><?php // drag to widen the edit panel (the user 2026-12-01), like the Notes page ?>
 
-  <form class="card ml-edit" method="post" action="<?= e(url('planner/masterlist')) ?>" id="ml_form" data-add-label="<?= $boss ? 'Add to masterlist' : 'Send request' ?>"<?= $typed && $error ? ' data-typed="' . e(json_encode($typed)) . '"' : '' ?>>
+  <div class="ml-dim" id="ml_dim"></div><?php // the edit panel is a drawer from the right (the user 2026-12-15, like the shadcn dashboard); the dim closes it ?>
+  <form class="card ml-edit" inert method="post" action="<?= e(url('planner/masterlist')) ?>" id="ml_form" data-add-label="<?= $boss ? 'Add to masterlist' : 'Send request' ?>"<?= $typed && $error ? ' data-typed="' . e(json_encode($typed)) . '"' : '' ?>>
     <?= csrf_field() ?>
     <input type="hidden" name="id" id="ml_id">
     <h2 class="ml-edit-title" id="ml_title">Pick a row to edit, or fill in to add a new part</h2><?php // the user 2026-12-04: adding needs no pick ?>
     <div class="ml-grid">
       <label class="ml-field ml-wide"><span class="label">Part Code</span><input class="input" name="part_code" required maxlength="40" autocomplete="off"></label>
       <label class="ml-field"><span class="label">Mold #</span><input class="input" name="mold" inputmode="numeric" maxlength="5" placeholder="0 = none"></label>
-      <label class="ml-field ml-two"><span class="label">Elastomer / Shaft</span><input class="input" name="extra" maxlength="20"></label>
+      <label class="ml-field ml-two"><span class="label">Elastomer / Shaft</span><input class="input" name="extra" maxlength="20" placeholder="Optional"></label>
       <label class="ml-field ml-wide"><span class="label">Part Name</span><input class="input" name="part_name" maxlength="150"></label>
       <label class="ml-field ml-wide"><span class="label">Material</span><input class="input" name="material" maxlength="150" list="ml_materials" autocomplete="off" placeholder="Type to search the material list"></label><?php // molding_resin.masterlist only (2026-12-04): sets the part's material in part_resins ?>
       <datalist id="ml_materials"><?php foreach (array_keys($materials) as $label): ?><option value="<?= e($label) ?>"></option><?php endforeach; ?></datalist>
