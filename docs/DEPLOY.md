@@ -44,3 +44,5 @@ Sacks whose QR still carries an old id (424–484) are not found by the Scanner:
   `schtasks /Create /TN "Molding Daily Plan emails" /SC MINUTE /MO 1 /RU SYSTEM /TR "C:\xampp\htdocs\moldingdailyplan\bin\mail-jobs.bat"`
   (change the path if the app is elsewhere). It runs `bin/mail-jobs.php` every minute and writes only SENT / FAILED lines to `bin/mail-jobs.log`; a failure also shows as a red box in Settings -> General. Stop it: `schtasks /Delete /TN "Molding Daily Plan emails" /F`.
 - Test without sending: `C:\xampp\php\php.exe tests/mail_jobs_check.php "2026-12-09 day"` (checks + a dry run) or `C:\xampp\php\php.exe bin/mail-jobs.php --dry-run`. Test that sends: `C:\xampp\php\php.exe bin/mail-jobs.php --to=you@example.com --shift="2026-12-09 day"` (every email of that shift to you only, the plan even when not verified, nothing remembered).
+
+- **TV board on a mini PC** (the user 2026-12-15, Dahua screen): copy `bin/tv-board-setup.bat` to that PC and run it once: no sleep / screen off (old settings saved to the Desktop as `power-before.txt`), `/board` opens full screen in Edge at sign-in. The screen's own auto standby is set on the screen itself.

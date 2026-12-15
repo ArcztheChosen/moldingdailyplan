@@ -637,8 +637,10 @@ final class PlanExcel
             . '<sheetData>' . $rows . '</sheetData>'
             . '<mergeCells count="' . count($this->merges) . '">' . $merges . '</mergeCells>'
             . '<printOptions horizontalCentered="1"/>'
-            . '<pageMargins left="0" right="0" top="0.3937" bottom="0.2362" header="0" footer="0"/>'
+            . '<pageMargins left="0" right="0" top="0.3937" bottom="0.5" header="0" footer="0.2"/>'
             . '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/>'
+            // when the file was downloaded, bottom right of the printout like Book1's footer (the user 2026-12-15); not scaled with the page
+            . '<headerFooter scaleWithDoc="0"><oddFooter>&amp;R&amp;20 ' . date('m/d/Y g:i A') . '</oddFooter></headerFooter>'
             . '<drawing r:id="rId1"/>'
             . '</worksheet>';
     }
