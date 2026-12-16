@@ -8,7 +8,7 @@ return [
     'POST /'         => [AuthController::class, 'login'],
     'GET /dashboard'       => [DashboardController::class, 'index'],
     'GET /dashboard/different' => [DashboardController::class, 'different'], // 2026-12-08
-    'GET /dashboard/record' => [DashboardController::class, 'record'], // admins: the record of every different from plan (2026-12-15)
+    'GET /dashboard/record' => [DashboardController::class, 'record'], // admins + planners: the record of every different from plan (2026-12-15)
     'GET /dashboard/record/excel' => [DashboardController::class, 'recordExcel'],
     'POST /dashboard/record/send' => [DashboardController::class, 'recordSend'], // send a verified alert email now (2026-12-16)
     'GET /mismatch/waiting' => [DashboardController::class, 'mismatchWaiting'], // the planners' cause pop-up (2026-12-16)

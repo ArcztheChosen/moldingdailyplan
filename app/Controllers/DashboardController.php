@@ -17,7 +17,7 @@ final class DashboardController
     /** GET /dashboard/record (admins only, the user 2026-12-15): every machine that was different from the plan, with totals, filters and the Excel. */
     public static function record(): void
     {
-        Auth::requireRole('admin');
+        Auth::requireRole('admin', 'planner'); // planners too (the user, 2026-12-16)
         $f = MismatchRecord::filters();
         $summary = MismatchRecord::summary($f);
         $page = max(1, (int) ($_GET['p'] ?? 1));
@@ -88,7 +88,7 @@ final class DashboardController
     /** GET /dashboard/record/excel: every row of the record that the filters pick. */
     public static function recordExcel(): void
     {
-        Auth::requireRole('admin');
+        Auth::requireRole('admin', 'planner');
         $f = MismatchRecord::filters();
         $rows = array_map(fn (array $r) => [
             new DateTimeImmutable($r['shift_date']), $r['shift'] === Shift::NIGHT ? 'Night' : 'Day', $r['line'], $r['machine'], $r['part_code'], $r['part_name'],

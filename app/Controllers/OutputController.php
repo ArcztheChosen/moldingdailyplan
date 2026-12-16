@@ -5,7 +5,7 @@ declare(strict_types=1);
 /** Output per line (2026-12-16): view only, for every signed-in role. */
 final class OutputController
 {
-    private const ROLES = ['admin', 'planner', 'mh', 'logistics', 'scanner', 'viewer']; // same as the Dashboard
+    private const ROLES = ['admin', 'planner']; // every admin and planner; not MH, Logistics, Scanner or Viewer (the user, 2026-12-16)
 
     public static function index(): void
     {

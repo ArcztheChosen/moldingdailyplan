@@ -59,18 +59,18 @@ foreach ($rows as $r) {
     $verified = ($r['verified_at'] ?? null) !== null;
     $mailed = ($r['mailed_at'] ?? null) !== null;
     $auto = strtotime($r['first_seen']) + MismatchRecord::HOLD_MINUTES * 60;
-    [$tone, $badge] = match (true) {
-        $mailed => ['ok', 'Sent'],
-        $verified => ['', 'Send'],
-        $r['fixed_at'] === null => ['bad', 'No cause'],
-        default => ['', 'Fixed'],
-    };
+    // red = still Open, green = Fixed; then what is left to do (2026-12-16)
+    $todo = $mailed ? 'Sent' : ($verified ? 'Send' : ($r['fixed_at'] === null ? 'No cause' : ''));
+    $tone = $r['fixed_at'] === null ? 'bad' : 'ok';
+    $badge = implode(' · ', array_filter([$r['fixed_at'] === null ? 'Open' : 'Fixed', $todo]));
     $view[] = $r + ['verified' => $verified, 'mailed' => $mailed, 'auto' => $auto, 'tone' => $tone, 'badge' => $badge];
 }
 $picked = $view[0]['id'] ?? 0;
 foreach ($view as $r) { // open on the one that waits for a Send
-    if ($r['badge'] === 'Send') { $picked = $r['id']; break; }
+    if ($r['verified'] && !$r['mailed']) { $picked = $r['id']; break; }
 }
+// Add cause: the same rows the pop-up asks about (this shift and the one before)
+$askable = MismatchRecord::canVerify() ? array_map('intval', array_column(MismatchRecord::waiting(), 'id')) : [];
 $hm = fn (string|int $t) => date('H:i', is_int($t) ? $t : strtotime($t));
 ?>
 <?php foreach ($view as $r): ?>
@@ -106,6 +106,9 @@ $cards = [
             <h2><?= e($r['machine']) ?> · <?= e($r['line']) ?></h2>
             <p class="text-sm text-muted"><?= e(implode(' · ', array_filter([(string) $r['part_code'], (string) $r['part_name'], $r['mh'] ? 'MH ' . $r['mh'] : '']))) ?></p>
           </div>
+<?php if (in_array((int) $r['id'], $askable, true)): ?>
+          <button class="btn" type="button" data-cause="<?= (int) $r['id'] ?>">Add cause</button>
+<?php endif; ?>
 <?php if ($mailer && $r['verified'] && !$r['mailed']): ?>
           <form method="post" action="<?= e(url('dashboard/record/send')) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><button class="btn" type="submit">Send email</button></form>
 <?php endif; ?>
@@ -114,19 +117,21 @@ $cards = [
           <div><span class="text-xs text-muted">Plan material</span><b><?= e((string) ($r['plan_material'] ?? '—')) ?></b></div>
           <div class="is-bad"><span class="text-xs text-muted">Loaded material</span><b><?= e((string) ($r['loaded_material'] ?? '—')) ?></b></div>
         </div>
+<?php // what happened, in time order; what is still to come last (2026-12-16)
+$done = [[$r['first_seen'], 'is-bad', MismatchRecord::whyLabel($r['why'])]];
+if ($r['verified']) { $done[] = [$r['verified_at'], 'is-done', $r['verified_by'] . ': ' . MismatchRecord::causeText($r)]; }
+if ($r['fixed_at'] !== null) { $done[] = [$r['fixed_at'], 'is-done', MismatchRecord::statusLabel($r) . (trim((string) $r['fixed_by']) !== '' ? ' by ' . $r['fixed_by'] : '')]; }
+if ($r['mailed']) { $done[] = [$r['mailed_at'], 'is-done', 'Emailed by ' . ($r['mailed_by'] ?? 'Auto')]; }
+usort($done, fn (array $x, array $y) => strcmp((string) $x[0], (string) $y[0]));
+?>
         <ol class="rec-steps">
-          <li class="is-bad"><b><?= $hm($r['first_seen']) ?></b> <?= e(MismatchRecord::whyLabel($r['why'])) ?></li>
-<?php if ($r['verified']): ?>
-          <li class="is-done"><b><?= $hm($r['verified_at']) ?></b> <?= e((string) $r['verified_by']) ?>: <?= e(MismatchRecord::causeText($r)) ?></li>
-<?php else: ?>
+<?php foreach ($done as [$at, $class, $text]): ?>
+          <li class="<?= $class ?>"><b><?= $hm($at) ?></b> <?= e($text) ?></li>
+<?php endforeach; ?>
+<?php if (!$r['verified']): ?>
           <li class="is-next">No cause yet</li>
 <?php endif; ?>
-<?php if ($r['fixed_at'] !== null): ?>
-          <li class="is-done"><b><?= $hm($r['fixed_at']) ?></b> <?= e(MismatchRecord::statusLabel($r)) ?><?= trim((string) $r['fixed_by']) !== '' ? ' by ' . e((string) $r['fixed_by']) : '' ?></li>
-<?php endif; ?>
-<?php if ($r['mailed']): ?>
-          <li class="is-done"><b><?= $hm($r['mailed_at']) ?></b> Emailed by <?= e((string) ($r['mailed_by'] ?? 'Auto')) ?></li>
-<?php elseif (($r['verified'] || $r['fixed_at'] === null) && $r['auto'] > $now): ?>
+<?php if (!$r['mailed'] && ($r['verified'] || $r['fixed_at'] === null) && $r['auto'] > $now): ?>
           <li class="is-next"><b><?= $hm($r['auto']) ?></b> Email goes out by itself</li>
 <?php endif; ?>
         </ol>
@@ -160,5 +165,7 @@ echo $btn($pageNo > 1, 1, '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>', 'First pa
     if (!item) return;
     for (const i of e.currentTarget.children) i.setAttribute('aria-pressed', String(i === item));
     for (const d of document.querySelectorAll('.rec-detail')) d.hidden = d.dataset.id !== item.dataset.id;
+    // on a phone the story is under the list: bring it up
+    if (matchMedia('(max-width: 639px)').matches) document.querySelector('.rec-detail:not([hidden])')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 </script>

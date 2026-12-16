@@ -117,7 +117,7 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
 <?php // Send for verify (the user, 2026-12-09): a pop-up then a toast instead of the amber banner; js/modules/signoff-notice.js asks /signoff/waiting. Not on the Sheet preview itself. ?>
 <?php if (in_array($user['role'] ?? '', ['admin', 'planner'], true) && $page !== 'pages/planner-preview'): ?><script type="module" src="<?= e(asset('js/modules/signoff-notice.js')) ?>" data-url="<?= e(url('signoff/waiting')) ?>"></script><?php endif; ?>
 <?php // Different from plan with no cause yet: the planners' pop-up (the user, 2026-12-16); js/modules/mismatch-notice.js. ?>
-<?php if (MismatchRecord::canVerify()): ?><script type="module" src="<?= e(asset('js/modules/mismatch-notice.js')) ?>" data-url="<?= e(url('mismatch/waiting')) ?>" data-post="<?= e(url('mismatch/verify')) ?>" data-token="<?= e(Auth::csrfToken()) ?>"></script><?php endif; ?>
+<?php if (MismatchRecord::canVerify()): ?><script type="module" src="<?= e(asset('js/modules/mismatch-notice.js')) ?>" data-url="<?= e(url('mismatch/waiting')) ?>" data-post="<?= e(url('mismatch/verify')) ?>" data-issues="<?= e(url('dashboard/record')) ?>" data-token="<?= e(Auth::csrfToken()) ?>"></script><?php endif; ?>
 <?php require __DIR__ . '/../' . $page . '.php'; ?>
     </div>
   </main>
@@ -125,6 +125,7 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
   <script type="module" src="<?= e(asset('js/' . $script . '.js')) ?>"></script>
 <?php endif; ?>
   <script type="module" src="<?= e(asset('js/modules/rail-slide.js')) ?>"></script>
+  <script type="module" src="<?= e(asset('js/modules/refresh-spin.js')) ?>"></script>
   <script defer src="<?= e(asset('js/modules/update-notice.js')) ?>" data-version-url="<?= e(url('version')) ?>"></script>
 </body>
 </html>

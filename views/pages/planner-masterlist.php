@@ -75,6 +75,7 @@ require __DIR__ . '/../components/alert.php';
 <?php endforeach; ?>
       </tbody>
     </table>
+    <nav class="table-pager text-xs text-muted" id="ml_pager" aria-label="Pages"></nav>
     <p class="text-sm text-muted ml-none" id="ml_none" hidden>Nothing matches. <button class="btn btn-sm btn-outline" type="button" id="ml_add">Add it as a new part</button></p><?php // search only, no Add part button (the user 2026-12-01): a new part starts from a search that finds nothing ?>
   </div>
   </div>

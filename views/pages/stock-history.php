@@ -25,7 +25,7 @@ $pick = function (string $name, string $label, string $all, array $options) use 
       <h1 class="page-title">History</h1>
       <p class="text-sm text-muted">Every movement of the molding area stock. The Excel file has the rows picked here.</p>
     </div>
-    <a class="btn btn-sm" href="<?= e(url('stock/history/excel?' . http_build_query($query))) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Download Excel</a>
+    <a class="btn btn-sm btn-xlsx" aria-label="Download Excel (.xlsx)" href="<?= e(url('stock/history/excel?' . http_build_query($query))) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>.xlsx</a>
   </div>
 
 <?php [$alertType, $alertMessage] = $error ? ['error', $error] : ['', '']; require __DIR__ . '/../components/alert.php'; ?>

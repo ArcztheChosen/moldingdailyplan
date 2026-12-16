@@ -25,9 +25,13 @@ foreach (OutputPerLine::header() as $level => $list) {
 <div class="teams-main">
   <div class="page-header">
     <div>
-      <h1 class="page-title">Output per line</h1>
+      <h1 class="page-title">Output per line<?php if ($date === $today): ?> <span class="badge badge-success output-live">Live</span><?php endif; ?></h1>
       <p class="text-sm text-muted"><?= e(date('l, F j', strtotime($date))) ?> · Day and Night shift</p>
     </div>
+    <button type="button" class="btn btn-sm btn-outline output-expand output-refresh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
+        Refresh
+      </button>
   </div>
 
 <?php [$alertType, $alertMessage] = $table['error'] ? ['error', $table['error']] : ['', '']; require __DIR__ . '/../components/alert.php'; ?>
@@ -43,7 +47,7 @@ foreach (OutputPerLine::header() as $level => $list) {
         <input type="hidden" name="line" value="<?= e($line) ?>">
         <input class="input" type="date" name="date" value="<?= e($date) ?>" max="<?= e($today) ?>" aria-label="Date" onchange="this.form.submit()">
       </form>
-      <button type="button" class="btn btn-sm btn-outline output-expand">
+      <button type="button" class="btn btn-sm btn-outline output-expand output-full-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
         Full screen
       </button>
@@ -64,6 +68,9 @@ foreach (OutputPerLine::header() as $level => $list) {
 <?php endif; ?>
 
   <button type="button" class="btn btn-sm output-close" hidden>Exit full screen (Esc)</button>
+  <div class="page-loading" role="status" aria-label="Loading" hidden><?php // the iPhone-style spinner of the Refresh button ?>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="2.5" x2="12" y2="7" transform="rotate(0 12 12)" opacity="0.13"/><line x1="12" y1="2.5" x2="12" y2="7" transform="rotate(45 12 12)" opacity="0.25"/><line x1="12" y1="2.5" x2="12" y2="7" transform="rotate(90 12 12)" opacity="0.38"/><line x1="12" y1="2.5" x2="12" y2="7" transform="rotate(135 12 12)" opacity="0.50"/><line x1="12" y1="2.5" x2="12" y2="7" transform="rotate(180 12 12)" opacity="0.63"/><line x1="12" y1="2.5" x2="12" y2="7" transform="rotate(225 12 12)" opacity="0.75"/><line x1="12" y1="2.5" x2="12" y2="7" transform="rotate(270 12 12)" opacity="0.88"/><line x1="12" y1="2.5" x2="12" y2="7" transform="rotate(315 12 12)" opacity="1.00"/></svg>
+  </div>
   <div class="card history table-card output-card">
     <table class="history-table output-table">
       <thead>

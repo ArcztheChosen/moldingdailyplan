@@ -2,7 +2,8 @@
 // cause yet, one at a time on a sheet ("1 of 3"). Later = a small card at the bottom right, kept on every page; the sheet
 // comes back by itself when 10 minutes are left. Asks GET /mismatch/waiting now and every minute while in front.
 const tag = document.querySelector('script[src*="mismatch-notice"]');
-const { url, post, token } = tag.dataset;
+const { url, post, token, issues } = tag.dataset;
+const onIssues = location.pathname === new URL(issues, location.href).pathname;
 const later = new Set(JSON.parse(sessionStorage.getItem('mm_later') || '[]')); // "id" put off; "id!" = already popped again
 let items = [];
 let causes = [];
@@ -26,7 +27,8 @@ function drawCard() {
   if (!card) {
     card = el('button', 'mm-card', '', document.body);
     card.type = 'button';
-    card.addEventListener('click', openSheet);
+    // the card takes the planner to Issues, where the row has Add cause (the user, 2026-12-16)
+    card.addEventListener('click', () => (onIssues ? openSheet() : location.assign(`${issues}?status=open`)));
   }
   card.replaceChildren();
   el('span', 'mm-icon', '!', card);
@@ -123,6 +125,7 @@ function openSheet() {
       const body = await res.json();
       if (!body.ok) throw new Error(body.error);
       items = items.filter((i) => !ids.includes(i.id));
+      if (onIssues) { location.reload(); return; } // the row and the counts show the cause
       if (items.length) openSheet(); else closeSheet();
     } catch {
       error.textContent = 'Not saved. Reload the page and try again.';
@@ -134,6 +137,17 @@ function openSheet() {
   put.addEventListener('click', putOff);
 }
 
+// the number on Issues in the sidebar, kept current with each check
+function railCount(n) {
+  const link = document.querySelector('.teams-rail a[href$="/dashboard/record"]');
+  if (!link) return;
+  let count = link.querySelector('.tab-count');
+  if (!n) { count?.remove(); return; }
+  count ??= el('span', 'tab-count', '', link);
+  count.textContent = n;
+  count.setAttribute('aria-label', `${n} waiting`);
+}
+
 async function check() {
   if (busy || document.hidden) return;
   busy = true;
@@ -142,6 +156,7 @@ async function check() {
     if (body.ok) {
       causes = body.causes;
       items = body.items;
+      railCount(items.length);
       if (sheet) { // open: keep what is being typed, only the count moves; redraw when this one is gone
         if (!items.some((i) => i.id === shownId)) { if (items.length) openSheet(); else closeSheet(); }
         else {
@@ -159,6 +174,16 @@ async function check() {
   } catch { /* offline for a moment: the next check tries again */ }
   busy = false;
 }
+// Issues page: "Add cause" on a row opens the sheet for that one
+document.addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-cause]');
+  if (!button) return;
+  if (!items.length) await check();
+  const id = Number(button.dataset.cause);
+  if (sheet || !items.some((i) => i.id === id)) { if (!sheet) location.reload(); return; } // gone meanwhile
+  items.sort((a, b) => (b.id === id) - (a.id === id));
+  openSheet();
+});
 check();
 setInterval(check, 60000);
 document.addEventListener('visibilitychange', check);

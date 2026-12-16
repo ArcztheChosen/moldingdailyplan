@@ -1,8 +1,8 @@
 # Output per line (`/output`, `/output/excel`)
 
-For the leaders: their Excel "OUTPUT LINE N" for a date, one line at a time. View only, every signed-in role, "Output" on
+For the leaders: their Excel "OUTPUT LINE N" for a date, one line at a time. View only, admins (also super and sub admins) and planners; not MH, Logistics, Scanner or Viewer (the user, 2026-12-16)
 the Plan and Stock rails. Picks: date (today's shift date by default) and line. Download Excel = the same table. The
-table scrolls in its own box without visible scrollbars; drag it with the mouse; the scroll wheel zooms the table 50–150 %, remembered per browser (`output.js`). The "Full screen" button covers the window with the table only (cards, tabs, rail hidden); Esc or "Exit full screen" goes back. The Machine column and the
+table scrolls in its own box without visible scrollbars; drag it with the mouse; the scroll wheel zooms the table 50–150 %, remembered per browser (`output.js`). Today only: a green "Live" badge beside the title, and the cards and table are read again every 30 s (zoom, scroll and full screen stay). A refresh icon button does the same at once, on any date, under an iPhone-style spinner shown for at least 1.5 s (the automatic refresh has none). The "Full screen" button covers the window with the table only (cards, tabs, rail hidden); Esc or "Exit full screen" goes back. The Machine column and the
 header stay.
 
 The page (design B, the user 2026-12-16): four summary cards (Total output with DS / NS, Plan per day with how many runs have a cycle

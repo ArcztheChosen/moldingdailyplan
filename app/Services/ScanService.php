@@ -174,11 +174,19 @@ final class ScanService
             }
         }
         $scanned = self::scannedParts($date === '' ? null : [$date]);
-        $loaded = $db->prepare("SELECT 1 FROM scan_logs WHERE machine_id = ? AND result IN ('ok', 'no_plan') AND material_id IS NOT NULL AND scanned_at <= ? LIMIT 1");
+        // shortcut: reads every machine's first load from the whole tables; index or cache it if scan_logs grows large
+        // The first time each machine was loaded, read once (a query per run made the board slow, 2026-12-16)
+        $loaded = [];
+        foreach ($db->query("SELECT machine_id, MIN(scanned_at) AS at FROM scan_logs WHERE result IN ('ok', 'no_plan') AND material_id IS NOT NULL GROUP BY machine_id") as $r) {
+            $loaded[(int) $r['machine_id']] = (string) $r['at'];
+        }
+        $tc22 = [];
         try { // the TC22 scanner's LOAD rows count as loaded too, like the board's machineMaterials (2026-12-04)
-            $tc22 = $db->prepare('SELECT 1 FROM ' . StockService::table('molding_movements') . " WHERE action = 'LOAD' AND machine_code = ? AND created_at <= ? LIMIT 1");
+            foreach ($db->query('SELECT machine_code, MIN(created_at) AS at FROM ' . StockService::table('molding_movements') . " WHERE action = 'LOAD' GROUP BY machine_code") as $r) {
+                $tc22[strtoupper((string) $r['machine_code'])] = (string) $r['at'];
+            }
         } catch (PDOException) {
-            $tc22 = null;
+            // no movements table on this server: our own scans only
         }
         $alerts = [];
         foreach ($runs as $run) {
@@ -187,8 +195,8 @@ final class ScanService
                 || self::wasScanned($scanned, (int) $run['machine_id'], (int) $run['id'], (string) $run['part_code'], (string) $run['plan_date'], (string) $run['shift'])) {
                 continue; // no box, a part not registered for the machine (hidden on the board too), or scanned
             }
-            $loaded->execute([$run['machine_id'], $box['first']]);
-            if ($loaded->fetchColumn() !== false || ($tc22 !== null && $tc22->execute([$run['machine'], $box['first']]) && $tc22->fetchColumn() !== false)) {
+            $first = [$loaded[(int) $run['machine_id']] ?? null, $tc22[strtoupper((string) $run['machine'])] ?? null];
+            if (array_filter($first, fn (?string $at) => $at !== null && $at <= $box['first'])) {
                 continue; // material was already in the machine at the first box (our scan or a TC22 LOAD): not "No material scanned" (the user, 2026-12-02)
             }
             $alerts[] = ['kind' => 'noscan', 'line' => $run['line'], 'machine' => $run['machine'], 'scanned_at' => $box['first'], 'shift' => $run['shift'],

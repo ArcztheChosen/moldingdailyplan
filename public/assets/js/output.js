@@ -50,6 +50,31 @@ const full = (on) => {
   document.body.classList.toggle('output-full', on);
   close.hidden = !on;
 };
-document.querySelector('.output-expand')?.addEventListener('click', () => full(true));
+document.querySelector('.output-full-btn')?.addEventListener('click', () => full(true));
 close?.addEventListener('click', () => full(false));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') full(false); });
+
+// Refresh button, and Live (today only, the user 2026-12-16): the cards and the table are read again every 30 s; zoom, scroll and full screen stay.
+async function refresh() {
+  const res = await fetch(location.href).catch(() => null);
+  if (!res?.ok) return;
+  const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+  const fresh = doc.querySelector('.output-table');
+  if (!fresh) return; // signed out or an error page: keep what is shown
+  const cards = document.querySelector('.output-kpis'), freshCards = doc.querySelector('.output-kpis');
+  if (!cards !== !freshCards || !document.querySelector('.output-live') !== !doc.querySelector('.output-live')) { location.reload(); return; } // first rows, or a new day
+  cards?.replaceWith(freshCards);
+  table.replaceChildren(...fresh.childNodes);
+  const head = table.querySelector('thead th');
+  if (head) table.style.setProperty('--first', `${head.offsetWidth}px`);
+}
+if (document.querySelector('.output-live')) setInterval(() => { if (!document.hidden && !drag) refresh(); }, 30000);
+document.querySelector('.output-refresh').addEventListener('click', async (e) => {
+  const button = e.currentTarget;
+  button.disabled = true;
+  const spinner = document.querySelector('.page-loading');
+  spinner.hidden = false;
+  await Promise.all([refresh(), new Promise((done) => setTimeout(done, 1500))]); // at least 1.5 s on screen (the user, 2026-12-16)
+  spinner.hidden = true;
+  button.disabled = false;
+});

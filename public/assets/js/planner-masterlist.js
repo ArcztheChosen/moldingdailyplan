@@ -1,3 +1,5 @@
+import { tablePager } from './modules/table-pager.js?v=2'; // bump ?v= when the module changes
+
 // Plan -> Masterlist (option A, the user 2026-12-01): search the table, pick a row into the edit panel; a search that finds nothing offers "Add it as a new part".
 const search = document.querySelector('#ml_search');
 const rows = [...document.querySelectorAll('#ml_rows tr')];
@@ -11,13 +13,15 @@ let card = 'all'; // the header card picked: all | missing | nomachine | new
 const inCard = { all: () => true, missing: (tr) => tr.dataset.gap !== undefined, nomachine: (tr) => JSON.parse(tr.dataset.row).machines === '', new: () => false };
 const requestRows = document.querySelector('.ml-requests'); // new parts waiting for approval
 
-function filter() {
+const matches = (tr) => {
   const q = search.value.trim().toLowerCase().replace(/-/g, '').split(/\s+/).filter(Boolean); // dashes ignored: 154852303 finds 1548523-03
-  let shown = 0;
-  for (const tr of rows) {
-    tr.hidden = !inCard[card](tr) || !q.every((w) => words.get(tr).includes(w));
-    shown += tr.hidden ? 0 : 1;
-  }
+  return inCard[card](tr) && q.every((w) => words.get(tr).includes(w));
+};
+// 50 rows a page: 788 rows laid out at once made the page slow to open (2026-12-16)
+const pager = tablePager(document.querySelector('#ml_pager'), '#ml_rows tr', matches, 50);
+
+function filter() {
+  const { matches: shown } = pager.reset();
   if (requestRows) requestRows.hidden = card !== 'all' && card !== 'new';
   document.querySelector('#ml_none').hidden = shown > 0 || card === 'new';
 }
@@ -164,17 +168,17 @@ if (form.dataset.typed) {
   fill(typed, typed.id ? 'Not saved: ' + typed.part_code : 'New part + mold');
 } else if (search.value) {
   filter();
-  const first = rows.find((tr) => !tr.hidden);
-  if (first && rows.filter((tr) => !tr.hidden).length === 1) pick(first);
+  const hits = rows.filter(matches);
+  if (hits.length === 1) pick(hits[0]);
 }
-if (search.value) filter();
+filter();
 
 // Opened from the Plan (a part with no Cavity / PW / RW, 2026-12-10): ?mold= picks that mold's row (or starts it as a new
 // part + mold). No way back on purpose: the Plan in the sidebar brings the unfinished run back (the user 2026-12-10).
 const params = new URLSearchParams(location.search);
 if (params.get('from') === 'plan' && !form.dataset.typed && search.value) {
   const mold = params.get('mold') ?? '';
-  const shown = rows.filter((tr) => !tr.hidden);
+  const shown = rows.filter(matches);
   const hit = shown.find((tr) => mold !== '' && JSON.parse(tr.dataset.row).mold === mold) ?? (shown.length === 1 && mold === '' ? shown[0] : null);
   if (hit) { pick(hit); hit.scrollIntoView({ block: 'nearest' }); form.elements.cavity.focus(); }
   else if (!shown.length || mold !== '') fill({ part_code: search.value, mold }, 'New part + mold');
@@ -197,4 +201,5 @@ document.querySelectorAll('.ml-table th[data-sort]').forEach((th) => th.querySel
   const key = th.dataset.sort;
   const order = next === 'none' ? rows : [...rows].sort((a, b) => (sortValue(a, key) - sortValue(b, key)) * (next === 'ascending' ? 1 : -1));
   tbody.append(...order);
+  pager.reset();
 }));
