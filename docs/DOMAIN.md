@@ -150,6 +150,11 @@ In the system the MH is the `scanner` role. Planners enter the plan first; the s
 - **Running · no output yet** (the user 2026-12-11): a part the IT Operator put on a machine with `is_no_output` = 1 in production_monitoring.machine_item_history (read only) and no box yet counts as running; its Total Produced says "Running · no output yet" (plain blue text) and IT Operator = `recorded_by_user_id` -> users. Gone at `is_no_output` 0, the first box, or a newer part. Switch in Settings -> General. Tested with 14 local test rows (`tests/no_output_test.sql`).
 - **MH == scanner** (the user): the `scanner` role accounts are MH people; they get the same pages as the MH role (Stock rail, Production stock, Loaded, History, Preview). No account changed.
 
+## Decisions 2026-12-16 (details in `docs/features/output.md`)
+- Output per line (new, from the leaders' "OUTPUT LINE N" Excel): the user picked the Excel-like table. OR uses the
+  actual cycle time and cavity of `box_scans`. Daily OR, Conversion monitoring, NG and downtime come later.
+- Open: Excel day starts 06:00 (elastomer 07:00), the system's shift 07:00; the Excel's OR target column (95% on every row?).
+
 ## What the planner's Excel looks like
 
 - One sheet per day inside a monthly workbook ("MOLDING INFORMATION <MONTH> <YEAR>"). That workbook also has a `PLANNER LIST` sheet (master data: column B part name, column C part code, column G material, other columns unknown), a `Sheet5` and a `CANNOT USE MOLD` sheet. `Book1.xlsx` is a copy of one day's sheet, named "11.11 DUMMY" and dated 2026-11-11 (an example, not real data).

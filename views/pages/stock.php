@@ -91,6 +91,7 @@ $tabs = fn () => '<div class="pill stock-tabs" role="tablist" aria-label="Stock 
     <button type="button" class="btn btn-ghost btn-sm" id="stock_clear" hidden>Clear filters</button>
     <nav class="table-pager text-xs text-muted" id="stock_pager" aria-label="Pages"></nav>
   </div>
+  <div class="pools-scroll" id="pools_scroll">
   <table class="history-table stock-table pools-table">
     <thead><tr><?php // each column name is a native dropdown (the user, 2026-12-08); stock.js fills Material / Type and applies them ?>
 <?php foreach (['Material', 'Type', 'Virgin kg', 'Recycled kg', 'Mixed kg', 'Total kg'] as $col => $label): $num = $col > 1; ?>
@@ -116,6 +117,7 @@ $tabs = fn () => '<div class="pill stock-tabs" role="tablist" aria-label="Stock 
 <?php endforeach; ?>
     </tbody>
   </table>
+  </div>
   <p class="text-sm text-muted table-empty" id="stock_none"<?= $pools ? ' hidden' : '' ?>><?= $pools ? 'No material matches.' : 'No material in the molding area.' ?></p>
   </div>
 <?php endif; ?>

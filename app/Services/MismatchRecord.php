@@ -8,11 +8,109 @@ declare(strict_types=1);
  * one row per alert of MailJobs::alerts (the same rule as the board and the alert email). A row stays Open until the
  * machine is no longer different in its own shift; then it is "Plan changed" with the line's newest editor, because the
  * plan edit log (plan_line_edits) is kept only 7 days. Without migration 046 everything here does nothing.
+ * Migration 047 (the user, 2026-12-16): a planner verifies the cause, and the alert email waits for an admin's Send or
+ * HOLD_MINUTES. Without 047 the emails go out at once, as before.
  */
 final class MismatchRecord
 {
     public const PAGE = 10;
     private const WHY = ['wrong' => 'Different material', 'unknown' => 'Material not linked', 'part' => 'Different part / mold', 'both' => 'Part and material'];
+
+    public const HOLD_MINUTES = 60;
+    public const CAUSES = ['Wrong sack', 'Plan not updated', 'Material not linked', 'Scan mistake', 'Other'];
+
+    /** Migration 047 is run. */
+    public static function ready(): bool
+    {
+        static $ready = null;
+        if ($ready === null) {
+            try {
+                Database::connection()->query('SELECT cause, verified_at, mailed_at FROM mismatch_log LIMIT 0');
+                $ready = true;
+            } catch (PDOException) {
+                $ready = false;
+            }
+        }
+
+        return $ready;
+    }
+
+    /** Who gets the pop-up and may verify: every planner, and the Admin of Planner. */
+    public static function canVerify(): bool
+    {
+        $u = Auth::user();
+
+        return $u !== null && ($u['role'] === 'planner' || ($u['role'] === 'admin' && Auth::sideOf((int) $u['id'], (string) $u['employee_id']) === 'planner'));
+    }
+
+    /** "Wrong sack · swapped with 1S4"; Other shows only what was typed. */
+    public static function causeText(array $r): string
+    {
+        $cause = (string) ($r['cause'] ?? '');
+        $note = trim((string) ($r['cause_note'] ?? ''));
+
+        return $cause === 'Other' ? $note : implode(' · ', array_filter([$cause, $note]));
+    }
+
+    public static function statusLabel(array $r): string
+    {
+        return $r['fixed_at'] === null ? 'Open' : (trim((string) $r['fixed_by']) !== '' ? 'Plan changed' : 'Fixed'); // no editor: the sack was changed
+    }
+
+    /** Open and not yet verified (what the pop-up shows), the oldest first. @return list<array> */
+    public static function waiting(): array
+    {
+        if (!self::ready()) {
+            return [];
+        }
+
+        $now = Shift::current(); // this shift and the one before: an ended shift's rows stay Open, older ones are stale
+        $before = Shift::previous($now);
+        $stmt = Database::connection()->prepare(
+            'SELECT *, GREATEST(0, ' . self::HOLD_MINUTES . ' - TIMESTAMPDIFF(MINUTE, first_seen, NOW())) AS mins_left FROM mismatch_log
+             WHERE verified_at IS NULL AND fixed_at IS NULL AND ((shift_date = ? AND shift = ?) OR (shift_date = ? AND shift = ?)) ORDER BY first_seen, id'
+        );
+        $stmt->execute([$now['date'], $now['key'], $before['date'], $before['key']]);
+
+        return $stmt->fetchAll();
+    }
+
+    /** Saves the cause on every row of $ids still unverified; returns how many. @param list<int> $ids */
+    public static function verify(array $ids, string $cause, string $note, string $by): int
+    {
+        if ($ids === [] || !self::ready()) {
+            return 0;
+        }
+        $stmt = Database::connection()->prepare(
+            'UPDATE mismatch_log SET cause = ?, cause_note = ?, verified_by = ?, verified_at = NOW()
+             WHERE verified_at IS NULL AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+        );
+        $stmt->execute([$cause, $note !== '' ? $note : null, $by, ...$ids]);
+
+        return $stmt->rowCount();
+    }
+
+    /** The rows whose hold is over: verified (fixed or not) or still different. A fixed one nobody verified is never sent. */
+    public static function due(): array
+    {
+        return Database::connection()->query(
+            'SELECT * FROM mismatch_log WHERE mailed_at IS NULL AND (verified_at IS NOT NULL OR fixed_at IS NULL)
+             AND first_seen <= NOW() - INTERVAL ' . self::HOLD_MINUTES . ' MINUTE AND first_seen >= NOW() - INTERVAL 12 HOUR ORDER BY first_seen, id'
+        )->fetchAll();
+    }
+
+    public static function find(int $id): ?array
+    {
+        $stmt = Database::connection()->prepare('SELECT * FROM mismatch_log WHERE id = ?');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch() ?: null;
+    }
+
+    public static function mailed(int $id, string $by): void
+    {
+        Database::connection()->prepare('UPDATE mismatch_log SET mailed_at = NOW(), mailed_by = ? WHERE id = ? AND mailed_at IS NULL')->execute([$by, $id]);
+    }
 
     public static function whyLabel(?string $why): string
     {
@@ -30,12 +128,28 @@ final class MismatchRecord
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
             );
             $reopen = $db->prepare('UPDATE mismatch_log SET fixed_at = NULL, fixed_by = NULL WHERE alert_key = ? AND fixed_at IS NOT NULL');
-            $keys = [];
+            $keys = array_column($jobs, 'key');
+            $ready = self::ready();
+            // the same run loaded wrong again before anyone verified: still one entry, and its hour does not start over
+            $again = $ready ? $db->prepare(
+                'UPDATE mismatch_log SET alert_key = ?, part_code = ?, part_name = ?, loaded_material = ?, why = ?, mh = ?, loaded_at = ?
+                 WHERE alert_key LIKE ? AND fixed_at IS NULL AND verified_at IS NULL AND mailed_at IS NULL' . ($keys ? ' AND alert_key NOT IN (' . implode(',', array_fill(0, count($keys), '?')) . ')' : '') . ' LIMIT 1'
+            ) : null;
+            $known = $db->prepare('SELECT 1 FROM mismatch_log WHERE alert_key = ?');
             foreach ($jobs as $j) {
                 $d = $j['data'];
-                $keys[] = $j['key'];
+                if ($again !== null) {
+                    $known->execute([$j['key']]);
+                    if (!$known->fetchColumn()) {
+                        $run = substr($j['key'], 0, strrpos($j['key'], '|') + 1); // date|shift|machine|run|
+                        $again->execute([$j['key'], $d['part_code'], $d['part_name'], $d['loaded_material'], $d['why'] ?? null, $d['mh'], $d['loaded_at'], $run . '%', ...$keys]);
+                    }
+                }
                 $insert->execute([$j['key'], $shift['date'], $shift['key'], $d['line'], $d['machine'], $d['part_code'], $d['part_name'], $d['plan_material'], $d['loaded_material'], $d['why'] ?? null, $d['mh'], $d['loaded_at']]);
                 $reopen->execute([$j['key']]); // the plan was put back: it is different again
+                if ($ready) {
+                    $db->prepare('UPDATE mismatch_log SET it_operator = ? WHERE alert_key = ?')->execute([$d['it_operator'], $j['key']]);
+                }
             }
             $open = $db->prepare('SELECT id, alert_key, line, first_seen FROM mismatch_log WHERE shift_date = ? AND shift = ? AND fixed_at IS NULL');
             $open->execute([$shift['date'], $shift['key']]);
@@ -118,37 +232,6 @@ final class MismatchRecord
     }
 
     public const RANGES = ['today' => 'Today', '7' => '7 days', '30' => '30 days', 'year' => 'This year'];
-
-    /**
-     * The bars of the chart: [label, plan changed, open] per bucket (an hour for Today, a day for 7 / 30 days, a month for the
-     * year; empty buckets are zeros so the axis never skips) for the filters picked. @return list<array{0:string,1:int,2:int}>
-     */
-    public static function series(array $f): array
-    {
-        $range = $f['range'] ?? '7';
-        $today = Shift::current()['date'];
-        [$expr, $keys] = match ($range) {
-            'today' => ['HOUR(first_seen)', array_map(fn (int $h) => [(string) $h, sprintf('%02d:00', $h)], range(0, 23))],
-            'year' => ['MONTH(shift_date)', array_map(fn (int $m) => [(string) $m, date('M', mktime(0, 0, 0, $m, 1))], range(1, (int) date('n', strtotime($today))))],
-            default => ['shift_date', array_map(fn (int $i) => [date('Y-m-d', strtotime("$today -$i day")), date('M j', strtotime("$today -$i day"))], range((int) $range - 1, 0))],
-        };
-        $out = array_column($keys, 1, 0);
-        $out = array_map(fn (string $label) => [$label, 0, 0], $out);
-        try {
-            [$where, $args] = self::where($f);
-            $stmt = Database::connection()->prepare("SELECT $expr AS k, SUM(fixed_at IS NOT NULL) AS fixed, SUM(fixed_at IS NULL) AS open FROM mismatch_log $where GROUP BY k");
-            $stmt->execute($args);
-            foreach ($stmt as $r) {
-                if (isset($out[(string) $r['k']])) {
-                    $out[(string) $r['k']] = [$out[(string) $r['k']][0], (int) $r['fixed'], (int) $r['open']];
-                }
-            }
-        } catch (PDOException) {
-            // migration 046 not run yet
-        }
-
-        return array_values($out);
-    }
 
     /** The filters from the URL: range (today | 7 | 30 | year), line, machine, status (open | fixed). */
     public static function filters(): array

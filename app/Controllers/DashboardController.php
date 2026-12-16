@@ -23,18 +23,66 @@ final class DashboardController
         $page = max(1, (int) ($_GET['p'] ?? 1));
         $total = $summary['total'] ?? 0;
         $app = require __DIR__ . '/../Config/app.php';
+        $flash = $_SESSION['record_flash'] ?? null; // '' = the email went out, else why not
+        unset($_SESSION['record_flash']);
         render('pages/dashboard-record', [
-            'title'    => 'Different from plan · record | ' . $app['name'],
+            'flash'    => $flash,
+            'title'    => 'Issues · Different from plan | ' . $app['name'],
             'noindex'  => true,
             'wide'     => true,
             'f'        => $f,
             'summary'  => $summary, // null = migration 046 not run; its total follows every filter (the table's pager)
             'counts'   => MismatchRecord::summary(array_merge($f, ['status' => ''])), // the three tabs ignore the Status pick
-            'series'   => MismatchRecord::series($f),
             'rows'     => $summary === null ? [] : MismatchRecord::rows($f, min($page, max(1, (int) ceil($total / MismatchRecord::PAGE)))),
             'pageNo'   => min($page, max(1, (int) ceil($total / MismatchRecord::PAGE))),
             'machines' => MismatchRecord::machines(),
         ], 'app');
+    }
+
+    /** GET /mismatch/waiting (JSON): the pop-up of the planners, what still needs a cause (2026-12-16). */
+    public static function mismatchWaiting(): void
+    {
+        if (!Auth::check() || !MismatchRecord::canVerify()) {
+            json_response(['ok' => false, 'error' => 'forbidden'], 403);
+        }
+        json_response(['ok' => true, 'causes' => MismatchRecord::CAUSES, 'items' => array_map(fn (array $r) => [
+            'id' => (int) $r['id'], 'machine' => $r['machine'], 'line' => $r['line'], 'part' => $r['part_code'], 'why' => MismatchRecord::whyLabel($r['why']),
+            'plan' => $r['plan_material'] ?? '—', 'loaded' => $r['loaded_material'] ?? '—', 'mh' => $r['mh'], 'time' => date('g:i A', strtotime($r['first_seen'])),
+            'left' => (int) $r['mins_left'],
+        ], MismatchRecord::waiting())]);
+    }
+
+    /** POST /mismatch/verify (JSON): a planner gives the cause of one or more rows. */
+    public static function mismatchVerify(): void
+    {
+        if (!Auth::check() || !MismatchRecord::canVerify()) {
+            json_response(['ok' => false, 'error' => 'forbidden'], 403);
+        }
+        if (!Auth::verifyCsrf($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+            json_response(['ok' => false, 'error' => 'csrf'], 400);
+        }
+        $body = json_decode((string) file_get_contents('php://input'), true);
+        $ids = array_values(array_filter(array_map('intval', is_array($body['ids'] ?? null) ? $body['ids'] : [])));
+        $cause = is_string($body['cause'] ?? null) ? $body['cause'] : '';
+        $note = mb_substr(trim(is_string($body['note'] ?? null) ? $body['note'] : ''), 0, 200);
+        if ($ids === [] || count($ids) > 100 || !in_array($cause, MismatchRecord::CAUSES, true) || ($cause === 'Other' && $note === '')) {
+            json_response(['ok' => false, 'error' => 'Pick a cause. For Other, type the reason.'], 422);
+        }
+        json_response(['ok' => true, 'saved' => MismatchRecord::verify($ids, $cause, $note, (string) Auth::user()['full_name'])]);
+    }
+
+    /** POST /dashboard/record/send: the admins who manage the alert email send a verified one now. */
+    public static function recordSend(): void
+    {
+        Auth::requireRole('admin');
+        if (!Auth::may('email') || !Auth::verifyCsrf($_POST['_token'] ?? null)) {
+            http_response_code(403);
+            render('errors/403', ['title' => 'Access denied', 'noindex' => true]);
+            exit;
+        }
+        $_SESSION['record_flash'] = MailJobs::sendRecord((int) ($_POST['id'] ?? 0), (string) Auth::user()['full_name']) ?? '';
+        header('Location: ' . url('dashboard/record'));
+        exit;
     }
 
     /** GET /dashboard/record/excel: every row of the record that the filters pick. */
@@ -44,9 +92,10 @@ final class DashboardController
         $f = MismatchRecord::filters();
         $rows = array_map(fn (array $r) => [
             new DateTimeImmutable($r['shift_date']), $r['shift'] === Shift::NIGHT ? 'Night' : 'Day', $r['line'], $r['machine'], $r['part_code'], $r['part_name'],
-            $r['plan_material'], $r['loaded_material'], MismatchRecord::whyLabel($r['why']), $r['fixed_at'] === null ? 'Open' : 'Plan changed', $r['fixed_by'], $r['mh'],
+            $r['plan_material'], $r['loaded_material'], MismatchRecord::whyLabel($r['why']), MismatchRecord::statusLabel($r), $r['fixed_by'], $r['mh'],
+            MismatchRecord::causeText($r), $r['verified_by'] ?? '', ($r['mailed_at'] ?? null) !== null ? $r['mailed_by'] ?? 'Sent' : '',
         ], MismatchRecord::rows($f, 0));
-        $file = TableExcel::build('Record', ['Date' => 12, 'Shift' => 8, 'Line' => 10, 'Machine' => 12, 'Part Code' => 16, 'Part Name' => 30, 'Plan material' => 36, 'Loaded material' => 36, 'Why' => 22, 'Status' => 14, 'Plan changed by' => 24, 'MH' => 24], $rows);
+        $file = TableExcel::build('Issues', ['Date' => 12, 'Shift' => 8, 'Line' => 10, 'Machine' => 12, 'Part Code' => 16, 'Part Name' => 30, 'Plan material' => 36, 'Loaded material' => 36, 'Why' => 22, 'Status' => 14, 'Plan changed by' => 24, 'MH' => 24, 'Cause' => 36, 'Verified by' => 24, 'Emailed by' => 24], $rows);
 
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="Different from plan record.xlsx"');

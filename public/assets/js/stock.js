@@ -37,13 +37,23 @@ function arrange() {
   clear.hidden = !picks.some((s) => s.value);
 }
 // null when a card is pressed: the incoming list has no search and is paged by the server
-const pager = search && tablePager(document.querySelector('#stock_pager'), '#stock_rows tr', matches);
+const pager = search && tablePager(document.querySelector('#stock_pager'), '#stock_rows tr', matches, 1e6); // every row is shown; the box below scrolls and shows 10 at a time
 
 function filter(toFirstPage = false) {
   if (!pager) return;
   const { total, matches: shown } = toFirstPage ? pager.reset() : pager.draw();
   none.textContent = total ? 'No material matches.' : 'No material in the molding area.';
   none.hidden = shown > 0;
+  fitScroll();
+}
+
+// The box is as tall as the header + 10 rows; the rest scrolls (the user, 2026-12-15).
+function fitScroll() {
+  const box = document.querySelector('#pools_scroll');
+  if (!box) return;
+  const rows = [...box.querySelectorAll('#stock_rows tr')].filter((tr) => !tr.hidden).slice(0, 10);
+  const head = box.querySelector('thead').offsetHeight;
+  box.style.maxHeight = innerWidth < 640 ? '' : `${head + rows.reduce((h, tr) => h + tr.offsetHeight, 0)}px`;
 }
 
 // Machine + Material above the Movements feed; the panel is swapped by refresh(), so the elements are looked up each time.

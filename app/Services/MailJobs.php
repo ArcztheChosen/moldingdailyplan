@@ -69,11 +69,17 @@ final class MailJobs
         }
         $lineIds = array_flip(array_map('strval', DataBrowser::lookup('lines'))); // name => id
 
-        foreach (self::alerts($shift) as $job) {
-            $to = $testTo !== null ? [$testTo] : array_column(array_filter($receivers, fn (array $r) => in_array($lineIds[$job['data']['line']] ?? 0, $r['lines'], true)), 'email');
-            $subject = AlertMail::subject($job['data']['machine'], $shift['key']);
-            [$text, $html] = AlertMail::body($job['data']);
-            $out[] = self::send('alert', $job['key'], $subject, $to, $text, $html, [], $dry, $testTo !== null);
+        if ($testTo === null && MismatchRecord::ready()) { // 047: held for the planner's cause and the admin's Send, at most an hour
+            foreach (MismatchRecord::due() as $row) {
+                $out[] = self::alertRow($row, $receivers, $lineIds, $dry);
+            }
+        } else {
+            foreach (self::alerts($shift) as $job) {
+                $to = $testTo !== null ? [$testTo] : self::lineReceivers($receivers, $lineIds, $job['data']['line']);
+                $subject = AlertMail::subject($job['data']['machine'], $shift['key']);
+                [$text, $html] = AlertMail::body($job['data']);
+                $out[] = self::send('alert', $job['key'], $subject, $to, $text, $html, [], $dry, $testTo !== null);
+            }
         }
 
         $out[] = self::plan($shift, $testTo !== null ? [$testTo] : array_column(array_filter($receivers, fn (array $r) => $r['lines'] !== []), 'email'), $dry, $testTo !== null);
@@ -83,6 +89,73 @@ final class MailJobs
         $out[] = self::loaded($ended, $testTo !== null ? [$testTo] : array_column(array_filter($receivers, fn (array $r) => $r['lines'] !== []), 'email'), $dry, $testTo !== null);
 
         return $out;
+    }
+
+    private static function lineReceivers(array $receivers, array $lineIds, string $line): array
+    {
+        return array_column(array_filter($receivers, fn (array $r) => in_array($lineIds[$line] ?? 0, $r['lines'], true)), 'email');
+    }
+
+    /** The alert email of one record row, with its cause; marks the row once it is out. */
+    private static function alertRow(array $row, array $receivers, array $lineIds, bool $dry): string
+    {
+        [$subject, $text, $html] = self::rowMail($row);
+        $line = self::send('alert', $row['alert_key'], $subject, self::lineReceivers($receivers, $lineIds, $row['line']), $text, $html, [], $dry, false);
+        if (str_starts_with($line, 'SENT') || str_ends_with($line, 'sent already')) {
+            MismatchRecord::mailed((int) $row['id'], 'Auto');
+        }
+
+        return $line;
+    }
+
+    /** @return array{0:string,1:string,2:string} subject, text, html */
+    private static function rowMail(array $r): array
+    {
+        $cause = MismatchRecord::causeText($r);
+        [$text, $html] = AlertMail::body([
+            'machine' => $r['machine'], 'line' => $r['line'], 'shift' => ($r['shift'] === Shift::NIGHT ? 'Night' : 'Day') . ' shift · ' . date('M j', strtotime($r['shift_date'])),
+            'part_code' => $r['part_code'], 'part_name' => $r['part_name'], 'plan_material' => $r['plan_material'], 'loaded_material' => $r['loaded_material'],
+            'mh' => $r['mh'], 'it_operator' => $r['it_operator'], 'loaded_at' => $r['loaded_at'],
+            'cause' => $r['verified_at'] === null ? 'Not yet verified' : $cause . ' (verified by ' . $r['verified_by'] . ')',
+        ]);
+
+        return [AlertMail::subject($r['machine'], $r['shift']), $text, $html];
+    }
+
+    /** The Record page's Send email: one verified row, now. Null = sent, else the reason. */
+    public static function sendRecord(int $id, string $by): ?string
+    {
+        $row = MismatchRecord::ready() ? MismatchRecord::find($id) : null;
+        if ($row === null || $row['verified_at'] === null) {
+            return 'Not verified yet.';
+        }
+        if (Mailer::missing()) {
+            return 'Fill ' . implode(', ', Mailer::missing()) . ' in .env.';
+        }
+        for ($i = 0, $lock = self::lock(); $lock === null && $i < 10; $i++, $lock = self::lock()) {
+            usleep(300000); // the every-minute run is sending
+        }
+        if ($lock === null) {
+            return 'The emails are being sent right now. Try again in a minute.';
+        }
+        if (MismatchRecord::find($id)['mailed_at'] !== null) {
+            return null;
+        }
+        $to = self::lineReceivers(AlertMail::receivers() ?? [], array_flip(array_map('strval', DataBrowser::lookup('lines'))), $row['line']);
+        if ($to === []) {
+            return 'No receiver for ' . $row['line'] . '.';
+        }
+        [$subject, $text, $html] = self::rowMail($row);
+        try {
+            Mailer::send($to, $subject, $text, $html);
+        } catch (Throwable $e) {
+            return self::problem(mb_substr($e->getMessage(), 0, 250));
+        }
+        self::remember($row['alert_key'], true);
+        self::clearProblem();
+        MismatchRecord::mailed($id, $by);
+
+        return null;
     }
 
     /** Settings -> Alerts "Send a test Loaded": the newest shift with sacks loaded (real data) to $to now. Null = sent. */

@@ -15,7 +15,7 @@ if ($boss || ($user['role'] ?? '') === 'admin') {
 } elseif (in_array($user['role'] ?? '', ['mh', 'logistics', 'scanner', 'viewer'], true)) {
     $nav = []; // MH, Logistics and the old scanner account: the Dashboard they land on; MH opens Production stock from the badge menu (2026-12-04)
 }
-if (in_array($page, ['pages/dashboard', 'pages/planner-machine', 'pages/planner-notes', 'pages/planner-preview', 'pages/planner-masterlist','pages/stock', 'pages/stock-loaded', 'pages/stock-history', 'pages/stock-preview'], true)) {
+if (in_array($page, ['pages/dashboard', 'pages/planner-machine', 'pages/planner-notes', 'pages/planner-preview', 'pages/planner-masterlist','pages/stock', 'pages/stock-loaded', 'pages/stock-history', 'pages/stock-preview', 'pages/output'], true)) {
     unset($nav['Dashboard']); // every user: on the Dashboard itself, and the Plan and Stock pages' rail has Board (the user, 2026-11-28; Stock 2026-12-04)
 }
 $accountMenu = $user !== null; // every role opens a menu from the initials badge with Logout; scanner users too since 2026-12-01 (the user: "ilipat mo sa bilog"; was a plain Logout button)
@@ -116,6 +116,8 @@ $initials = mb_strtoupper(mb_substr($nameParts[0] ?? '', 0, 1) . (count($namePar
     <div class="page-content">
 <?php // Send for verify (the user, 2026-12-09): a pop-up then a toast instead of the amber banner; js/modules/signoff-notice.js asks /signoff/waiting. Not on the Sheet preview itself. ?>
 <?php if (in_array($user['role'] ?? '', ['admin', 'planner'], true) && $page !== 'pages/planner-preview'): ?><script type="module" src="<?= e(asset('js/modules/signoff-notice.js')) ?>" data-url="<?= e(url('signoff/waiting')) ?>"></script><?php endif; ?>
+<?php // Different from plan with no cause yet: the planners' pop-up (the user, 2026-12-16); js/modules/mismatch-notice.js. ?>
+<?php if (MismatchRecord::canVerify()): ?><script type="module" src="<?= e(asset('js/modules/mismatch-notice.js')) ?>" data-url="<?= e(url('mismatch/waiting')) ?>" data-post="<?= e(url('mismatch/verify')) ?>" data-token="<?= e(Auth::csrfToken()) ?>"></script><?php endif; ?>
 <?php require __DIR__ . '/../' . $page . '.php'; ?>
     </div>
   </main>

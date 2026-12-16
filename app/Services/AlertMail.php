@@ -114,6 +114,10 @@ final class AlertMail
             'Loaded at'   => $a['loaded_at'] ?? '—',
         ];
 
+        if (isset($a['cause'])) {
+            $details = ['Cause' => $a['cause']] + $details;
+        }
+
         $text = "{$a['machine']} · Material mismatch\n{$a['line']} · {$a['shift']}\n\n"
             . str_pad('Plan material', 16) . ": $plan\n" . str_pad('Loaded material', 16) . ": $loaded\n";
         foreach ($details as $label => $value) {

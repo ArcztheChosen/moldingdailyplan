@@ -10,6 +10,9 @@ return [
     'GET /dashboard/different' => [DashboardController::class, 'different'], // 2026-12-08
     'GET /dashboard/record' => [DashboardController::class, 'record'], // admins: the record of every different from plan (2026-12-15)
     'GET /dashboard/record/excel' => [DashboardController::class, 'recordExcel'],
+    'POST /dashboard/record/send' => [DashboardController::class, 'recordSend'], // send a verified alert email now (2026-12-16)
+    'GET /mismatch/waiting' => [DashboardController::class, 'mismatchWaiting'], // the planners' cause pop-up (2026-12-16)
+    'POST /mismatch/verify' => [DashboardController::class, 'mismatchVerify'],
     'GET /dashboard/board' => [DashboardController::class, 'board'],
     'GET /settings'        => [SettingsController::class, 'index'], // super admin only
     'POST /settings'       => [SettingsController::class, 'save'],
@@ -60,5 +63,7 @@ return [
     'GET /stock/loaded/excel' => [StockController::class, 'loadedExcel'], // the shift's loads as .xlsx (2026-12-11)
     'GET /stock/history' => [StockController::class, 'history'], // Stock -> History (2026-12-08)
     'GET /stock/history/excel' => [StockController::class, 'historyExcel'],
+    'GET /output'          => [OutputController::class, 'index'], // Output per line, every role, view only (2026-12-16)
+    'GET /output/excel'    => [OutputController::class, 'excel'],
     'POST /logout'   => [AuthController::class, 'logout'],
 ];

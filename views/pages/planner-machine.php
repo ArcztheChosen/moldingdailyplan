@@ -61,6 +61,8 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
     <div class="teams-main-head"><?php // Copy Line N sits in the line's own head (the user, 2026-12-09) ?>
       <p><b id="line_title">Line</b> <span class="text-sm text-muted" id="line_sum"></span></p>
 <?php if (!PlannerController::readOnly($shift)): // Copy all: a menu of the 2 shifts before, a pick copies (option A, the user 2026-12-08) ?>
+    <div class="line-actions">
+    <button class="btn btn-outline btn-sm line-remove" type="button" id="line_remove" hidden></button><?php // Remove Line N: the copied runs of the open line not saved yet (the user, 2026-12-16) ?>
     <form class="copy-menu" method="post" action="<?= e(url('planner/copy')) ?>" data-once>
       <?= csrf_field() ?><input type="hidden" name="shown" value="<?= e($shift['date'] . ' ' . $shift['key']) ?>"><input type="hidden" name="line" value="">
       <button class="btn btn-outline btn-sm" type="button" id="copy_btn" aria-haspopup="true" aria-expanded="false" aria-controls="copy_menu">Copy <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -80,13 +82,13 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
 <?php endif; ?>
       </div>
     </form>
+    </div>
 <?php endif; ?>
     </div>
     <p class="text-sm text-muted" id="machine_message" role="status">Loading…</p>
     <div class="draft-bar" id="draft_bar" role="status" hidden><?php // copied runs not on the Board yet (option B, 2026-12-07) ?>
       <span id="draft_text"></span>
       <button class="btn btn-sm" type="button" id="draft_save_line"></button>
-      <button class="btn btn-ghost btn-sm" type="button" id="draft_cancel_line"></button>
     </div>
     <div class="plan-tiles" id="machine_tiles"></div>
   </div>

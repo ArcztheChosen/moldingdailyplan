@@ -12,6 +12,8 @@ require __DIR__ . '/Models/User.php';
 require __DIR__ . '/Services/ScanService.php';
 require __DIR__ . '/Services/PlannerService.php';
 require __DIR__ . '/Services/Masterlist.php';
+require __DIR__ . '/Services/OutputPerLine.php';
+require __DIR__ . '/Services/OutputExcel.php';
 require __DIR__ . '/Services/MasterlistRequests.php';
 require __DIR__ . '/Services/PlanExcel.php';
 require __DIR__ . '/Services/TableExcel.php';
@@ -31,6 +33,7 @@ require __DIR__ . '/Controllers/DashboardController.php';
 require __DIR__ . '/Controllers/PlannerController.php';
 require __DIR__ . '/Controllers/SettingsController.php';
 require __DIR__ . '/Controllers/StockController.php';
+require __DIR__ . '/Controllers/OutputController.php';
 
 Env::load(dirname(__DIR__) . '/.env');
 date_default_timezone_set(env('APP_TIMEZONE', 'Asia/Manila'));

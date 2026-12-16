@@ -572,8 +572,11 @@ function renderDraftBar(line) {
     : `${all} copied run${all > 1 ? 's' : ''} on other lines ${all > 1 ? 'are' : 'is'} not on the Board yet.`;
   $('draft_save_line').hidden = !here;
   $('draft_save_line').textContent = `Save ${line.name}`;
-  $('draft_cancel_line').hidden = !here; // Cancel Line N: removes this line's copied runs (the user, 2026-12-09)
-  $('draft_cancel_line').textContent = `Cancel ${line.name}`;
+  const removeBtn = $('line_remove'); // Remove Line N beside Copy: only the line's copied runs not saved yet (the user, 2026-12-16)
+  if (removeBtn) {
+    removeBtn.hidden = !here || !!data.read_only;
+    removeBtn.textContent = `Remove ${line.name}`;
+  }
 }
 
 // An iPhone-style alert (the user, 2026-12-09): fades and scales in and out (ease-in-out), Esc or Keep closes it.
@@ -614,7 +617,7 @@ async function saveDrafts(button, line, cancel = false) {
     : `${cancel ? 'Not removed' : 'Not saved'}. Reload the page and try again.`;
 }
 $('draft_save_line').addEventListener('click', (e) => saveDrafts(e.currentTarget, lineName));
-$('draft_cancel_line').addEventListener('click', (e) => saveDrafts(e.currentTarget, lineName, true));
+$('line_remove')?.addEventListener('click', (e) => saveDrafts(e.currentTarget, lineName, true));
 
 // Top bar: the OTHER planners on the open line now ("Also here", option C 2026-11-23). The line's last edit is still
 // recorded (plan_line_edits, the sign-off uses it) but not shown here (the user 2026-11-28).

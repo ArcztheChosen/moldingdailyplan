@@ -588,7 +588,8 @@ final class PlanExcel
         }
     }
 
-    private static function ref(int $row, int $col): string
+    /** A cell address: row 1, column 28 = AB1. */
+    public static function ref(int $row, int $col): string
     {
         $letters = '';
         for (; $col > 0; $col = intdiv($col - 1, 26)) {

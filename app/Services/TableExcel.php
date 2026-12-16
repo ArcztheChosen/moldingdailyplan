@@ -40,9 +40,8 @@ final class TableExcel
             foreach ($rows as $row) {
                 $data .= '<row r="' . ++$n . '">' . implode('', array_map(fn ($v) => self::cell($v), $row)) . '</row>';
             }
-            $last = chr(64 + count($columns)); // shortcut: up to 26 columns, use PlanExcel-style refs if a table ever has more
             $files["xl/worksheets/sheet$id.xml"] = $xml . '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"' . ($k === 0 ? ' tabSelected="1"' : '') . '><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-                . '<cols>' . $cols . '</cols><sheetData>' . $data . '</sheetData><autoFilter ref="A1:' . $last . $n . '"/></worksheet>';
+                . '<cols>' . $cols . '</cols><sheetData>' . $data . '</sheetData><autoFilter ref="A1:' . PlanExcel::ref($n, count($columns)) . '"/></worksheet>';
             $overrides .= '<Override PartName="/xl/worksheets/sheet' . $id . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
             $list .= '<sheet name="' . self::x(mb_substr($sheet, 0, 31)) . '" sheetId="' . $id . '" r:id="rId' . $id . '"/>';
             $rels .= '<Relationship Id="rId' . $id . '" Type="' . $ns . 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $id . '.xml"/>';
