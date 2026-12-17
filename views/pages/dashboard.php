@@ -11,7 +11,7 @@ if ($rail !== null): ?>
 <div class="rail-page-main">
 <?php endif; ?>
 <?php if (empty($allLines) && (Auth::user()['role'] ?? '') === 'admin' && Auth::sideOf((int) Auth::user()['id'], (string) Auth::user()['employee_id']) === ''): // an admin with no "Admin of" yet sees only this page: say why (the user 2026-12-10) ?>
-<?php [$alertType, $alertMessage] = ['warning', 'You have no "Admin of" yet, so you see only the Dashboard. Ask the super admin to set it in Settings → Users (Planner, MH or Admin).']; require __DIR__ . '/../components/alert.php'; ?>
+<?php [$alertType, $alertMessage] = ['warning', 'You have no "Admin of" yet, so you see only the Dashboard. Ask IT Admin to set it in Settings → Users (Planner, MH or Admin).']; require __DIR__ . '/../components/alert.php'; ?>
 <?php endif; ?>
 <?php // Header (the user, 2026-11-23): the look of option C (legend chips, date + shift in one box) with the LINE of option A: row 1 =
 // title + shift title, Live at the right; a line; row 2 = legend chips, then the date + shift box and Alert history at the right. ?>

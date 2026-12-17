@@ -25,7 +25,7 @@ $tabs = fn () => '<div class="pill stock-tabs" role="tablist" aria-label="Stock 
 <?php $railActive = 'stock'; require __DIR__ . '/../partials/stock-rail.php'; ?>
 
 <div class="stock-body">
-<div class="teams-main">
+<div class="teams-main stock-apple"><?php // Apple look, Teams rows (option A, the user 2026-12-17) ?>
   <div class="page-header">
     <div>
       <h1 class="page-title">Production stock</h1>
@@ -33,7 +33,7 @@ $tabs = fn () => '<div class="pill stock-tabs" role="tablist" aria-label="Stock 
     </div>
     <div class="page-actions">
       <a class="btn btn-ghost btn-sm" data-spin href="<?= e($link($in ? ['in' => $in, 'p' => $incoming['page'] ?? 1] : ($tab === 'moves' ? ['tab' => 'moves'] : []))) ?>"><svg <?= $svg ?>><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a>
-      <?php $xlsx = ['title' => 'Download stock', 'note' => 'Stock now: the kg of each material now. In and out: what came in and went out of each material, per Day and Night shift, between the dates.', 'action' => url('stock/excel'), 'choices' => ['name' => 'sheets', 'items' => [['both', 'Both sheets', 'Stock now + In and out', true], ['moves', 'In and out only', '', true], ['now', 'Stock now only', 'no dates', false]]], 'from' => date('Y-m-d', strtotime('-6 days')), 'to' => date('Y-m-d')]; require __DIR__ . '/../partials/xlsx-dialog.php'; ?>
+      <?php $xlsx = ['label' => 'Excel', 'title' => 'Download stock', 'note' => 'Stock now: the kg of each material now. In and out: what came in and went out of each material, per Day and Night shift, between the dates.', 'action' => url('stock/excel'), 'choices' => ['name' => 'sheets', 'items' => [['both', 'Both sheets', 'Stock now + In and out', true], ['moves', 'In and out only', '', true], ['now', 'Stock now only', 'no dates', false]]], 'from' => date('Y-m-d', strtotime('-6 days')), 'to' => date('Y-m-d')]; require __DIR__ . '/../partials/xlsx-dialog.php'; ?>
     </div>
   </div>
 
@@ -88,6 +88,7 @@ $tabs = fn () => '<div class="pill stock-tabs" role="tablist" aria-label="Stock 
   <div class="table-bar">
     <div id="stock_count"><?= $tabs() ?></div>
     <input class="input approval-search" type="search" id="stock_search" placeholder="Search material or type" aria-label="Search material">
+    <span class="apple-seg" role="radiogroup" aria-label="View"><?php // Table (option A) or List and detail (option B), both kept (the user 2026-12-17); stock.js ?><?php foreach (['table' => 'Table', 'list' => 'List'] as $value => $name): ?><label><input type="radio" name="stock_view" value="<?= $value ?>"<?= $value === 'table' ? ' checked' : '' ?>><span><?= $name ?></span></label><?php endforeach; ?></span>
     <button type="button" class="btn btn-ghost btn-sm" id="stock_clear" hidden>Clear filters</button>
     <nav class="table-pager text-xs text-muted" id="stock_pager" aria-label="Pages"></nav>
   </div>
@@ -107,7 +108,7 @@ $tabs = fn () => '<div class="pill stock-tabs" role="tablist" aria-label="Stock 
     <tbody id="stock_rows">
 <?php foreach ($pools as $p): ?>
       <tr>
-        <td data-label="Material"><?= e($p['name']) ?></td>
+        <td data-label="Material" data-type="<?= e(mb_substr((string) $p['type'], 0, 4)) ?>"><?= e($p['name']) ?></td>
         <td data-label="Type"><?= e($p['type']) ?></td>
         <td data-label="Virgin" class="num" data-v="<?= $p['V'] ?>"><?= $kg($p['V']) ?></td>
         <td data-label="Recycled" class="num" data-v="<?= $p['R'] ?>"><?= $kg($p['R']) ?></td>
@@ -118,10 +119,13 @@ $tabs = fn () => '<div class="pill stock-tabs" role="tablist" aria-label="Stock 
     </tbody>
   </table>
   </div>
+  <div class="pools-split" id="pools_split" hidden>
+    <div class="pools-list" id="pools_list"></div>
+    <div class="pools-detail" id="pools_detail" aria-live="polite"></div>
+  </div>
   <p class="text-sm text-muted table-empty" id="stock_none"<?= $pools ? ' hidden' : '' ?>><?= $pools ? 'No material matches.' : 'No material in the molding area.' ?></p>
   </div>
 <?php endif; ?>
-</div>
 </div>
 
 <aside class="teams-side stock-moves" aria-label="Movements"<?= $tab === 'pools' ? ' hidden' : '' ?>><?php // data table like the Record page (option A, the user 2026-12-15) ?>
@@ -186,5 +190,6 @@ $tabs = fn () => '<div class="pill stock-tabs" role="tablist" aria-label="Stock 
   <div class="mv-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg><b>No movements in this shift</b><span class="text-xs text-muted">Loads, receipts and adjustments show here as they happen.</span></div>
 <?php endif; ?>
 </aside>
+</div>
 </div>
 </div>

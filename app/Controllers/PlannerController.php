@@ -303,7 +303,7 @@ final class PlannerController
         $pick = $_GET['pick'] ?? '';
         if ($pick === 'range') {
             $day = fn (string $key) => is_string($_GET[$key] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET[$key]) && strtotime($_GET[$key]) ? $_GET[$key] : date('Y-m-d');
-            $to = min($day('to'), date('Y-m-d'));
+            $to = min($day('to'), Shift::lastPlanDate()); // planned-ahead days too (the user 2026-12-17)
             $from = max(min($day('from'), $to), date('Y-m-d', strtotime("$to -30 days"))); // shortcut: 31 days (62 sheets) at most, a plan sheet is heavy
             $sheets = [];
             for ($d = $from; $d <= $to; $d = date('Y-m-d', strtotime("$d +1 day"))) {

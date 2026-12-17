@@ -666,7 +666,7 @@ function openMachine(c) {
 }
 
 function render() {
-  const copyHead = $('copy_line_head'); if (copyHead) copyHead.textContent = `${lineName} only`; // the Copy menu's first group (2026-12-10)
+  const copyHead = $('copy_line_head'); if (copyHead) copyHead.textContent = `${lineName} only`; // the Copy menu's "Copy to" choice
   renderLines();
   renderTiles();
   renderActivity();
@@ -819,21 +819,23 @@ if (copyBtn) {
     if (confirmed) { confirmed = false; return; }
     e.preventDefault();
     delete copyForm.dataset.sent; // the data-once guard already ran: let the confirmed submit through
-    const pick = e.submitter;
-    const all = pick?.dataset.scope === 'all';
+    const pick = e.submitter, f = copyForm.elements;
+    const all = f.scope.value === 'all';
     const where = all ? 'every line' : lineName;
-    copyForm.elements.line.value = all ? '' : lineName;
-    const { from_date: date, from_shift: shift } = copyForm.elements; // "Pick a date" (Settings -> General, the user 2026-12-14)
-    const from = pick?.value === 'pick'
+    f.line.value = all ? '' : lineName;
+    const { from_date: date, from_shift: shift } = f; // "Pick a date" (Settings -> General, the user 2026-12-14)
+    const from = f.from.value === 'pick'
       ? `From the ${shift.selectedOptions[0].text} · ${new Date(`${date.value}T00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`
-      : pick?.textContent.trim().replace(/^From /, 'From the ');
+      : `From the ${copyForm.querySelector('[name="from"]:checked').closest('label').textContent.trim()}`;
     if (!pick || !await askRemove(all ? 'Copy all lines?' : `Copy ${lineName}?`, `${from}. Runs already on ${where} are skipped. The copied runs stay unsaved until you save each line.`, 'Copy', 'Cancel', false)) return;
     confirmed = true;
     copyForm.requestSubmit(pick);
   });
-  copyForm.elements.from_date?.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); // Enter would press the menu's first shift
+  const goText = () => { $('copy_go').textContent = copyForm.elements.scope.value === 'all' ? 'Copy all lines' : `Copy ${lineName}`; };
+  copyForm.addEventListener('change', goText);
   const toggleCopy = (open) => {
     copyMenu.hidden = !open;
+    if (open) goText(); // the open line may have changed
     copyBtn.setAttribute('aria-expanded', String(open));
     const r = copyBtn.getBoundingClientRect(); // fixed under the button: the line's card scrolls and would cut the menu
     if (open) Object.assign(copyMenu.style, { position: 'fixed', top: `${r.bottom + 8}px`, right: `${document.documentElement.clientWidth - r.right}px`, maxHeight: `calc(100dvh - ${r.bottom + 16}px)`, overflowY: 'auto' });

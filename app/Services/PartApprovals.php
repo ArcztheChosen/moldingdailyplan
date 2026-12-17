@@ -65,7 +65,31 @@ final class PartApprovals
             $counts[(string) $c['status']] = (int) $c['n'];
         }
 
-        return ['requests' => self::rows($sql, $params), 'counts' => $counts];
+        return ['requests' => self::withRun(self::rows($sql, $params)), 'counts' => $counts];
+    }
+
+    /**
+     * Each request with 'run': the latest planned run of its part on its machine (null = none), so the status the planner
+     * put on a 4M run is seen next to the request (the user, 2026-12-17: it gets changed, and the part is still 4M).
+     */
+    private static function withRun(array $requests): array
+    {
+        if ($requests === []) {
+            return [];
+        }
+        $ids = implode(',', array_unique(array_map(fn (array $a) => (int) $a['machine_id'], $requests)));
+        $runs = [];
+        foreach (self::rows("SELECT machine_id, part_code, status, status_name, plan_date, shift FROM plan_items WHERE part_code IS NOT NULL AND machine_id IN ($ids) ORDER BY plan_date, shift, id") as $r) {
+            $runs[$r['machine_id'] . '|' . ScanService::normPart((string) $r['part_code'])][] = $r;
+        }
+
+        return array_map(function (array $a) use ($runs): array {
+            // once approved the part is registered and later runs are rightly not 4M: look only up to the day of the approval
+            $until = $a['status'] === 'approved' ? substr((string) $a['decided_at'], 0, 10) : '9999-12-31';
+            $seen = array_filter($runs[$a['machine_id'] . '|' . $a['part_key']] ?? [], fn (array $r) => $r['plan_date'] <= $until);
+
+            return $a + ['run' => $seen ? end($seen) : null];
+        }, $requests);
     }
 
     public static function pendingCount(): int

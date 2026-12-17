@@ -18,6 +18,7 @@ final class AppSettings
         'admin_sides' => '',
         'receivers' => '',
         'plan_copy_date' => '0', // Copy on the Plan may copy from any picked date, not only the 2 shifts before (the user 2026-12-14: off at first)
+        'plan_calendar' => '1', // the calendar header of the Plan page; off = the old one (the user 2026-12-17)
         'plan_signoff' => '1', // the Sign-off card on the Sheet preview + names in the Excel; off = signed on paper (the user, 2026-11-25)
         // a closed red alert comes back while the machine is still different from plan (option B, the user 2026-12-01)
         'alert_again' => '1',

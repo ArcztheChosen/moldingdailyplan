@@ -8,7 +8,7 @@ $gaps = count(array_filter($rows, fn (array $r) => $r['cavity'] === null || $r['
 ?>
 <div class="teams-page">
 <?php $railActive = 'masterlist'; require __DIR__ . '/../partials/plan-rail.php'; ?>
-<div class="teams-main">
+<div class="teams-main ml-apple"><?php // Apple look, Teams rows (the user 2026-12-17): mold icon, name over code in one Part cell ?>
 <div class="page-header">
   <div>
     <h1 class="page-title">Masterlist</h1>
@@ -43,14 +43,12 @@ require __DIR__ . '/../components/alert.php';
   </div>
   <div class="card ml-list">
     <table class="history-table ml-table">
-      <thead><tr><th>Part Code</th><th>Mold</th><th>Part Name</th><th>Material</th><th data-sort="cavity"><button class="th-sort" type="button">Cav.</button></th><th data-sort="pw" title="Part Weight, grams per piece"><button class="th-sort" type="button">PW (g)</button></th><th data-sort="rw" title="Runner Weight, grams per shot"><button class="th-sort" type="button">RW (g)</button></th><th>Machines</th></tr></thead>
+      <thead><tr><th>Part</th><th>Material</th><th data-sort="cavity"><button class="th-sort" type="button">Cav.</button></th><th data-sort="pw" title="Part Weight, grams per piece"><button class="th-sort" type="button">PW (g)</button></th><th data-sort="rw" title="Runner Weight, grams per shot"><button class="th-sort" type="button">RW (g)</button></th><th>Machines</th></tr></thead>
 <?php if ($requests): // new parts waiting for the super admin or a sub admin (2026-12-04): shown grayed, not editable, outside #ml_rows (the search and the edit panel skip them) ?>
       <tbody class="ml-requests">
 <?php foreach ($requests as $q): $d = (array) json_decode((string) $q['data'], true); ?>
         <tr class="is-request" title="Requested by <?= e((string) $q['requested_name']) ?> · <?= e(date('M j, H:i', strtotime((string) $q['requested_at']))) ?>">
-          <td data-label="Part Code"><?= e($q['part_code']) ?><?= $q['extra'] !== '' ? ' <span class="text-muted">' . e($q['extra']) . '</span>' : '' ?> <span class="ml-chip is-waiting">Waiting for approval</span></td>
-          <td data-label="Mold">#<?= (int) $q['mold'] ?></td>
-          <td data-label="Part Name"><?= e((string) $q['part_name']) ?></td>
+          <td data-label="Part"><span class="ml-mold">#<?= (int) $q['mold'] ?></span><span class="ml-part"><?= e((string) $q['part_name']) ?> <span class="ml-chip is-waiting">Waiting for approval</span><small><?= e($q['part_code']) ?><?= $q['extra'] !== '' ? ' ' . e($q['extra']) : '' ?></small></span></td>
           <td data-label="Material"><?= e((string) ($d['material'] ?? '—')) ?></td>
           <td data-label="Cav."><?= e((string) (($d['cavity'] ?? '') ?: '—')) ?></td>
           <td data-label="PW"><?= e((string) (($d['pw'] ?? '') ?: '—')) ?></td>
@@ -63,10 +61,8 @@ require __DIR__ . '/../components/alert.php';
       <tbody id="ml_rows">
 <?php foreach ($rows as $r): $list = $r['machines'] === '' ? [] : explode(', ', $r['machines']); $gap = $r['cavity'] === null || $r['pw'] === null || $r['rw'] === null; ?>
         <tr tabindex="0"<?= $gap ? " class=\"is-gap\" data-gap" : "" ?> data-row="<?= e(json_encode(['id' => (int) $r['id'], 'part_code' => $r['part_code'], 'mold' => (string) $r['mold'], 'extra' => $r['extra'], 'part_name' => $r['part_name'], 'material' => (string) $r['material'], 'cavity' => (string) $r['cavity'], 'pw' => $num($r['pw']), 'rw' => $num($r['rw']), 'machines' => $r['machines']])) ?>">
-          <td data-label="Part Code"><?= e($r['part_code']) ?><?= $r['extra'] !== '' ? ' <span class="text-muted">' . e($r['extra']) . '</span>' : '' ?></td>
-          <td data-label="Mold">#<?= (int) $r['mold'] ?></td>
-          <td data-label="Part Name"><?= e($r['part_name']) ?></td>
-          <td data-label="Material"<?= $r['material'] === null ? ' class="ml-gap"' : '' ?>><?= $r['material'] === null ? '—' : e($r['material']) ?><?php if (isset($waiting[$r['part_key']])): ?> <span class="ml-chip is-waiting" title="Waiting for the super admin or a sub admin">→ <?= e($waiting[$r['part_key']]) ?>?</span><?php endif; ?></td>
+          <td data-label="Part"><span class="ml-mold">#<?= (int) $r['mold'] ?></span><span class="ml-part"><?= e($r['part_name']) ?><small><?= e($r['part_code']) ?><?= $r['extra'] !== '' ? ' ' . e($r['extra']) : '' ?></small></span></td>
+          <td data-label="Material"<?= $r['material'] === null ? ' class="ml-gap"' : '' ?>><?= $r['material'] === null ? '—' : e($r['material']) ?><?php if (isset($waiting[$r['part_key']])): ?> <span class="ml-chip is-waiting" title="Waiting for IT Admin approval">→ <?= e($waiting[$r['part_key']]) ?>?</span><?php endif; ?></td>
           <td data-label="Cav."<?= $r['cavity'] === null ? ' class="ml-gap"' : '' ?>><?= $r['cavity'] === null ? '—' : (int) $r['cavity'] ?></td>
           <td data-label="PW"<?= $r['pw'] === null ? ' class="ml-gap"' : '' ?>><?= $r['pw'] === null ? '—' : e($num($r['pw'])) ?></td>
           <td data-label="RW"<?= $r['rw'] === null ? ' class="ml-gap"' : '' ?>><?= $r['rw'] === null ? '—' : e($num($r['rw'])) ?></td>

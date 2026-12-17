@@ -127,6 +127,10 @@ $tabIcons = [
   </div>
   <p class="set-group">Plan</p>
   <div class="card set-card">
+  <div class="set-row" id="set_plan_calendar">
+    <div class="set-label"><b><label for="plan_calendar">Calendar header</label></b><span>The top of the Plan page: the day in the middle with arrows, Day / Night on the left. Off: the old header (Plan, the date, then the pickers).</span></div>
+    <div class="set-control"><input class="switch" type="checkbox" role="switch" id="plan_calendar" name="plan_calendar" value="1"<?= AppSettings::on('plan_calendar') ? ' checked' : '' ?>></div>
+  </div>
   <div class="set-row" id="set_plan_signoff">
     <div class="set-label"><b><label for="plan_signoff">Plan sign-off</label></b><span>The admins whose Admin of is Planner (Settings → Users) verify the plan on the Sheet preview, a planner receives it, and their names go in the Excel. Off: no Sign-off card, the cells stay empty to sign on paper.</span></div>
     <div class="set-control"><input class="switch" type="checkbox" role="switch" id="plan_signoff" name="plan_signoff" value="1"<?= $planSignoff ? ' checked' : '' ?>></div>
@@ -145,12 +149,19 @@ $tabIcons = [
       // Chips + search (2026-11-19); a table with checkboxes to decide many at once (option B, the user, 2026-12-01).
 $part = fn (array $a) => e($a['part_code']) . ' · ' . ($a['part_name'] !== null ? e($a['part_name']) : '<em class="text-muted">not in the parts list</em>');
 $when = fn ($t) => e(date('M j, H:i', strtotime((string) $t)));
-$fourM = (require __DIR__ . '/../../app/Config/machine_statuses.php')['four_m']['color']; // every request is a 4M run (the user, 2026-11-19)
+$statuses = require __DIR__ . '/../../app/Config/machine_statuses.php'; // the Excel's status colours
 $chips = ['pending' => 'Waiting', 'approved' => 'Approved', 'rejected' => 'Rejected'];
 // what each list can change to: Waiting -> both, Approved -> Reject, Rejected -> Approve
 $moves = ['pending' => ['approved' => 'Approve', 'rejected' => 'Reject'], 'approved' => ['rejected' => 'Reject'], 'rejected' => ['approved' => 'Approve']][$show];
 $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'btn btn-sm' : 'btn btn-sm btn-outline';
 ?>
+<?php $apTabs = $can4m && $masterlistRequests; $mlWaiting = count(array_filter($masterlistRequests, fn (array $r) => $r['status'] === 'pending')); // two tabs, so the Masterlist requests are not far down the page (design A, the user 2026-12-17) ?>
+<?php if ($apTabs): ?>
+<span class="apple-seg ap-tabs" role="radiogroup" aria-label="List"><label><input type="radio" name="ap" value="4m" checked><span>4M runs · <?= (int) ($counts['pending'] ?? 0) ?></span></label><label><input type="radio" name="ap" value="ml"><span>Masterlist requests · <?= $mlWaiting ?></span></label></span>
+<?php endif; ?>
+<?php if ($can4m): ?>
+<div data-ap="4m">
+<?php endif; ?>
 <?php if ($can4m): // 4M: the super admin and the sub admins of Planner and of Admin (2026-12-15) ?>
 <p class="text-sm text-muted">Parts planned or scanned on a machine they are not registered for (production monitoring). Such a run still shows on the Dashboard, but it is left out of the Excel until it is approved. Approve to count the part as registered for that machine in this system only; engineering still has to register it in production monitoring.</p>
 <div class="card history table-card">
@@ -177,29 +188,25 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
   <input type="hidden" name="from" value="planner">
 <?php endif; ?>
   <input type="hidden" name="show" value="<?= e($show) ?>">
-  <table class="history-table">
-    <thead><tr>
-      <th class="approval-check"><input type="checkbox" id="approval_all" aria-label="Select all"></th>
-      <th>Machine</th><th>Part Code · Name</th><th>Requested</th><th>Times</th>
-<?php if ($show !== 'pending'): ?><th><?= $show === 'approved' ? 'Approved' : 'Rejected' ?></th><?php endif; ?>
-      <th><span class="sr-only">Actions</span></th>
-    </tr></thead>
-    <tbody>
-<?php foreach ($requests as $a): $id = (int) $a['id']; ?>
-      <tr>
-        <td class="approval-check"><input type="checkbox" name="ids[]" value="<?= $id ?>" aria-label="Select <?= e($a['machine_code'] . ' ' . $a['part_code']) ?>"></td>
-        <td data-label="Machine"><span><strong><?= e($a['machine_code']) ?></strong> <span class="status-chip approval-4m" style="background: <?= e($fourM) ?>" title="A part not registered for the machine runs as 4M">4M</span></span></td>
-        <td data-label="Part"><?= $part($a) ?></td>
-        <td data-label="Requested"><span><?= $who($a['requested_name']) ?> <span class="text-muted">· <?= $when($a['last_scan_at']) ?></span></span></td>
-        <td data-label="Times"><?= (int) $a['scans'] ?></td>
-<?php if ($show !== 'pending'): ?>        <td data-label="<?= $show === 'approved' ? 'Approved' : 'Rejected' ?>" class="text-muted"><?= e($a['decided_name'] ?? '') ?> · <?= $when($a['decided_at']) ?></td>
+  <div class="ap-list"><?php $day = null; // a Teams-style list by day, plain status text (design A, the user 2026-12-17) ?>
+<?php foreach ($requests as $a): $id = (int) $a['id']; $run = $a['run']; $at = strtotime((string) ($show === 'pending' ? $a['last_scan_at'] : $a['decided_at'])); ?>
+<?php if ($day !== date('Y-m-d', $at)): $day = date('Y-m-d', $at); ?>
+    <h4 class="ap-day"><?= e(date('l, F j', $at)) ?></h4>
 <?php endif; ?>
-        <td class="approval-actions"><?php foreach ($moves as $status => $label): ?><button class="<?= $btn($status) ?>" type="submit" name="pick" value="<?= $id ?>|<?= $status ?>"><?= $label ?></button><?php endforeach; ?></td>
-      </tr>
+    <article class="ap-row">
+      <input type="checkbox" name="ids[]" value="<?= $id ?>" aria-label="Select <?= e($a['machine_code'] . ' ' . $a['part_code']) ?>">
+      <b class="load-tile"><?= e($a['machine_code']) ?></b>
+      <div class="ap-body">
+        <b><?= $part($a) ?></b>
+        <p class="text-xs text-muted">Asked by <?= e($a['requested_name']) ?> · <?= $when($a['last_scan_at']) ?> · <?= (int) $a['scans'] ?> time<?= (int) $a['scans'] === 1 ? '' : 's' ?><?= $show === 'pending' ? '' : ' · ' . e($chips[$show] . ' by ' . ($a['decided_name'] ?? '')) . ' ' . $when($a['decided_at']) ?></p>
+      </div>
+      <div class="ap-status"><?php if (!$run): ?><span class="text-muted">Not on the plan</span><?php else: ?><span class="status-chip ap-chip" style="background: <?= e($statuses[$run['status']]['color'] ?? '#FFFFFF') ?>"><?= $run['status'] === 'four_m' ? '4M' : e((string) $run['status_name']) ?></span><span class="text-xs text-muted"><?= $run['status'] === 'four_m' ? '' : 'not 4M · ' ?><?= e(date('M j', strtotime((string) $run['plan_date'])) . ' ' . ucfirst((string) $run['shift'])) ?></span><?php endif; ?></div>
+      <div class="ap-actions"><?php foreach ($moves as $status => $label): ?><button class="<?= $btn($status) ?>" type="submit" name="pick" value="<?= $id ?>|<?= $status ?>"><?= $label ?></button><?php endforeach; ?></div>
+    </article>
 <?php endforeach; ?>
-    </tbody>
-  </table>
+  </div>
   <div class="approval-bulk">
+    <label class="ap-all text-sm"><input type="checkbox" id="approval_all"> Select all</label>
     <span class="text-sm text-muted" id="approval_count">0 selected</span>
 <?php foreach ($moves as $status => $label): ?>
     <button class="<?= $btn($status) ?>" type="submit" name="status" value="<?= $status ?>" data-bulk="<?= $label ?>" disabled><?= $label ?> selected</button>
@@ -222,43 +229,121 @@ $btn = fn (string $status) => $status === 'approved' && $show === 'pending' ? 'b
 <?php endif; ?>
 </div>
 <?php endif; ?>
+<?php if ($can4m): ?>
+</div>
+<?php endif; ?>
 <?php if ($masterlistRequests): // Plan -> Masterlist requests (2026-12-04): a planner's new part + mold, or material change; the super admin and the sub admins of Admin decide ?>
-<h3 class="set-group">Masterlist requests</h3>
+<div data-ap="ml">
+<?php if (!$apTabs): ?><h3 class="set-group">Masterlist requests</h3><?php endif; ?>
 <p class="text-sm text-muted">A planner asked to add a part + mold to the Masterlist, or to change a part's material. Approve adds the row (and links its material in molding_resin.part_resins when the part has none, so it is on the Plan) or writes the new material for every mold of the part. Until then nothing changes.</p>
 <div class="card history table-card"><?php // inside one card with its bar, like the 4M list (the user 2026-12-10) ?>
-<div class="table-bar"><span class="text-xs text-muted">Waiting first, then the latest</span><nav class="table-pager text-xs text-muted" id="req_pager" aria-label="Pages"></nav><?php // 8 a page (the user 2026-12-10: "8 lang ang lumabas") ?></div>
+<div class="table-bar"><span class="apple-seg" role="radiogroup" aria-label="Show"><?php foreach (['waiting' => 'Waiting', 'history' => 'History'] as $k => $name): ?><label><input type="radio" name="req_show" value="<?= $k ?>"<?= $k === 'waiting' ? ' checked' : '' ?>><span><?= $name ?></span></label><?php endforeach; ?></span><span class="text-xs text-muted" id="req_count" role="status"></span><?php // the list scrolls, no pages (the user 2026-12-17) ?></div>
 <form class="approval-table" method="post" action="<?= e(url('settings/approvals/masterlist')) ?>">
   <?= csrf_field() ?>
-  <table class="history-table">
-    <thead><tr><th>Request</th><th>Part Code · Name</th><th>Details</th><th>Requested</th><th>Decided</th><th><span class="sr-only">Actions</span></th></tr></thead>
-    <tbody>
-<?php foreach ($masterlistRequests as $c): $waits = $c['status'] === 'pending'; $add = $c['kind'] === 'add'; $d = $add ? (array) json_decode((string) $c['data'], true) : [];
-      $problems = $add && $waits ? MasterlistRequests::addProblems($d) : []; $blocked = in_array('error', array_column($problems, 0), true); // checked before Approve (2026-12-10) ?>
-      <tr>
-        <td data-label="Request"><span class="status-chip<?= $add ? ' is-new' : '' ?>"><?= $add ? 'New part' : 'Material' ?></span></td>
-        <td data-label="Part"><?= e($c['part_code']) ?><?= $add ? ' #' . (int) $c['mold'] . ($c['extra'] !== '' ? ' ' . e($c['extra']) : '') : '' ?><?= $c['part_name'] ? ' · ' . e($c['part_name']) : '' ?></td>
-        <td data-label="Details"><?php if ($add): // the material, and the rest in a modal on a click (the user 2026-12-10: "gawing modal kapag mahaba") ?><button class="req-more" type="button" data-open="req_<?= (int) $c['id'] ?>"><?= e((string) ($d['material'] ?? '—')) ?><span>Details</span></button><dialog class="ml-confirm req-dialog" id="req_<?= (int) $c['id'] ?>" aria-labelledby="req_<?= (int) $c['id'] ?>_t"><h2 class="ml-confirm-title" id="req_<?= (int) $c['id'] ?>_t"><?= e($c['part_code']) ?> #<?= (int) $c['mold'] ?><?= $c['extra'] !== '' ? ' ' . e($c['extra']) : '' ?></h2><?php if ($c['part_name']): ?><p class="text-sm text-muted"><?= e($c['part_name']) ?></p><?php endif; ?><dl><dt>Material</dt><dd><?= e((string) ($d['material'] ?? '—')) ?></dd><dt>Cavity</dt><dd><?= e((string) (($d['cavity'] ?? '') ?: '—')) ?></dd><dt>PW</dt><dd><?= e((string) (($d['pw'] ?? '') ?: '—')) ?></dd><dt>RW</dt><dd><?= e((string) (($d['rw'] ?? '') ?: '—')) ?></dd><dt>Machines</dt><dd><?= e((string) (($d['machines'] ?? '') ?: 'none')) ?></dd></dl><div class="ml-confirm-actions"><button class="btn btn-sm btn-outline" type="button" data-close>Close</button></div></dialog><?php else: ?><?= e(MasterlistRequests::name((int) $c['old_resin_id'])) ?> → <strong><?= e(MasterlistRequests::name((int) $c['new_resin_id'])) ?></strong><?php endif; ?><?php if ($add && $waits): ?><ul class="add-check"><?php if (!$problems): ?><li data-tone="ok">✓ Ready to add</li><?php endif; ?><?php foreach ($problems as [$level, $text]): ?><li data-tone="<?= $level ?>"><?= $level === 'error' ? '✗' : '!' ?> <?= e($text) ?></li><?php endforeach; ?></ul><?php endif; ?></td>
-        <td data-label="Requested" class="req-who"><?= $who((string) $c['requested_name']) ?><span class="text-muted"><?= $when($c['requested_at']) ?></span></td>
-        <td data-label="Decided" class="text-muted"><?= $waits ? 'Waiting' : e(($c['status'] === 'approved' ? 'Approved' : 'Rejected') . ' · ' . $c['decided_name']) . ' · ' . $when($c['decided_at']) ?></td>
-        <td class="approval-actions"><?php if ($waits): ?><button class="btn btn-sm" type="submit" name="pick" value="<?= (int) $c['id'] ?>|approved"<?= $blocked ? ' disabled title="Fix the red problem first (or Reject)"' : '' ?>>Approve</button><button class="btn btn-sm btn-outline" type="submit" name="pick" value="<?= (int) $c['id'] ?>|rejected">Reject</button><?php endif; ?></td>
-      </tr>
+  <div id="req_list" tabindex="0" aria-label="Masterlist requests" data-decided="<?= (int) $masterlistDecided ?>">
+<?php foreach ($masterlistRequests as $c): $waits = $c['status'] === 'pending'; $add = $c['kind'] === 'add'; $d = $add ? (array) json_decode((string) $c['data'], true) : []; // one card each: what changed is in sight (design A, the user 2026-12-17)
+      $change = $add ? MasterlistRequests::addChange($c, $d) : [(int) $c['old_resin_id'], (int) $c['new_resin_id']];
+      $problems = $add && $waits ? MasterlistRequests::addProblems($d) : []; $blocked = in_array('error', array_column($problems, 0), true); // checked before Approve (2026-12-10)
+      $undo = $c['status'] === 'approved' && array_key_exists('snapshot', $c) && (!$add || json_decode((string) $c['snapshot'], true) !== null); ?>
+    <details class="req-card" data-show="<?= $waits ? 'waiting' : 'history' ?>" open>
+      <summary class="req-head">
+        <span class="status-chip <?= $add ? 'is-new' : 'is-edit' ?>"><?= $add ? 'New part' : 'Edited material' ?></span>
+        <b><?= e($c['part_code']) ?><?= $add ? ' #' . (int) $c['mold'] . ($c['extra'] !== '' ? ' ' . e($c['extra']) : '') : '' ?><?= $c['part_name'] ? ' · ' . e($c['part_name']) : '' ?></b>
+        <span class="req-short"><?= $change ? e(MasterlistRequests::name($change[0])) . ' → ' . e(MasterlistRequests::name($change[1])) : e((string) ($d['material'] ?? '')) ?></span>
+        <span class="req-state"><?= $waits ? 'Waiting' : e(ucfirst($c['status'])) ?> · <?= e(date('M j', strtotime((string) ($c['decided_at'] ?? $c['requested_at'])))) ?></span>
+      </summary>
+      <dl class="req-box">
+        <dt>Material</dt>
+<?php if ($change): ?>
+        <dd><del><?= e(MasterlistRequests::name($change[0])) ?></del> → <ins><?= e(MasterlistRequests::name($change[1])) ?></ins> <span class="text-muted">· every mold of this part</span></dd>
+<?php else: ?>
+        <dd><ins><?= e((string) (($d['material'] ?? '') ?: '—')) ?></ins></dd>
+<?php endif; ?>
+<?php if ($add): ?>
+        <dt>Cavity · PW · RW</dt><dd><?= e(implode(' · ', array_map(fn ($k) => (string) (($d[$k] ?? '') ?: '—'), ['cavity', 'pw', 'rw']))) ?></dd>
+        <dt>Machines</dt><dd><?= e((string) (($d['machines'] ?? '') ?: 'none')) ?></dd>
+<?php endif; ?>
+      </dl>
+<?php if ($add && $waits): ?>
+      <ul class="add-check"><?php if (!$problems): ?><li data-tone="ok">✓ Ready to add</li><?php endif; ?><?php foreach ($problems as [$level, $text]): ?><li data-tone="<?= $level ?>"><?= $level === 'error' ? '✗' : '!' ?> <?= e($text) ?></li><?php endforeach; ?></ul>
+<?php endif; ?>
+      <p class="req-meta text-xs text-muted">Asked by <?= e((string) $c['requested_name']) ?> · <?= $when($c['requested_at']) ?> · <?= $waits ? 'Waiting' : e(['approved' => 'Approved', 'rejected' => 'Rejected', 'undone' => 'Undone'][$c['status']] . ' by ' . $c['decided_name']) . ' · ' . $when($c['decided_at']) ?></p>
+      <span class="req-actions"><?php if ($waits): ?><button class="btn btn-sm" type="submit" name="pick" value="<?= (int) $c['id'] ?>|approved"<?= $blocked ? ' disabled title="Fix the red problem first (or Reject)"' : '' ?>>Approve</button><button class="btn btn-sm btn-outline" type="submit" name="pick" value="<?= (int) $c['id'] ?>|rejected">Reject</button><?php elseif ($undo): ?><button class="btn btn-sm btn-outline" type="submit" name="pick" value="<?= (int) $c['id'] ?>|undone" data-confirm="<?= e($add ? "Undo this New part? {$c['part_code']} #{$c['mold']} leaves the Masterlist (its Cavity, PW, RW and Machines with it). Runs already planned keep their own material." : "Undo? {$c['part_code']} goes back to " . MasterlistRequests::name((int) $c['old_resin_id']) . ' for every mold.') ?>">↶ Undo</button><?php endif; ?></span>
+    </details>
 <?php endforeach; ?>
-    </tbody>
-  </table>
+  </div>
+  <p class="req-more-note text-xs text-muted" id="req_next" hidden></p>
+  <p class="text-sm text-muted table-empty" id="req_none" hidden>Nothing is waiting.</p>
 </form>
 </div>
-<script type="module">
-  import { tablePager } from '<?= e(asset('js/modules/table-pager.js')) ?>';
-  tablePager(document.querySelector('#req_pager'), '.approval-table[action$="masterlist"] tbody tr', () => true, 8).draw();
+</div>
+<script>
+  // Masterlist requests: Waiting (the default) or History, one scrolling list; History gets 10 more near the bottom
+  {
+    const list = document.querySelector('#req_list');
+    const none = document.querySelector('#req_none');
+    const count = document.querySelector('#req_count');
+    const next = document.querySelector('#req_next');
+    const show = () => document.querySelector('[name="req_show"]:checked').value;
+    const decided = Number(list.dataset.decided);
+    let page = 1;
+    let busy = false;
+    const draw = () => {
+      let n = 0;
+      for (const row of list.children) if (!(row.hidden = row.dataset.show !== show())) n++;
+      count.textContent = show() === 'history' && n < decided ? n + ' of ' + decided : n + (n === 1 ? ' request' : ' requests');
+      next.hidden = show() !== 'history' || n >= decided;
+      next.textContent = 'Scroll for more · ' + n + ' of ' + decided;
+      none.hidden = n > 0;
+      none.textContent = show() === 'waiting' ? 'Nothing is waiting.' : 'Nothing decided yet.';
+    };
+    const more = async () => {
+      if (busy || show() !== 'history' || list.querySelectorAll('[data-show="history"]').length >= decided
+        || list.scrollTop + list.clientHeight < list.scrollHeight - 200) return;
+      busy = true;
+      next.textContent = 'Loading more…';
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set('tab', 'approvals');
+        url.searchParams.set('req', page + 1);
+        const res = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
+        if (!res.ok || res.redirected) throw new Error('not loaded');
+        const rows = new DOMParser().parseFromString(await res.text(), 'text/html').querySelectorAll('#req_list > [data-show="history"]');
+        if (!rows.length) { next.hidden = true; return; }
+        page++;
+        list.append(...rows);
+        busy = false;
+        draw();
+        more();
+      } catch { next.textContent = 'Could not load more. Scroll again.'; } finally { busy = false; }
+    };
+    for (const radio of document.querySelectorAll('[name="req_show"]')) radio.addEventListener('change', () => { draw(); list.scrollTop = 0; more(); });
+    list.addEventListener('scroll', more, { passive: true });
+    draw();
+  }
 </script>
 <script>
-  // Masterlist requests: a New part's Details modal (2026-12-10); a click on the dark backdrop closes it too
-  document.addEventListener('click', (e) => {
-    const open = e.target.closest('[data-open]');
-    if (open) document.getElementById(open.dataset.open)?.showModal();
-    if (e.target.matches('[data-close]')) e.target.closest('dialog').close();
-    if (e.target.matches('dialog.req-dialog')) e.target.close();
+  // Masterlist requests: Undo asks first
+  document.querySelector('#req_list').addEventListener('click', (e) => {
+    const button = e.target.closest('[data-confirm]');
+    if (button && !confirm(button.dataset.confirm)) e.preventDefault();
   });
+</script>
+<?php endif; ?>
+<?php if ($apTabs): ?>
+<script>
+  // Approvals tabs: the picked one is remembered (a decision reloads the page); a 4M link with ?show / ?q opens 4M
+  {
+    const tabs = [...document.querySelectorAll('[name="ap"]')];
+    const pick = (value) => {
+      for (const t of tabs) t.checked = t.value === value;
+      for (const part of document.querySelectorAll('[data-ap]')) part.hidden = part.dataset.ap !== value;
+      sessionStorage.setItem('plan_board_approvals', value);
+    };
+    for (const t of tabs) t.addEventListener('change', () => pick(t.value));
+    const query = new URLSearchParams(location.search);
+    pick(query.has('show') || query.has('q') || query.has('page') ? '4m' : sessionStorage.getItem('plan_board_approvals') ?? <?= json_encode($mlWaiting && !($counts['pending'] ?? 0) ? 'ml' : '4m') ?>);
+  }
 </script>
 <?php endif; ?>
 

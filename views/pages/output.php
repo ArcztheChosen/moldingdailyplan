@@ -23,15 +23,29 @@ foreach (OutputPerLine::header() as $level => $list) {
 <div class="teams-page">
 <?php $railActive = 'output'; require __DIR__ . '/../partials/' . (Auth::inArea('planner') ? 'plan' : 'stock') . '-rail.php'; ?>
 <div class="teams-main">
-  <div class="page-header">
+  <div class="page-header output-head">
     <div>
-      <h1 class="page-title">Output per line<?php if ($date === $today): ?> <span class="badge badge-success output-live">Live</span><?php endif; ?></h1>
+      <h1 class="page-title">Output per line</h1>
       <p class="text-sm text-muted"><?= e(date('l, F j', strtotime($date))) ?> · Day and Night shift</p>
     </div>
-    <button type="button" class="btn btn-sm btn-outline output-expand output-refresh">
+    <div class="output-actions"><?php // one Apple-style row in the header (option A, the user 2026-12-17) ?>
+      <form method="get" action="<?= e(url('output')) ?>">
+        <input type="hidden" name="line" value="<?= e($line) ?>">
+        <input class="input" type="date" name="date" value="<?= e($date) ?>" max="<?= e($today) ?>" aria-label="Date" onchange="this.form.submit()">
+      </form>
+      <button type="button" class="btn btn-sm btn-outline output-expand output-refresh">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
         Refresh
       </button>
+      <button type="button" class="btn btn-sm btn-outline output-expand output-full-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        Full screen
+      </button>
+      <a class="btn btn-sm output-expand output-excel" aria-label="Download Excel (.xlsx)" href="<?= e(url('output/excel?' . http_build_query(['date' => $date, 'line' => $line]))) ?>">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg>
+        Excel
+      </a>
+    </div>
   </div>
 
 <?php [$alertType, $alertMessage] = $table['error'] ? ['error', $table['error']] : ['', '']; require __DIR__ . '/../components/alert.php'; ?>
@@ -42,20 +56,6 @@ foreach (OutputPerLine::header() as $level => $list) {
       <a href="<?= e(url('output?' . http_build_query(['date' => $date, 'line' => $l]))) ?>"<?= $l === $line ? ' aria-current="true"' : '' ?>><?= e($l) ?></a>
 <?php endforeach; ?>
     </nav>
-    <div class="output-actions">
-      <form method="get" action="<?= e(url('output')) ?>">
-        <input type="hidden" name="line" value="<?= e($line) ?>">
-        <input class="input" type="date" name="date" value="<?= e($date) ?>" max="<?= e($today) ?>" aria-label="Date" onchange="this.form.submit()">
-      </form>
-      <button type="button" class="btn btn-sm btn-outline output-expand output-full-btn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-        Full screen
-      </button>
-      <a class="btn btn-sm btn-outline output-expand" aria-label="Download Excel (.xlsx)" href="<?= e(url('output/excel?' . http_build_query(['date' => $date, 'line' => $line]))) ?>">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg>
-        .xlsx
-      </a>
-    </div>
   </div>
 
 <?php if ($table['rows']): $t = $table['total']; $timed = count(array_filter($table['rows'], fn (array $r) => $r['per_day'] !== null)); $stopped = count(array_filter($table['rows'], fn (array $r) => ($r['downtime'] ?? 0) > 0)); ?>

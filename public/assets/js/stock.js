@@ -45,7 +45,66 @@ function filter(toFirstPage = false) {
   none.textContent = total ? 'No material matches.' : 'No material in the molding area.';
   none.hidden = shown > 0;
   fitScroll();
+  drawList();
 }
+
+// List view (option B, the user 2026-12-17): the same rows as the table (same search and filters), a list and the picked
+// material's kg and this shift's movements beside it. The pick is by name, so it stays through the minute refresh.
+const VIEW_KEY = 'plan_board_stock_view';
+let picked = '';
+const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+
+function drawList() {
+  const split = document.querySelector('#pools_split');
+  if (!split) return;
+  const isList = document.querySelector('[name="stock_view"]:checked')?.value === 'list';
+  split.hidden = !isList;
+  document.querySelector('#pools_scroll').hidden = isList;
+  if (!isList) return;
+  const rows = [...document.querySelectorAll('#stock_rows tr')].filter((tr) => !tr.hidden);
+  const current = rows.find((tr) => tr.cells[0].textContent.trim() === picked) ?? rows[0];
+  const list = document.querySelector('#pools_list');
+  const top = list.scrollTop;
+  list.replaceChildren(...rows.map((tr) => {
+    const name = tr.cells[0].textContent.trim();
+    const button = make('button', '');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(tr === current));
+    button.append(make('span', '', name), make('b', '', tr.cells[5].textContent.trim()));
+    button.addEventListener('click', () => { picked = name; drawList(); list.querySelector('[aria-pressed="true"]')?.focus(); });
+    return button;
+  }));
+  list.scrollTop = top;
+
+  const detail = document.querySelector('#pools_detail');
+  if (!current) { detail.replaceChildren(); return; }
+  const cell = (i) => current.cells[i].textContent.trim();
+  const tiles = make('div', 'pools-tiles');
+  for (const [i, label] of [[2, 'Virgin'], [3, 'Recycled'], [4, 'Mixed']]) {
+    const tile = make('div', '');
+    tile.append(make('span', 'text-xs text-muted', label), make('b', '', cell(i)));
+    tiles.append(tile);
+  }
+  const moves = [...document.querySelectorAll('#move_rows tr')].filter((tr) => tr.dataset.name === cell(0)).map((tr) => {
+    const line = make('p', 'pools-move text-sm');
+    line.append(...[0, 1, 4].map((i) => make('span', '', tr.cells[i].textContent.trim())));
+    return line;
+  });
+  detail.replaceChildren(
+    make('h2', 'pools-name', cell(0)), make('p', 'text-xs text-muted', cell(1)), make('p', 'pools-total', `${cell(5)} kg`), tiles,
+    make('p', 'text-xs text-muted', moves.length ? 'Movements this shift' : 'No movement this shift.'), ...moves,
+  );
+}
+
+for (const radio of document.querySelectorAll('[name="stock_view"]')) {
+  try { radio.checked = (localStorage.getItem(VIEW_KEY) ?? 'table') === radio.value; } catch { /* private window */ }
+  radio.addEventListener('change', () => {
+    try { localStorage.setItem(VIEW_KEY, radio.value); } catch { /* not remembered */ }
+    drawList();
+    fitScroll();
+  });
+}
+drawList();
 
 // The box is as tall as the header + 10 rows; the rest scrolls (the user, 2026-12-15).
 function fitScroll() {
@@ -133,6 +192,7 @@ document.addEventListener('click', (e) => {
   document.querySelector('#panel_pools')?.toggleAttribute('hidden', tab !== 'pools');
   document.querySelector('.stock-moves')?.toggleAttribute('hidden', tab !== 'moves');
   for (const b of document.querySelectorAll('.stock-tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  if (tab === 'pools') fitScroll(); // the box was measured while hidden (0 high) when the page opened on Movements
   const url = new URL(location.href);
   if (tab === 'moves') url.searchParams.set('tab', 'moves'); else url.searchParams.delete('tab');
   history.replaceState(null, '', url);

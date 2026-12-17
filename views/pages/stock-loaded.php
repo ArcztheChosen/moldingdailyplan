@@ -1,5 +1,6 @@
 <?php
 // Stock -> Loaded (option C3, the user 2026-12-04): every sack the TC22 loaded into a machine in a shift, Line and Machine dropdowns + search, totals on top.
+// The loads are a scrolling list grouped by line (Apple + Teams, design A, the user 2026-12-17).
 // Requires: $loads, $lines, $machineGroups (line => codes), $shift, $error (StockController::loaded).
 $machines = count(array_unique(array_map('strtoupper', array_column($loads, 'machine'))));
 $twice = count(array_unique(array_column(array_filter($loads, fn (array $l) => $l['twice'] !== null), 'sack')));
@@ -7,7 +8,7 @@ $now = Shift::current();
 ?>
 <div class="teams-page">
 <?php $railActive = 'loaded'; require __DIR__ . '/../partials/stock-rail.php'; ?>
-<div class="teams-main"<?= $shift == $now ? ' data-live' : '' ?>><?php // data-live: the shift running now, refreshed every minute by stock-loaded.js ?>
+<div class="teams-main stock-apple hist-apple"<?= $shift == $now ? ' data-live' : '' ?>><?php // data-live: the shift running now, refreshed every minute by stock-loaded.js ?>
   <div class="page-header">
     <div>
       <h1 class="page-title">Loaded into machines</h1>
@@ -15,7 +16,7 @@ $now = Shift::current();
     </div>
     <div class="page-actions">
       <a class="btn btn-ghost btn-sm" data-spin href="<?= e(url('stock/loaded') . (isset($_GET['date']) ? '?' . http_build_query(['date' => $shift['date'], 'key' => $shift['key']]) : '')) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</a><?php // same as Production stock (the user 2026-12-04: "Stock and Loaded is same") ?>
-      <?php $xlsx = ['title' => 'Download Loaded', 'note' => 'Every sack loaded of each date, all lines.', 'action' => url('stock/loaded/excel'), 'choices' => ['name' => 'shift', 'items' => [['both', 'Day and Night', '', true], ['day', 'Day shift', '07:00 to 19:00', true], ['night', 'Night shift', '19:00 to 07:00', true]]], 'from' => $shift['date'], 'to' => $shift['date']]; require __DIR__ . '/../partials/xlsx-dialog.php'; ?>
+      <?php $xlsx = ['title' => 'Download Loaded', 'note' => 'Every sack loaded of each date, all lines.', 'action' => url('stock/loaded/excel'), 'choices' => ['name' => 'shift', 'items' => [['both', 'Day and Night', '', true], ['day', 'Day shift', '07:00 to 19:00', true], ['night', 'Night shift', '19:00 to 07:00', true]]], 'from' => $shift['date'], 'to' => $shift['date'], 'label' => 'Excel']; require __DIR__ . '/../partials/xlsx-dialog.php'; ?>
     </div>
   </div>
 
@@ -39,10 +40,7 @@ $now = Shift::current();
   <div class="table-bar">
   <form class="stock-shift" method="get" action="<?= e(url('stock/loaded')) ?>"><?php // in the table bar like Settings Alerts (the user, 2026-12-08: "Date and shift din") ?>
     <input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e($now['date']) ?>" aria-label="Date">
-    <select class="input" name="key" aria-label="Shift">
-      <option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day</option>
-      <option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night</option>
-    </select>
+    <span class="apple-seg" role="radiogroup" aria-label="Shift"><?php foreach (['day' => 'Day', 'night' => 'Night'] as $k => $name): ?><label><input type="radio" name="key" value="<?= $k ?>"<?= $shift['key'] === $k ? ' checked' : '' ?>><span><?= $name ?></span></label><?php endforeach; ?></span>
   </form>
   <div class="load-tools">
     <select class="input" id="load_line" aria-label="Line">
@@ -63,26 +61,32 @@ $now = Shift::current();
     </select>
     <input class="input" type="search" id="load_search" placeholder="Search machine, material, sack or MH" aria-label="Search the loads">
   </div>
-  <nav class="table-pager text-xs text-muted" id="load_pager" aria-label="Pages"></nav>
+  <span class="load-count text-xs text-muted" id="load_count" role="status"></span>
   </div>
 
-  <table class="history-table stock-table">
-    <thead><tr><th>Time</th><th>Line</th><th>Machine</th><th>Material</th><th>Form</th><th class="num">kg</th><th>Sack</th><th>MH</th></tr></thead>
-    <tbody id="load_rows">
-<?php foreach ($loads as $l): ?>
-      <tr data-line="<?= e($l['line']) ?>" data-machine="<?= e(strtoupper($l['machine'])) ?>">
-        <td data-label="Time"><?= e(date('H:i', strtotime($l['at']))) ?></td>
-        <td data-label="Line"><?= e($l['line']) ?></td>
-        <td data-label="Machine"><?= e($l['machine']) ?></td>
-        <td data-label="Material"><?= e($l['name']) ?></td>
-        <td data-label="Form"><?= e($l['form']) ?></td>
-        <td data-label="kg" class="num"><?= number_format($l['kg'], 2) ?></td>
-        <td data-label="Sack"<?= $l['twice'] ? ' class="is-twice"' : '' ?>><?= e($l['sack'] ?? '—') ?><?= $l['twice'] === 'machines' ? ' · 2+ machines' : ($l['twice'] === 'again' ? ' · again' : '') ?></td>
-        <td data-label="MH"><?= who_badge($l['by']) ?></td>
-      </tr>
+<?php
+$groups = array_fill_keys($lines, []);
+foreach ($loads as $l) { $groups[$l['line']][] = $l; }
+?>
+  <div class="hist-list" id="load_rows" tabindex="0" aria-label="Loads">
+<?php foreach (array_filter($groups) as $name => $rows): ?>
+    <section class="load-group">
+      <h2 class="hist-day"><?= e((string) $name) ?></h2>
+<?php foreach ($rows as $l): ?>
+      <article class="hist-item" data-line="<?= e($l['line']) ?>" data-machine="<?= e(strtoupper($l['machine'])) ?>">
+        <div class="hist-body"><?php // what went in, then into which machine, then that it is loaded (the user 2026-12-17) ?>
+          <b><?= e($l['name']) ?></b>
+          <p class="text-xs text-muted"><?= e(implode(' · ', array_filter([['V' => 'Virgin', 'M' => 'Mixed', 'R' => 'Recycled'][$l['form']] ?? (string) $l['form'], $l['sack'] !== null ? 'sack ' . $l['sack'] : '']))) ?><?php if ($l['twice']): ?> · <span class="is-twice"><?= $l['twice'] === 'machines' ? '2+ machines' : 'again' ?></span><?php endif; ?></p>
+        </div>
+        <span class="load-arrow" aria-hidden="true">→</span>
+        <b class="load-tile"><small>Machine</small><?= e($l['machine']) ?></b>
+        <span class="hist-by"><?= who_badge($l['by']) ?></span>
+        <div class="hist-kg"><b><?= number_format($l['kg'], 2) ?> kg</b><span class="load-done">✓ Loaded <?= e(date('H:i', strtotime($l['at']))) ?></span></div>
+      </article>
 <?php endforeach; ?>
-    </tbody>
-  </table>
+    </section>
+<?php endforeach; ?>
+  </div>
   <p class="text-sm text-muted table-empty" id="load_none"<?= $loads ? ' hidden' : '' ?>><?= $loads ? 'No load matches.' : 'No sack was loaded in this shift.' ?></p>
   </div>
 </div>

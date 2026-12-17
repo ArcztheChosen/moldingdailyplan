@@ -240,7 +240,7 @@ final class MismatchRecord
         $status = $get('status');
         $range = $get('range');
 
-        return ['range' => isset(self::RANGES[$range]) ? $range : '7', 'q' => mb_substr($get('q'), 0, 60), 'line' => $get('line'), 'machine' => $get('machine'), 'status' => in_array($status, ['open', 'fixed'], true) ? $status : ''];
+        return ['range' => isset(self::RANGES[$range]) ? $range : '7', 'q' => mb_substr($get('q'), 0, 60), 'line' => $get('line'), 'machine' => $get('machine'), 'status' => in_array($status, ['open', 'fixed'], true) ? $status : 'all']; // All first (the user, 2026-12-17)
     }
 
     private static function where(array $f): array
@@ -262,7 +262,7 @@ final class MismatchRecord
             $where[] = '(part_code LIKE ? OR part_name LIKE ?)';
             array_push($args, '%' . $f['q'] . '%', '%' . $f['q'] . '%');
         }
-        if (($f['status'] ?? '') !== '') {
+        if (in_array($f['status'] ?? '', ['open', 'fixed'], true)) {
             $where[] = $f['status'] === 'open' ? 'fixed_at IS NULL' : 'fixed_at IS NOT NULL';
         }
 

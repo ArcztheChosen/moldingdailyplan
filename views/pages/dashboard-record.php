@@ -1,7 +1,7 @@
 <?php
 // Different from plan · record (the user, 2026-12-15; admins only): every machine that was different from the plan, recorded by the
-// every-minute job (migration 046). The records card with the Status tabs and the Line / Machine filters; on its right side, four number cards (Total, Open, Fixed,
-// Most on; the user, 2026-12-16; ?range= still works, 7 days by default) above the picked record.
+// every-minute job (migration 046). A mail-like inbox (design A, the user 2026-12-17): a headline with the open count and an Open / Fixed / All switch, the list by date and
+// shift, the picked one on the right. ?range= still works, 7 days by default.
 // Requires: $f (filters), $summary (null = migration 046 not run), $counts (tabs, ignore Status), $rows, $pageNo, $machines.
 $query = array_filter($f, fn (string $v) => $v !== '');
 $total = $summary['total'] ?? 0;
@@ -16,8 +16,8 @@ $pick = function (string $name, string $label, string $all, array $options) use 
     }
     echo '</select>';
 };
-$tabs = ['' => ['All', $counts['total'] ?? 0], 'open' => ['Open', $counts['open'] ?? 0], 'fixed' => ['Fixed', $counts['fixed'] ?? 0]];
-$topLine = $counts && $counts['lines'] ? array_key_first($counts['lines']) : null;
+$tabs = ['fixed' => ['Fixed', $counts['fixed'] ?? 0], 'all' => ['All', $counts['total'] ?? 0]];
+$topLine = $perLine ? array_key_first($perLine) : null; // the line with the most, first in the list
 ?>
 <div class="teams-page">
 <?php $railActive = 'record'; require __DIR__ . '/../partials/' . (Auth::inArea('planner') ? 'plan' : 'stock') . '-rail.php'; ?>
@@ -33,12 +33,28 @@ $mailer = Auth::may('email') && MismatchRecord::ready(); // Admin of Admin and t
 ?>
 <?php if ($summary): ?>
   <div class="card rec-table">
-    <div class="rec-tools">
-      <nav class="pill stock-tabs rec-status" aria-label="Status">
+    <?php $openN = (int) ($counts['open'] ?? 0); // the headline (design C, the user 2026-12-17) ?>
+    <div class="rec-head">
+      <b class="rec-big<?= $openN ? ' is-bad' : '' ?>"><?= $openN ?></b>
+      <div>
+        <h1><a href="<?= e($to(['status' => 'open', 'p' => ''])) ?>">open <?= $openN === 1 ? 'issue' : 'issues' ?></a></h1><?php // press: only the open ones ?>
+        <p class="text-sm text-muted"><?= (int) ($counts['fixed'] ?? 0) ?> fixed of <?= (int) ($counts['total'] ?? 0) ?> · <?= e(strtolower(MismatchRecord::RANGES[$f['range']])) ?></p>
+      </div>
+      <nav class="rec-status" aria-label="Status">
+<?php if ($perLine): // the 4 lines with the most alerts (the user 2026-12-17), most first; press: only that line, again: every line ?>
+        <div class="rec-lines">
+          <span>Most alerts</span>
+<?php foreach (array_slice($perLine, 0, 4, true) as $name => $n): $on = $f['line'] === (string) $name; ?>
+          <a href="<?= e($to($on ? ['line' => '', 'machine' => '', 'p' => ''] : ['line' => (string) $name, 'machine' => '', 'status' => 'all', 'p' => ''])) ?>"<?= $on ? ' aria-current="true"' : '' ?>><b<?= (string) $name === (string) $topLine ? ' class="is-top"' : '' ?>><?= e((string) $name) ?></b><small><?= (int) $n ?> <?= (int) $n === 1 ? 'time' : 'times' ?></small></a>
+<?php endforeach; ?>
+        </div>
+<?php endif; ?>
 <?php foreach ($tabs as $status => [$name, $n]): ?>
-        <a href="<?= e($to(['status' => (string) $status, 'p' => ''])) ?>"<?= $f['status'] === (string) $status ? ' aria-current="true"' : '' ?>><?= e($name) ?><span class="n<?= $status === 'open' && $n ? ' is-bad' : '' ?>"><?= (int) $n ?></span></a>
+        <a href="<?= e($to(['status' => (string) $status, 'p' => ''])) ?>"<?= $f['status'] === (string) $status ? ' aria-current="true"' : '' ?>><?= e($name) ?><b<?= $status === 'open' && $n ? ' class="is-bad"' : '' ?>><?= (int) $n ?></b></a>
 <?php endforeach; ?>
       </nav>
+    </div>
+    <div class="rec-tools">
       <form class="rec-form" method="get" action="<?= e(url('dashboard/record')) ?>">
         <input type="hidden" name="range" value="<?= e($f['range']) ?>"><input type="hidden" name="status" value="<?= e($f['status']) ?>">
         <label class="rec-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="input" type="search" name="q" value="<?= e($f['q']) ?>" placeholder="Search part code..." aria-label="Search part code"></label>
@@ -46,7 +62,7 @@ $mailer = Auth::may('email') && MismatchRecord::ready(); // Admin of Admin and t
 <?php if (isset($machines[$f['line']])) { $pick('machine', 'Machine', 'Machine', array_combine($machines[$f['line']], $machines[$f['line']])); } // Line first, then its machines ?>
         <noscript><button class="btn btn-sm" type="submit">Show</button></noscript>
       </form>
-      <a class="btn btn-sm btn-outline" aria-label="Download Excel (.xlsx)" href="<?= e(url('dashboard/record/excel?' . http_build_query($query))) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>.xlsx</a>
+      <a class="btn btn-sm btn-outline" aria-label="Download Excel (.xlsx)" href="<?= e(url('dashboard/record/excel?' . http_build_query($query))) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Excel</a>
     </div>
 
     <?php // Inbox (the user picked B, 2026-12-16): the list on the left, the picked one's whole story on the right ?>
@@ -63,7 +79,17 @@ foreach ($rows as $r) {
     $todo = $mailed ? 'Sent' : ($verified ? 'Send' : ($r['fixed_at'] === null ? 'No cause' : ''));
     $tone = $r['fixed_at'] === null ? 'bad' : 'ok';
     $badge = implode(' · ', array_filter([$r['fixed_at'] === null ? 'Open' : 'Fixed', $todo]));
-    $view[] = $r + ['verified' => $verified, 'mailed' => $mailed, 'auto' => $auto, 'tone' => $tone, 'badge' => $badge];
+    // the auto email, as MismatchRecord::due() sends it: after the hold, only when verified or still open, at most 12 hours old
+    $waits = !$mailed && ($verified || $r['fixed_at'] === null);
+    $pending = $waits && $auto > $now;
+    $email = match (true) {
+        $mailed => 'Sent ' . date('M j, H:i', strtotime($r['mailed_at'])),
+        !$waits => 'Not sent (fixed, no cause)',
+        $pending => date('M j, H:i', $auto) . ($verified ? '' : ' if not fixed'),
+        $now - strtotime($r['first_seen']) <= 12 * 3600 => 'Due ' . date('H:i', $auto) . ', not sent yet',
+        default => 'Not sent (was due ' . date('M j, H:i', $auto) . ')',
+    };
+    $view[] = $r + ['email' => $email, 'pending' => $pending, 'verified' => $verified, 'mailed' => $mailed, 'auto' => $auto, 'tone' => $tone, 'badge' => $badge];
 }
 $picked = $view[0]['id'] ?? 0;
 foreach ($view as $r) { // open on the one that waits for a Send
@@ -73,49 +99,43 @@ foreach ($view as $r) { // open on the one that waits for a Send
 $askable = MismatchRecord::canVerify() ? array_map('intval', array_column(MismatchRecord::waiting(), 'id')) : [];
 $hm = fn (string|int $t) => date('H:i', is_int($t) ? $t : strtotime($t));
 ?>
-<?php foreach ($view as $r): ?>
+<?php $group = ''; foreach ($view as $r): $head = date('D, M j', strtotime($r['shift_date'])) . ' · ' . ($r['shift'] === Shift::NIGHT ? 'Night' : 'Day') . ' shift'; ?>
+<?php if ($head !== $group): $group = $head; ?>
+        <p class="rec-group"><?= e($head) ?></p>
+<?php endif; ?>
         <button type="button" class="rec-item" data-id="<?= (int) $r['id'] ?>" aria-pressed="<?= $r['id'] === $picked ? 'true' : 'false' ?>">
-          <span><b><?= e($r['machine']) ?></b><span class="rec-badge <?= $r['tone'] ?>"><?= $r['badge'] ?></span></span>
-          <span class="text-xs text-muted"><?= e($r['verified'] ? MismatchRecord::causeText($r) : MismatchRecord::whyLabel($r['why'])) ?></span>
-          <span class="text-xs text-muted"><?= e(date('M j', strtotime($r['shift_date']))) ?> · <?= $r['shift'] === Shift::NIGHT ? 'Night' : 'Day' ?> · <?= $hm($r['first_seen']) ?></span>
+          <i class="rec-dot <?= $r['tone'] ?>" role="img" aria-label="<?= $r['fixed_at'] === null ? 'Open' : 'Fixed' ?>"></i>
+          <span><b><?= e($r['machine']) ?></b><?php if ($r['verified'] && !$r['mailed']): ?><span class="rec-send">Send</span><?php endif; ?></span>
+          <span class="text-xs text-muted"><?= e($r['line']) ?> · <?= e(date('M j', strtotime($r['shift_date']))) ?>, <?= $hm($r['first_seen']) ?><?= $r['verified'] ? ' · ' . e(MismatchRecord::causeText($r)) : '' ?></span>
+<?php if ($r['pending']): ?>
+          <span class="text-xs rec-auto">Auto email <?= $hm($r['auto']) ?></span>
+<?php endif; ?>
         </button>
 <?php endforeach; ?>
       </div>
       <div class="rec-main">
-<?php
-$period = strtolower(MismatchRecord::RANGES[$f['range']]);
-$open = (int) ($counts['open'] ?? 0);
-$most = $topLine !== null ? (int) $counts['lines'][$topLine] : 0;
-// [tone, value, label]: text only, no icons (the user, 2026-12-16)
-$cards = [
-    ['info', (int) ($counts['total'] ?? 0), 'Total, ' . $period],
-    [$open ? 'bad' : '', $open, 'Open now'],
-    ['ok', (int) ($counts['fixed'] ?? 0), 'Fixed'],
-    ['warn', $topLine ?? '—', $most ? 'Most, ' . $most . ($most === 1 ? ' time' : ' times') : 'Most on'],
-];
-?>
-  <section class="rec-cards" aria-label="Different from plan, <?= e($period) ?>">
-<?php foreach ($cards as [$tone, $value, $label]): ?>
-    <div class="card <?= $tone ?>"><b><?= e((string) $value) ?></b><span class="text-xs text-muted"><?= e($label) ?></span></div>
-<?php endforeach; ?>
-  </section>
 <?php foreach ($view as $r): ?>
       <article class="rec-detail" data-id="<?= (int) $r['id'] ?>"<?= $r['id'] === $picked ? '' : ' hidden' ?>>
         <header>
           <div>
             <h2><?= e($r['machine']) ?> · <?= e($r['line']) ?></h2>
+            <p class="rec-when"><?= e(date('l, F j, Y', strtotime($r['shift_date']))) ?> · <?= $r['shift'] === Shift::NIGHT ? 'Night' : 'Day' ?> shift · <?= $hm($r['first_seen']) ?></p>
             <p class="text-sm text-muted"><?= e(implode(' · ', array_filter([(string) $r['part_code'], (string) $r['part_name'], $r['mh'] ? 'MH ' . $r['mh'] : '']))) ?></p>
           </div>
+        </header>
+        <dl class="rec-box">
+          <div><dt>Planned</dt><dd><?= e((string) ($r['plan_material'] ?? '—')) ?></dd></div>
+          <div class="is-bad"><dt>Loaded</dt><dd><?= e((string) ($r['loaded_material'] ?? '—')) ?></dd></div>
+          <div><dt>Cause</dt><dd<?= $r['verified'] ? '' : ' class="text-muted"' ?>><?= e($r['verified'] ? MismatchRecord::causeText($r) : 'None yet') ?></dd></div>
+          <div><dt>Auto email</dt><dd<?= $r['pending'] ? ' class="rec-auto"' : '' ?>><?= e($r['email']) ?></dd></div>
+        </dl>
+        <div class="rec-actions">
 <?php if (in_array((int) $r['id'], $askable, true)): ?>
           <button class="btn" type="button" data-cause="<?= (int) $r['id'] ?>">Add cause</button>
 <?php endif; ?>
 <?php if ($mailer && $r['verified'] && !$r['mailed']): ?>
           <form method="post" action="<?= e(url('dashboard/record/send')) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><button class="btn" type="submit">Send email</button></form>
 <?php endif; ?>
-        </header>
-        <div class="rec-vs">
-          <div><span class="text-xs text-muted">Plan material</span><b><?= e((string) ($r['plan_material'] ?? '—')) ?></b></div>
-          <div class="is-bad"><span class="text-xs text-muted">Loaded material</span><b><?= e((string) ($r['loaded_material'] ?? '—')) ?></b></div>
         </div>
 <?php // what happened, in time order; what is still to come last (2026-12-16)
 $done = [[$r['first_seen'], 'is-bad', MismatchRecord::whyLabel($r['why'])]];
@@ -128,17 +148,11 @@ usort($done, fn (array $x, array $y) => strcmp((string) $x[0], (string) $y[0]));
 <?php foreach ($done as [$at, $class, $text]): ?>
           <li class="<?= $class ?>"><b><?= $hm($at) ?></b> <?= e($text) ?></li>
 <?php endforeach; ?>
-<?php if (!$r['verified']): ?>
-          <li class="is-next">No cause yet</li>
-<?php endif; ?>
-<?php if (!$r['mailed'] && ($r['verified'] || $r['fixed_at'] === null) && $r['auto'] > $now): ?>
-          <li class="is-next"><b><?= $hm($r['auto']) ?></b> Email goes out by itself</li>
-<?php endif; ?>
         </ol>
       </article>
 <?php endforeach; ?>
 <?php if (!$rows): ?>
-      <div class="rec-none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg><b><?= $f['line'] !== '' || $f['status'] !== '' || $f['q'] !== '' ? 'Nothing for these filters' : 'Nothing different from the plan' ?></b><span class="text-sm text-muted">In the picked period.</span></div>
+      <div class="rec-none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg><b><?= $f['line'] !== '' || $f['q'] !== '' || $f['status'] === 'fixed' ? 'Nothing for these filters' : ($f['status'] === 'open' ? 'Nothing open' : 'Nothing different from the plan') ?></b><span class="text-sm text-muted">In the picked period.</span></div>
 <?php endif; ?>
       </div>
     </div>
@@ -163,7 +177,7 @@ echo $btn($pageNo > 1, 1, '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>', 'First pa
   document.querySelector('.rec-list')?.addEventListener('click', (e) => {
     const item = e.target.closest('.rec-item');
     if (!item) return;
-    for (const i of e.currentTarget.children) i.setAttribute('aria-pressed', String(i === item));
+    for (const i of e.currentTarget.querySelectorAll('.rec-item')) i.setAttribute('aria-pressed', String(i === item));
     for (const d of document.querySelectorAll('.rec-detail')) d.hidden = d.dataset.id !== item.dataset.id;
     // on a phone the story is under the list: bring it up
     if (matchMedia('(max-width: 639px)').matches) document.querySelector('.rec-detail:not([hidden])')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

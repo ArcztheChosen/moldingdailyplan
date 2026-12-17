@@ -2,7 +2,7 @@
 
 For the leaders: their Excel "OUTPUT LINE N" for a date, one line at a time. View only, admins (also super and sub admins) and planners; not MH, Logistics, Scanner or Viewer (the user, 2026-12-16)
 the Plan and Stock rails. Picks: date (today's shift date by default) and line. Download Excel = the same table. The
-table scrolls in its own box without visible scrollbars; drag it with the mouse; the scroll wheel zooms the table 50–150 %, remembered per browser (`output.js`). Today only: a green "Live" badge beside the title, and the cards and table are read again every 30 s (zoom, scroll and full screen stay). A refresh icon button does the same at once, on any date, under an iPhone-style spinner shown for at least 1.5 s (the automatic refresh has none). The "Full screen" button covers the window with the table only (cards, tabs, rail hidden); Esc or "Exit full screen" goes back. The Machine column and the
+table scrolls in its own box without visible scrollbars; drag it with the mouse; the scroll wheel zooms the table 50–150 %, remembered per browser (`output.js`). No auto refresh (the user 2026-12-17): the Refresh button reads the cards and table again (zoom, scroll and full screen stay), on any date, under an iPhone-style spinner shown for at least 1.5 s (the automatic refresh has none). The "Full screen" button covers the window with the table only (cards, tabs, rail hidden); Esc or "Exit full screen" goes back. The Machine column and the
 header stay.
 
 The page (design B, the user 2026-12-16): four summary cards (Total output with DS / NS, Plan per day with how many runs have a cycle
@@ -42,3 +42,4 @@ NG, downtime or a conversion but are not in the plan ("Not in plan"). A status-o
 
 Downtime is not taken off the working hours (the Excel takes off only conversion and stoppage, which have no source yet).
 Daily OR and a Conversion monitoring page are not built.
+- Header (Apple style, the user 2026-12-17): date, Refresh, Full screen and a blue Excel button in one row beside the title; the lines as a rounded switch below. The table is unchanged.

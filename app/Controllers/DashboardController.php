@@ -36,6 +36,7 @@ final class DashboardController
             'rows'     => $summary === null ? [] : MismatchRecord::rows($f, min($page, max(1, (int) ceil($total / MismatchRecord::PAGE)))),
             'pageNo'   => min($page, max(1, (int) ceil($total / MismatchRecord::PAGE))),
             'machines' => MismatchRecord::machines(),
+            'perLine'  => MismatchRecord::summary(array_merge($f, ['status' => 'all', 'line' => '', 'machine' => '']))['lines'] ?? [], // the Most alerts card counts every line
         ], 'app');
     }
 

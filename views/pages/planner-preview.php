@@ -6,17 +6,22 @@
   <div>
     <h1 class="page-title">Sheet preview</h1>
     <?php $now = Shift::current(); $badge = PlannerController::badge($shift); ?>
-    <p class="page-date text-sm text-muted"><?= e($shift['title']) ?> · what the Excel will look like<?php if ($badge): ?> <span class="badge badge-warning"><?= e($badge) ?></span><?php endif; ?></p>
+    <p class="page-date text-sm text-muted"><?= e($shift['title']) ?> · what the Excel will look like<?php if ($badge): ?> · <span class="preview-badge"><?= e($badge) ?></span><?php endif; ?></p>
   </div>
   <div class="preview-tools">
     <form class="shift-pick" method="get" action="<?= e(url('planner/preview')) ?>" id="preview_shift"><?php // any date up to today + Day / Night, like the Plan (the user, 2026-11-25); it is the Plan's remembered shift too ?>
-      <span class="pick-seg"><input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required><select class="input" name="shift" aria-label="Shift"><option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
+      <?php // Apple-style toolbar (option A, the user 2026-12-17): date pill, Day | Night switch, zoom − +, blue Excel ?>
+      <input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required>
+      <span class="apple-seg" role="radiogroup" aria-label="Shift"><?php foreach (['day' => 'Day', 'night' => 'Night'] as $key => $name): ?><label><input type="radio" name="shift" value="<?= $key ?>"<?= $shift['key'] === $key ? ' checked' : '' ?>><span><?= $name ?></span></label><?php endforeach; ?></span>
       <noscript><button class="btn btn-outline btn-sm" type="submit">Show</button></noscript>
     </form>
     <div class="preview-zoom" role="group" aria-label="Zoom">
+      <button type="button" data-zoom="-1" aria-label="Zoom out">−</button>
       <span class="text-xs text-muted" id="zoom_value" aria-live="polite"></span>
+      <button type="button" data-zoom="1" aria-label="Zoom in">+</button>
     </div>
-    <?php $cur = Shift::current(); $xlsx = ['title' => 'Download plan', 'note' => 'The plan sheet, like the Excel of the planner.', 'action' => url('planner/excel'), 'choices' => ['name' => 'pick', 'items' => [['now', 'Now', $cur['title'], false], ['range', 'Between dates', 'one sheet per shift', true]]], 'from' => date('Y-m-d', strtotime('-6 days')), 'to' => date('Y-m-d')]; require __DIR__ . '/../partials/xlsx-dialog.php'; ?><?php // like the Plan's Excel button: the icon says download (the user, 2026-11-25) ?>
+    <?php $cur = Shift::current(); $other = $shift['date'] !== $cur['date'] || $shift['key'] !== $cur['key']; // the sheet on screen is not the one running: offer it first (the user 2026-12-17)
+    $xlsx = ['label' => 'Excel', 'title' => 'Download plan', 'note' => 'The plan sheet, like the Excel of the planner.', 'action' => url('planner/excel'), 'choices' => ['name' => 'pick', 'items' => [...($other ? [['shown', 'This sheet', $shift['title'], false]] : []), ['now', 'Now', $cur['title'], false], ['range', 'Between dates', 'one sheet per shift', true]]], 'from' => date('Y-m-d', strtotime('-6 days')), 'to' => max(date('Y-m-d'), $shift['date']), 'max' => Shift::lastPlanDate()]; require __DIR__ . '/../partials/xlsx-dialog.php'; ?><?php // like the Plan's Excel button: the icon says download (the user, 2026-11-25) ?>
   </div>
 </div>
 
@@ -55,11 +60,15 @@
 <?php endif; ?>
   </div>
 <?php endif; ?>
+<?php $actions = ''; // the rows are one grouped list; their buttons go under it (Apple style, the user 2026-12-17) ?>
+  <div class="signoff-list">
 <?php foreach (['verified' => ['Verified by', 'Verify plan', 'can_verify'], 'received' => ['Received by', 'Receive', 'can_receive']] as $kind => [$label, $button, $can]): $s = $signoff[$kind]; ?>
   <div class="signoff-row">
+    <span class="signoff-icon<?= $s && $s['valid'] ? ' is-ok' : '' ?>" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><?= $s && $s['valid'] ? '<path d="m5 12.5 4.5 4.5L19 7.5"/>' : '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5l3 1.5"/>' ?></svg></span>
+    <div class="signoff-who">
     <p class="signoff-label text-xs text-muted"><?= $label ?></p>
 <?php if ($s && $s['valid']): ?>
-    <p class="signoff-name is-ok"><span aria-hidden="true">✓</span> <?= e($s['by']) ?></p>
+    <p class="signoff-name"><?= e($s['by']) ?></p>
 <?php elseif ($s): // signed, but the plan changed after it (or, for Received, it is not verified any more) ?>
     <p class="signoff-name is-old"><s><?= e($s['by']) ?></s></p>
 <?php else: ?>
@@ -68,6 +77,9 @@
 <?php if ($kind === 'verified' && $signoff['changed']): ?>
     <p class="signoff-changed text-xs"><span aria-hidden="true">⚠</span> Changed after verify: <?= e($signoff['changed']['line']) ?> · <?= e($signoff['changed']['machine']) ?> (<?= e($signoff['changed']['action']) ?>). Needs verify again.</p>
 <?php endif; ?>
+    </div>
+  </div>
+<?php ob_start(); ?>
 <?php // a second admin may verify too, names "A / B" (the user, 2026-12-01)
 $second = $kind === 'verified' && ($s['valid'] ?? false) && count($s['ids']) < 2 && !in_array($signoff['me'], $s['ids'], true);
 if ($signoff[$can] && (!($s['valid'] ?? false) || $second) && ($kind === 'verified' || ($signoff['verified']['valid'] ?? false))): ?>
@@ -82,9 +94,11 @@ if ($signoff[$can] && (!($s['valid'] ?? false) || $second) && ($kind === 'verifi
       <button class="btn btn-sm btn-ghost" type="submit">Cancel my verify</button>
     </form>
 <?php endif; ?>
-  </div>
+<?php $actions .= ob_get_clean(); ?>
 <?php endforeach; ?>
-  <p class="text-xs text-muted">Up to two admins can verify (names "A / B"). The names go in the Excel. A change to the plan after the verify clears both.</p>
+  </div>
+<?= $actions // the forms buffered above, escaped there ?>
+  <p class="signoff-note text-xs text-muted">Up to two admins can verify (names "A / B"). The names go in the Excel. A change to the plan after the verify clears both.</p>
 <?php endif; ?>
 </aside>
 <?php endif; ?>

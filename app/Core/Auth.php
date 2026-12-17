@@ -151,7 +151,7 @@ final class Auth
             return User::ROLE_NAMES[$user['role'] ?? ''] ?? '';
         }
         if (self::isSuperAdmin()) {
-            return 'Super admin';
+            return 'IT Admin';
         }
         $side = self::sideOf((int) $user['id'], (string) $user['employee_id']);
 

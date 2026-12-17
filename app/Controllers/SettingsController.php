@@ -23,12 +23,18 @@ final class SettingsController
         'none_picked' => ['error', 'Pick at least one request first.'],
         'material_gone' => ['error', 'That part no longer has the old material in molding_resin.part_resins, so nothing changed. Reject the request.'],
         'material_decided' => ['error', 'That change was decided already.'],
+        'undone' => ['success', 'Undone.'],
+        'undo_changed' => ['error', 'Not undone: the part’s material was changed again after that request.'],
+        'undo_gone' => ['error', 'Not undone: that Masterlist row is no longer there.'],
+        'undo_old' => ['error', 'Not undone: it was approved before Undo existed. Delete the row on Plan → Masterlist.'],
+        'undo_grant' => ['error', 'Not undone: this system may not delete from molding_resin.part_resins (ask IT for DELETE on it).'],
+        'undo_not_ready' => ['error', 'Run database/migrations/048_masterlist_undo.sql first.'],
         'no_material_table' => ['error', 'Could not save. Run database/migrations/041_masterlist_requests.sql first, then try again.'],
         'add_failed' => ['error', 'Not added.'],
         'email_note' => ['success', ''], // the text is in $_SESSION['settings_note'] (Alerts -> Email)
         'email_error' => ['error', ''],
         'no_table' => ['error', 'Could not save. Run database/migrations/015_part_approvals.sql first, then try again.'],
-        'denied'  => ['error', 'Only the super admin can do that.'],
+        'denied'  => ['error', 'Only IT Admin can do that.'],
         'test_made' => ['success', 'Test data made.'],
         'test_removed' => ['success', 'All test data cleared.'],
         'test_lines' => ['error', 'Pick at least one line.'],
@@ -112,7 +118,8 @@ final class SettingsController
             $data['total'] = count($data['requests']);
             $data['pageNo'] = max(1, min((int) ($_GET['page'] ?? 1), (int) ceil($data['total'] / ScanService::ALERTS_PAGE)));
             $data['requests'] = array_slice($data['requests'], ($data['pageNo'] - 1) * ScanService::ALERTS_PAGE, ScanService::ALERTS_PAGE);
-            $data['masterlistRequests'] = Auth::may('overall') ? MasterlistRequests::forSettings() : []; // 2026-12-04; sub admins of Admin since 2026-12-10
+            $found = Auth::may('overall') ? MasterlistRequests::forSettings((int) ($_GET['req'] ?? 1)) : ['rows' => [], 'decided' => 0]; // ?req=N: the next 10 decided
+            [$data['masterlistRequests'], $data['masterlistDecided']] = [$found['rows'], $found['decided']]; // 2026-12-04; sub admins of Admin since 2026-12-10
         } elseif ($tab === 'users') {
             $data['users'] = User::all();
             if ($rail) { // an Admin of MH: only the users it may change, and itself
@@ -156,7 +163,7 @@ final class SettingsController
             if (in_array((int) ($_POST['alert_again_min'] ?? 0), AppSettings::ALERT_AGAIN_MINUTES, true)) { // only 15, 30 or 60
                 AppSettings::set('alert_again_min', (string) (int) $_POST['alert_again_min'], (int) Auth::user()['id']);
             }
-            foreach (['board_card_view', 'board_planned_by', 'board_no_output', 'plan_signoff', 'plan_copy_date', 'alert_again'] as $name) { // Scan without a plan + Scanner removed from Settings (the user 2026-12-04): both stay off // every switch of the form; unchecked sends nothing = off
+            foreach (['board_card_view', 'board_planned_by', 'board_no_output', 'plan_calendar', 'plan_signoff', 'plan_copy_date', 'alert_again'] as $name) { // Scan without a plan + Scanner removed from Settings (the user 2026-12-04): both stay off // every switch of the form; unchecked sends nothing = off
                 AppSettings::set($name, isset($_POST[$name]) ? '1' : '0', (int) Auth::user()['id']);
             }
             $sounds = require __DIR__ . '/../Config/alert_sounds.php';
@@ -305,7 +312,7 @@ final class SettingsController
         [$one, $pick] = array_pad(explode('|', (string) ($_POST['pick'] ?? ''), 2), 2, '');
         $status = $pick !== '' ? $pick : (string) ($_POST['status'] ?? '');
         $ids = array_filter(array_map('intval', $pick !== '' ? [$one] : (array) ($_POST['ids'] ?? [])));
-        if (!in_array($status, ['approved', 'rejected'], true) || $ids === []) {
+        if (!in_array($status, ['approved', 'rejected', 'undone'], true) || $ids === []) {
             $to('none_picked');
         }
         try {
@@ -330,7 +337,10 @@ final class SettingsController
             self::back('approvals', 'none_picked');
         }
         try {
-            $msg = MasterlistRequests::decide((int) $id, $status, (int) Auth::user()['id']);
+            $userId = (int) Auth::user()['id'];
+            $msg = $status === 'undone'
+                ? MasterlistRequests::undo((int) $id, $userId) ?? 'undone'
+                : MasterlistRequests::decide((int) $id, $status, $userId);
         } catch (PDOException) {
             self::back('approvals', 'no_material_table');
         }

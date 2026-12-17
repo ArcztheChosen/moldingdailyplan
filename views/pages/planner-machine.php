@@ -7,22 +7,50 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
 <div class="rail-page"><?php // the rail at the very top, where it is on the Dashboard, so it does not move between pages (the user 2026-12-10) ?>
 <?php $railActive = 'plan'; require __DIR__ . '/../partials/plan-rail.php'; ?>
 <div class="rail-page-main">
-<div class="plan-top"><?php // option A (the user 2026-11-28): Plan + the last edit under it on the left; the shift pill and the date + shift picker beside it (2026-12-10) ?>
+<?php if (AppSettings::on('plan_calendar')): ?>
+<div class="plan-top"><?php // calendar header (option B, the user 2026-12-17): Day / Night left, the day with arrows in the middle, the date picker right ?>
+  <div class="plan-top-title">
+    <h1 class="sr-only">Plan</h1>
+    <?php $near = fn (int $days) => url('planner?' . http_build_query(['date' => date('Y-m-d', strtotime($shift['date'] . ($days > 0 ? ' +1 day' : ' -1 day'))), 'shift' => $shift['key']])); ?>
+    <form class="shift-pick plan-shift plan-cal" method="get" action="<?= e(url('planner')) ?>" data-autosubmit><?php // a date and Day or Night (an ended shift: read only); the session keeps it (the user, 2026-11-19) ?>
+      <span class="apple-seg" role="radiogroup" aria-label="Shift"><?php // Apple style like the Sheet preview (the user 2026-12-17) ?><?php foreach (['day' => 'Day', 'night' => 'Night'] as $key => $name): ?><label><input type="radio" name="shift" value="<?= $key ?>"<?= $shift['key'] === $key ? ' checked' : '' ?>><span><?= $name ?></span></label><?php endforeach; ?></span>
+      <div class="plan-cal-mid">
+        <div class="plan-cal-day">
+          <a class="plan-cal-arrow" href="<?= e($near(-1)) ?>" aria-label="Previous day">‹</a>
+          <p class="page-date"><?= e(date('l, M j', strtotime($shift['date']))) ?></p>
+<?php if ($shift['date'] < Shift::lastPlanDate()): ?>
+          <a class="plan-cal-arrow" href="<?= e($near(1)) ?>" aria-label="Next day">›</a>
+<?php else: ?>
+          <span class="plan-cal-arrow is-off" aria-hidden="true">›</span>
+<?php endif; ?>
+        </div>
+<?php if ($other): ?>
+        <span class="preview-badge"><?= e($badge) ?></span>
+<?php else: ?>
+        <span class="live live-pill text-xs">Today · editable</span>
+<?php endif; ?>
+      </div>
+      <input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Pick a date" required>
+      <noscript><button class="btn btn-outline btn-sm" type="submit">Show</button></noscript>
+    </form>
+<?php else: ?>
+<div class="plan-top"><?php // the old header, kept for Settings -> General "Calendar header" off (the user 2026-12-17) ?>
   <div class="plan-top-title">
     <h1 class="page-title">Plan</h1>
-    <div class="board-day"><?php // the same top as the Dashboard: the date and shift, the pill beside it (the user, 2026-12-09, option B) ?>
+    <div class="board-day">
       <p class="page-date text-sm text-muted"><?= e($shift['title']) ?></p>
 <?php if ($other): ?>
-      <span class="badge badge-warning"><?= e($badge) ?></span>
+      <span class="preview-badge"><?= e($badge) ?></span>
 <?php else: ?>
       <span class="live live-pill text-xs">Today · editable</span>
 <?php endif; ?>
-      <?php // the date and shift right beside the pill (the user 2026-12-10: "ilapit mo dito") ?>
-      <form class="shift-pick plan-shift" method="get" action="<?= e(url('planner')) ?>" data-autosubmit><?php // a date and Day or Night (an ended shift: read only); the session keeps it (the user, 2026-11-19) ?>
-        <span class="pick-seg"><input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required><select class="input" name="shift" aria-label="Shift"><option value="day"<?= $shift['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $shift['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
+      <form class="shift-pick plan-shift" method="get" action="<?= e(url('planner')) ?>" data-autosubmit>
+        <input class="input" type="date" name="date" value="<?= e($shift['date']) ?>" max="<?= e(Shift::lastPlanDate()) ?>" aria-label="Date" required>
+        <span class="apple-seg" role="radiogroup" aria-label="Shift"><?php // Apple style like the Sheet preview (the user 2026-12-17) ?><?php foreach (['day' => 'Day', 'night' => 'Night'] as $key => $name): ?><label><input type="radio" name="shift" value="<?= $key ?>"<?= $shift['key'] === $key ? ' checked' : '' ?>><span><?= $name ?></span></label><?php endforeach; ?></span>
         <noscript><button class="btn btn-outline btn-sm" type="submit">Show</button></noscript>
       </form>
     </div>
+<?php endif; ?>
     <p class="plan-activity text-xs text-muted" id="plan_activity" hidden></p>
   </div>
 </div>
@@ -66,20 +94,27 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
     <form class="copy-menu" method="post" action="<?= e(url('planner/copy')) ?>" data-once>
       <?= csrf_field() ?><input type="hidden" name="shown" value="<?= e($shift['date'] . ' ' . $shift['key']) ?>"><input type="hidden" name="line" value="">
       <button class="btn btn-outline btn-sm" type="button" id="copy_btn" aria-haspopup="true" aria-expanded="false" aria-controls="copy_menu">Copy <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="arc-menu" id="copy_menu" hidden><?php // the open line, or every line (Copy all back, the user 2026-12-10) ?>
-<?php foreach (['line' => 'This line', 'all' => 'All lines'] as $scope => $head): ?>
-        <p class="copy-group"<?= $scope === 'line' ? ' id="copy_line_head"' : '' ?>><?= $head ?></p>
-<?php foreach (PlannerController::copySources($shift) as $key => $from): ?>
-        <button class="arc-menu-link" type="submit" name="from" value="<?= e($key) ?>" data-scope="<?= $scope ?>">From <?= e($from['label']) ?> · <?= e(date('M j', strtotime($from['date']))) ?></button>
-<?php endforeach; ?>
-<?php endforeach; ?>
-<?php if (AppSettings::on('plan_copy_date')): $before = Shift::previous($shift); $from = PlannerService::lastPlanned($shift) ?? $before; // Settings -> General "Copy from any date" (the user 2026-12-14), starts on the newest planned shift ?>
-        <p class="copy-group">Pick a date</p>
+      <div class="arc-menu" id="copy_menu" hidden><?php // check lists: where to (All lines first), then from which shift (the user 2026-12-17) ?>
+        <p class="copy-group">Copy to</p>
+        <div class="copy-list">
+          <label><span>All lines</span><input type="radio" name="scope" value="all" checked></label>
+          <label><span id="copy_line_head">This line only</span><input type="radio" name="scope" value="line"></label>
+        </div>
+        <p class="copy-group">Copy from</p>
+        <div class="copy-list">
+<?php $first = true; foreach (PlannerController::copySources($shift) as $key => $from): ?>
+          <label><span><?= e($from['label']) ?> · <?= e(date('M j', strtotime($from['date']))) ?></span><input type="radio" name="from" value="<?= e($key) ?>"<?= $first ? ' checked' : '' ?>></label>
+<?php $first = false; endforeach; ?>
+<?php $pickDate = AppSettings::on('plan_copy_date'); if ($pickDate): ?>
+          <label><span>Pick a date</span><input type="radio" name="from" value="pick"></label>
+<?php endif; ?>
+        </div>
+<?php if ($pickDate): $before = Shift::previous($shift); $from = PlannerService::lastPlanned($shift) ?? $before; // Settings -> General "Copy from any date" (the user 2026-12-14), starts on the newest planned shift ?>
         <div class="copy-pick">
           <span class="pick-seg"><input class="input" type="date" name="from_date" value="<?= e($from['date']) ?>" max="<?= e($before['date']) ?>" aria-label="Copy from date"><select class="input" name="from_shift" aria-label="Copy from shift"><option value="day"<?= $from['key'] === 'day' ? ' selected' : '' ?>>Day shift</option><option value="night"<?= $from['key'] === 'night' ? ' selected' : '' ?>>Night shift</option></select></span>
-          <span class="copy-pick-actions"><button class="btn btn-outline btn-sm" type="submit" name="from" value="pick" data-scope="line">This line</button><button class="btn btn-outline btn-sm" type="submit" name="from" value="pick" data-scope="all">All lines</button></span>
         </div>
 <?php endif; ?>
+        <button class="btn btn-sm copy-go" type="submit" id="copy_go">Copy all lines</button>
       </div>
     </form>
     </div>

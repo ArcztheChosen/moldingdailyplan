@@ -9,6 +9,9 @@ declare(strict_types=1);
  */
 final class Masterlist
 {
+    /** What the last added row created (its id and part_resins link): kept by MasterlistRequests for Undo. */
+    public static ?array $added = null;
+
     /** Every row, by part code then mold. Empty when migration 027 has not been run. */
     public static function all(): array
     {
@@ -70,6 +73,7 @@ final class Masterlist
         $machines = implode(', ', array_unique(preg_split('/[\s,;\/]+/', $text('machines', 600), -1, PREG_SPLIT_NO_EMPTY)));
         $db = Database::connection();
         self::$notice = null;
+        self::$added = null;
         // The Material sets the part's link in molding_resin.part_resins (2026-12-04); a row saved with its Material untouched leaves it alone
         $material = $text('material', 150);
         $old = null;
@@ -93,6 +97,8 @@ final class Masterlist
             $db->beginTransaction(); // this row and its part_resins link, or neither
             if ($id === null) { // a new part + mold; one already listed is refused below (1062), never overwritten
                 $db->prepare('INSERT INTO planner_masterlist (part_code, part_key, mold, extra, part_name, material, cavity, pw, rw, machines, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($row);
+                // read before the part_resins insert, which changes lastInsertId
+                self::$added = ['row' => (int) $db->lastInsertId(), 'link' => $link[0] ?? null, 'new' => $link[1] ?? null, 'old' => $link[2] ?? null];
             } else {
                 $db->prepare('UPDATE planner_masterlist SET part_code = ?, part_key = ?, mold = ?, extra = ?, part_name = ?, material = ?, cavity = ?, pw = ?, rw = ?, machines = ?, updated_by = ? WHERE id = ?')->execute([...$row, $id]);
             }
@@ -141,13 +147,13 @@ final class Masterlist
         try {
             if (!MasterlistRequests::requestAdd($key, $code, $row[4] ?: null, $mold, $extra, $typed, $link[1] ?? null, $userId)) {
                 self::$notice = null;
-                return "$label was requested already; it waits for the super admin or a sub admin.";
+                return "$label was requested already; it waits for IT Admin approval.";
             }
         } catch (PDOException) {
             self::$notice = null;
             return 'Could not send the request. Run database/migrations/041_masterlist_requests.sql first.';
         }
-        self::$notice = ['warning', "Request sent: $label waits for the super admin or a sub admin (Settings → Approvals). It is not in the masterlist or on the Plan until approved."];
+        self::$notice = ['warning', "Request sent: $label waits for IT Admin approval (Settings → Approvals). It is not in the masterlist or on the Plan until approved."];
 
         return null;
     }
@@ -182,7 +188,7 @@ final class Masterlist
             self::$notice = ['success', 'Saved. The material of every mold of this part is ' . $name . ' now.'];
             return [['apply', $new, $now[0]], $name, null];
         }
-        self::$notice = ['warning', 'Saved. The material change to ' . $name . ' waits for the super admin or a sub admin (Settings → Approvals); the part keeps ' . MasterlistRequests::name($now[0]) . ' until then.'];
+        self::$notice = ['warning', 'Saved. The material change to ' . $name . ' waits for IT Admin approval (Settings → Approvals); the part keeps ' . MasterlistRequests::name($now[0]) . ' until then.'];
 
         return [['request', $new, $now[0]], MasterlistRequests::name($now[0]), null];
     }

@@ -133,6 +133,9 @@ final class MasterlistRequests
                 return $error;
             }
             $db->prepare('UPDATE masterlist_requests SET status = ?, decided_by = ?, decided_at = CURRENT_TIMESTAMP WHERE id = ?')->execute([$status, $userId, $id]);
+            if (array_key_exists('snapshot', $c)) { // migration 048
+                $db->prepare('UPDATE masterlist_requests SET snapshot = ? WHERE id = ?')->execute([json_encode(Masterlist::$added), $id]);
+            }
 
             return null;
         }
@@ -150,6 +153,88 @@ final class MasterlistRequests
         }
 
         return null;
+    }
+
+    /**
+     * Takes back one approved request (the user, 2026-12-17; migration 048). 'material': the part gets its old material again.
+     * 'add': removes the row Approve created and what it did to part_resins (needs the app's DB user to have DELETE there when
+     * the part was new). decided_by / decided_at become the one who undid it.
+     * @return string|null a Settings message key when nothing changed
+     */
+    public static function undo(int $id, int $userId): ?string
+    {
+        $db = Database::connection();
+        $stmt = $db->prepare("SELECT * FROM masterlist_requests WHERE id = ? AND status = 'approved'");
+        $stmt->execute([$id]);
+        $c = $stmt->fetch();
+        if ($c === false) {
+            return 'material_decided';
+        }
+        if (!array_key_exists('snapshot', $c)) {
+            return 'undo_not_ready'; // without 048 the status 'undone' cannot be saved
+        }
+        $key = (string) $c['part_key'];
+        $db->beginTransaction();
+        try {
+            $error = $c['kind'] === 'add'
+                ? self::undoAdd($c)
+                : (self::apply($key, (int) $c['new_resin_id'], (int) $c['old_resin_id']) ? null : 'undo_changed');
+            if ($error !== null) {
+                $db->rollBack();
+                return $error;
+            }
+            $db->prepare("UPDATE masterlist_requests SET status = 'undone', decided_by = ?, decided_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$userId, $id]);
+            $db->commit();
+        } catch (PDOException $e) {
+            $db->rollBack();
+            if (($e->errorInfo[1] ?? 0) === 1142) {
+                return 'undo_grant';
+            }
+            throw $e;
+        }
+
+        return null;
+    }
+
+    private static function undoAdd(array $c): ?string
+    {
+        $s = json_decode((string) $c['snapshot'], true);
+        if (!is_array($s)) {
+            return 'undo_old';
+        }
+        $db = Database::connection();
+        $key = (string) $c['part_key'];
+        $stmt = $db->prepare('DELETE FROM planner_masterlist WHERE id = ? AND part_key = ? AND mold = ? AND extra = ?');
+        $stmt->execute([(int) $s['row'], $key, (int) $c['mold'], (string) $c['extra']]);
+        if ($stmt->rowCount() === 0) {
+            return 'undo_gone';
+        }
+        if ($s['link'] === 'apply') {
+            return self::apply($key, (int) $s['new'], (int) $s['old']) ? null : 'undo_changed';
+        }
+        if ($s['link'] === 'insert') { // the link is per part: it stays while another mold of the part is listed
+            $left = $db->prepare('SELECT COUNT(*) FROM planner_masterlist WHERE part_key = ?');
+            $left->execute([$key]);
+            $ids = array_column(array_filter(self::rowsOf($key), fn (array $r) => $r['resin'] === (int) $s['new']), 'id');
+            if ((int) $left->fetchColumn() === 0 && $ids !== []) {
+                $db->exec('DELETE FROM ' . self::partResins() . ' WHERE id IN (' . implode(',', array_map('intval', $ids)) . ')');
+            }
+        }
+
+        return null;
+    }
+
+    /** The material a New part request changes (or changed) on a part already linked: [old id, new id], else null. */
+    public static function addChange(array $c, array $data): ?array
+    {
+        if ($c['status'] !== 'pending') {
+            $s = json_decode((string) ($c['snapshot'] ?? ''), true);
+            return is_array($s) && $s['link'] === 'apply' ? [(int) $s['old'], (int) $s['new']] : null;
+        }
+        $now = array_values(array_unique(array_column(self::rowsOf((string) $c['part_key']), 'resin')));
+        $new = self::resolve(trim((string) ($data['material'] ?? '')));
+
+        return count($now) === 1 && $new !== null && $new !== $now[0] ? [$now[0], $new] : null;
     }
 
     /**
@@ -193,21 +278,24 @@ final class MasterlistRequests
         return $out;
     }
 
-    /** Settings -> Approvals: the waiting requests and the last 20 decided, with names. [] when migration 041 is not run. */
-    public static function forSettings(): array
+    /**
+     * Settings -> Approvals: page 1 = every waiting request + the latest 10 decided; a later page = the next 10 decided
+     * (loaded as the list is scrolled, the user 2026-12-17). Empty when migration 041 is not run.
+     * @return array{rows:list<array>, decided:int}
+     */
+    public static function forSettings(int $page = 1): array
     {
+        $sql = 'SELECT c.*, u.full_name AS requested_name, d.full_name AS decided_name FROM masterlist_requests c
+                LEFT JOIN users u ON u.id = c.requested_by LEFT JOIN users d ON d.id = c.decided_by WHERE ';
         try {
-            $rows = Database::connection()->query(
-                "SELECT c.*, u.full_name AS requested_name, d.full_name AS decided_name FROM masterlist_requests c
-                 LEFT JOIN users u ON u.id = c.requested_by LEFT JOIN users d ON d.id = c.decided_by
-                 ORDER BY c.status = 'pending' DESC, COALESCE(c.decided_at, c.requested_at) DESC LIMIT 60"
-            )->fetchAll();
-        } catch (PDOException) {
-            return [];
-        }
-        $decided = 0;
+            $db = Database::connection();
+            $waiting = $page > 1 ? [] : $db->query($sql . "c.status = 'pending' ORDER BY c.requested_at DESC, c.id DESC")->fetchAll();
+            $decided = $db->query($sql . "c.status <> 'pending' ORDER BY c.decided_at DESC, c.id DESC LIMIT 10 OFFSET " . (max(1, $page) - 1) * 10)->fetchAll();
 
-        return array_values(array_filter($rows, fn (array $r) => $r['status'] === 'pending' || ++$decided <= 20));
+            return ['rows' => [...$waiting, ...$decided], 'decided' => (int) $db->query("SELECT COUNT(*) FROM masterlist_requests WHERE status <> 'pending'")->fetchColumn()];
+        } catch (PDOException) {
+            return ['rows' => [], 'decided' => 0];
+        }
     }
 
     public static function pendingCount(): int

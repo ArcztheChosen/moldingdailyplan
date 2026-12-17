@@ -49,3 +49,4 @@ Sacks whose QR still carries an old id (424–484) are not found by the Scanner:
 
 - **Different from plan record** (2026-12-15): run migration **046** (`mismatch_log`) before using the Record page; `MailJobs::run` (the every-minute job or any open page) fills it, even with the Alert email switch off. It records from the day it is run; older shifts are not back-filled.
 - **Cause pop-up + held alert email** (2026-12-16): run migration **047** after 046. Until then alert emails go out at once, as before.
+- **Undo on Masterlist requests** (2026-12-17): run migration **048**. The app's DB user needs DELETE on `molding_resin.part_resins` to undo a new part that was linked.

@@ -54,7 +54,7 @@ document.querySelector('.output-full-btn')?.addEventListener('click', () => full
 close?.addEventListener('click', () => full(false));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') full(false); });
 
-// Refresh button, and Live (today only, the user 2026-12-16): the cards and the table are read again every 30 s; zoom, scroll and full screen stay.
+// Refresh button only (no auto refresh, the user 2026-12-17): the cards and the table are read again; zoom, scroll and full screen stay.
 async function refresh() {
   const res = await fetch(location.href).catch(() => null);
   if (!res?.ok) return;
@@ -62,13 +62,12 @@ async function refresh() {
   const fresh = doc.querySelector('.output-table');
   if (!fresh) return; // signed out or an error page: keep what is shown
   const cards = document.querySelector('.output-kpis'), freshCards = doc.querySelector('.output-kpis');
-  if (!cards !== !freshCards || !document.querySelector('.output-live') !== !doc.querySelector('.output-live')) { location.reload(); return; } // first rows, or a new day
+  if (!cards !== !freshCards) { location.reload(); return; } // first rows
   cards?.replaceWith(freshCards);
   table.replaceChildren(...fresh.childNodes);
   const head = table.querySelector('thead th');
   if (head) table.style.setProperty('--first', `${head.offsetWidth}px`);
 }
-if (document.querySelector('.output-live')) setInterval(() => { if (!document.hidden && !drag) refresh(); }, 30000);
 document.querySelector('.output-refresh').addEventListener('click', async (e) => {
   const button = e.currentTarget;
   button.disabled = true;

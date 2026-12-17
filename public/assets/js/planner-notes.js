@@ -5,6 +5,7 @@
 // Several notes may share a line. The notes are stored for the shift (plan_notes) and shared by every planner (the
 // user's request, 2026-11-17), so the board reloads every 30 seconds; when two planners edit the same note, the last
 // save wins, and each note says who edited it last.
+import { sheetZoom } from './modules/sheet-zoom.js?v=1'; // bump ?v= when the module changes
 const MAX_NOTES = 20;
 const REFRESH_MS = 30000;
 const page = document.querySelector('#notes_page');
@@ -179,33 +180,28 @@ function draw() {
 // removed, so the yellow boxes show where they print.
 const sheetBox = document.querySelector('#sheet_scale');
 let sheetTimer = 0;
+let sheetHtml = ''; // the sheet on screen: redrawn only when it changed (a redraw of the whole table stutters)
 async function loadSheet() {
+  if (document.hidden && sheetHtml) return;
   try {
     const res = await fetch(side.dataset.sheetUrl, { headers: { Accept: 'text/html' } });
     if (!res.ok) throw new Error('bad answer');
-    sheetBox.innerHTML = await res.text(); // built by PlanExcel::html on our own server, every text escaped there
-    fitSheet();
+    const html = await res.text(); // built by PlanExcel::html on our own server, every text escaped there
+    if (html === sheetHtml) return;
+    sheetBox.innerHTML = sheetHtml = html;
+    const sheet = sheetBox.querySelector('.xl-sheet');
+    if (sheet) zoom.use(sheet);
   } catch {
     sheetBox.textContent = 'Could not load the Excel preview.';
+    sheetHtml = '';
   }
 }
-function fitSheet() {
-  const sheet = sheetBox.querySelector('.xl-sheet');
-  if (!sheet) return;
-  sheet.style.transform = '';
-  for (const td of sheet.querySelectorAll('.xl-shrink')) { // Excel's shrink to fit, as on the Sheet preview
-    if (td.scrollWidth > td.clientWidth) td.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(td).fontSize) * (td.clientWidth - 8) / td.scrollWidth)}px`;
-  }
-  const scale = Math.min(1, (sheetBox.parentElement.clientWidth - 2) / sheet.offsetWidth);
-  sheet.style.transform = `scale(${scale})`;
-  sheetBox.style.width = `${Math.round(sheet.offsetWidth * scale)}px`;
-  sheetBox.style.height = `${Math.round(sheet.offsetHeight * scale)}px`;
-}
+// Zoom and pan as on the Sheet preview (the user 2026-12-17); a zoom stays when the sheet is fetched again.
+const zoom = sheetZoom(sheetBox.parentElement, sheetBox, document.querySelector('#zoom_value'));
 function refreshSheet() {
   clearTimeout(sheetTimer);
   sheetTimer = setTimeout(async () => { await Promise.all(items.map((i) => i.queue)); loadSheet(); }, 700); // after the saves land
 }
-window.addEventListener('resize', fitSheet);
 
 // The splitter between the board and the preview (the user 2026-11-28): drag it (or arrow keys) to size the preview.
 // The board's width is remembered in this browser.
@@ -219,7 +215,7 @@ function setBoard(px, save = true) {
   layout.style.setProperty('--notes-board', `${w}px`);
   split.setAttribute('aria-valuenow', String(w));
   if (save) try { localStorage.setItem(WIDTH_KEY, String(w)); } catch { /* private window: not remembered */ }
-  fitSheet();
+  zoom.fit();
 }
 try { const w = Number(localStorage.getItem(WIDTH_KEY)); if (w) setBoard(w, false); } catch { /* nothing remembered */ }
 const boardEl = split.previousElementSibling;
@@ -242,7 +238,7 @@ split.addEventListener('keydown', (e) => {
   e.preventDefault();
   setBoard(boardEl.getBoundingClientRect().width + step);
 });
-split.addEventListener('dblclick', () => { layout.style.removeProperty('--notes-board'); try { localStorage.removeItem(WIDTH_KEY); } catch { /* ignore */ } fitSheet(); });
+split.addEventListener('dblclick', () => { layout.style.removeProperty('--notes-board'); try { localStorage.removeItem(WIDTH_KEY); } catch { /* ignore */ } zoom.fit(); });
 
 // The line numbers and the notes come from the plan data (the same data as the Plan page).
 async function load() {
