@@ -1,5 +1,5 @@
 <?php
-// Conversion Monitoring, the Excel's 12 visible columns in a Teams-like table (option B: soft role colors on the headers, the status color as a bar at the row's left; the user 2026-12-18; the .xlsx keeps the Excel look): every machine of one line pair in line + machine order; typed cells save on their own.
+// Conversion Monitoring, the Excel's 15 visible columns in a Teams-like table (option B: soft role colors on the headers, the status color as a bar at the row's left; the user 2026-12-18; the .xlsx keeps the Excel look): every machine of one line pair in line + machine order; typed cells save on their own.
 // Requires: $shift, $group, $ended, $lastDate, $rows, $error.
 $cell = fn (array $r, string $field, string $kind, string $label) => $r['id'] === null ? '' : '<input class="conv-in' . ($kind === 'text' || $kind === 'note' ? ' is-text' : '') . '" data-field="' . $field . '" value="' . e((string) ($r[$field] ?? '')) . '"'
     . ($kind === 'time' ? ' inputmode="numeric" maxlength="5"' : ($kind === 'ct' ? ' inputmode="decimal"' : ' maxlength="' . ($kind === 'note' ? 255 : 100) . '"'))
@@ -55,7 +55,7 @@ $tint = fn (array $r) => ($c = $statuses[$r['status'] ?? '']['color'] ?? null) &
   <div class="card history table-card conv-card">
     <table class="conv-table">
       <thead>
-        <tr><th<?= $noted('date') ?> rowspan="2" class="conv-c-plan">Date</th><th<?= $noted('line') ?> rowspan="2" class="conv-c-plan">Line</th><th<?= $noted('mc') ?> rowspan="2" class="conv-c-plan">MC No.</th><th<?= $noted('part_code') ?> rowspan="2" class="conv-c-plan">Part Code</th><th<?= $noted('part_name') ?> rowspan="2" class="conv-c-pink conv-name">Part Name</th>
+        <tr><th<?= $noted('date') ?> rowspan="2" class="conv-c-plan">Date</th><th<?= $noted('line') ?> rowspan="2" class="conv-c-plan">Line</th><th<?= $noted('mc') ?> rowspan="2" class="conv-c-plan">MC No.</th><th<?= $noted('part_code') ?> rowspan="2" class="conv-c-plan">Part Code</th><th<?= $noted('part_name') ?> rowspan="2" class="conv-c-pink conv-name">Part Name</th><th<?= $noted('line_in_charge') ?> rowspan="2" class="conv-c-tech">Line In Charge</th><th<?= $noted('maintenance') ?> rowspan="2" class="conv-c-tech">Maintenance</th><th<?= $noted('line_leader') ?> rowspan="2" class="conv-c-prod">Line Leader</th>
           <th colspan="3" class="conv-group">Start-Up</th><th colspan="2" class="conv-group">Sample submission</th>
           <th<?= $noted('total') ?> rowspan="2" class="conv-c-pink">Total (min)</th><th<?= $noted('remarks') ?> rowspan="2" class="conv-c-remarks conv-remarks">Remarks</th></tr>
         <tr><th<?= $noted('startup_plan') ?> class="conv-c-plan">Plan · Planner</th><th<?= $noted('startup_leader') ?> class="conv-c-prod">Plan · Leader</th><th<?= $noted('startup_actual') ?> class="conv-c-prod">Actual · Leader</th><th<?= $noted('sample_plan') ?> class="conv-c-prod">Plan · Leader</th><th<?= $noted('sample_actual') ?> class="conv-c-tech">Actual · Technical</th></tr>
@@ -67,10 +67,13 @@ $tint = fn (array $r) => ($c = $statuses[$r['status'] ?? '']['color'] ?? null) &
           <td><?= (int) $r['line_id'] ?></td>
           <td class="b"><?= e((string) $r['machine_code']) ?></td>
 <?php if (!$run): ?>
-          <td colspan="9" class="conv-noplan">No plan this shift</td>
+          <td colspan="12" class="conv-noplan">No plan this shift</td>
 <?php else: ?>
           <td class="conv-pc"><?= e((string) $r['part_code']) ?><?= ($r['mold'] ?? '') !== '' ? ' #' . e((string) $r['mold']) : '' ?></td>
           <td class="conv-name"><?= e((string) $r['part_name']) ?></td>
+          <td><?= $cell($r, 'line_in_charge', 'text', 'Line In Charge') ?></td>
+          <td><?= $cell($r, 'maintenance', 'text', 'Person In Charge (Maintenance)') ?></td>
+          <td><?= $cell($r, 'line_leader', 'text', 'Line Leader') ?></td>
           <td class="b"><?= $cell($r, 'startup_plan', 'time', 'Start-up plan (Planner)') ?></td>
           <td><?= $cell($r, 'startup_leader', 'time', 'Start-up plan (Line leader)') ?></td>
           <td><?= $cell($r, 'startup_actual', 'time', 'Start-up actual (Line leader)') ?></td>
@@ -82,7 +85,7 @@ $tint = fn (array $r) => ($c = $statuses[$r['status'] ?? '']['color'] ?? null) &
         </tr>
 <?php endforeach; ?>
 <?php if (!$rows): ?>
-        <tr><td colspan="12" class="conv-none">No machine on Line <?= e($group) ?>.</td></tr>
+        <tr><td colspan="15" class="conv-none">No machine on Line <?= e($group) ?>.</td></tr>
 <?php endif; ?>
       </tbody>
     </table>

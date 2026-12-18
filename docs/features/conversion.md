@@ -1,6 +1,6 @@
 # Conversion Monitoring `/conversion`
 
-Replaces the planner's CONVERSION MONITORING.xlsx (MONITORING sheet). Drawn like that sheet, only its 12 visible columns (the user, 2026-12-18: the 6 columns the Excel hides are not shown).
+Replaces the planner's CONVERSION MONITORING.xlsx (MONITORING sheet). Drawn like that sheet, only its 15 visible columns (the user, 2026-12-18: the Dec 17 Line 1 & 2 file shows Line In Charge, Maintenance and Line Leader again; PLAN CT, ACTUAL CT and DISCREPANCY stay hidden there and here).
 
 ## Who
 - Admins and planners see it and type in it (Plan rail item "Conversion", under Masterlist). Other roles: no access.
@@ -13,7 +13,7 @@ Replaces the planner's CONVERSION MONITORING.xlsx (MONITORING sheet). Drawn like
 
 ## Look
 - Header (option C, the user 2026-12-18: the old row of five boxes was too much): the title, one date + shift pill and the blue Excel button; Note and Preview are quiet links (icon + word) right after the Line tabs (the user 2026-12-18).
-- The page (option B, Teams-like, the user 2026-12-18, after trying A): the Excel's 12 visible columns in a table with a light gray grid and a gray header bar. The Excel .xlsx keeps the Excel's own look (see Excel).
+- The page (option B, Teams-like, the user 2026-12-18, after trying A): the Excel's 15 visible columns in a table with a light gray grid and a gray header bar. The Excel .xlsx keeps the Excel's own look (see Excel).
 - Who types a column = its header's color, the Excel's own colors (not softened, the user 2026-12-18): Planner #FFFFCC, Technical #E2EFDA, Production #BDD7EE; Part Name / Total #FF99FF, Remarks #92D050; Start-Up and Sample submission #FFFF00. A user-approved exception to the black-and-white look.
 - Start-Up and Sample submission are group headers over their columns.
 - The Part Code cell takes the run's Plan status color, full like the Excel (`app/Config/machine_statuses.php`: green D.S. CONVERSION, pink N.S. CONVERSION, ...); white statuses stay white.
@@ -22,7 +22,8 @@ Replaces the planner's CONVERSION MONITORING.xlsx (MONITORING sheet). Drawn like
 ## Columns (the Excel's order)
 - Date (16 Dec), Line, MC No., PART CODE (+ #mold), PART NAME: from the Plan.
 - Typed (table `conversion_logs`, migration 050, one row per run, removed with the run): Start-Up PLAN (PLANNER), PLAN (LINE LEADER), ACTUAL (LINE LEADER); SAMPLE SUBMISSION PLAN (LINE LEADER), ACTUAL (Technical); REMARKS.
-- Not shown (the Excel hides them too): Line In Charge, Maintenance, Line Leader, PLAN CT, ACTUAL CT, DISCREPANCY. `conversion_logs` keeps their columns and `rows()` still works out the CT discrepancy, for when they are wanted.
+- Line In Charge, Person In Charge (Maintenance) (Technical green) and Line Leader (Production blue) are typed text, up to 100 characters, after Part Name (columns F-H, like the Excel).
+- Not shown (the Excel hides them too): PLAN CT, ACTUAL CT, DISCREPANCY. `conversion_logs` keeps their columns and `rows()` still works out the CT discrepancy, for when they are wanted.
 - Worked out:
   - TOTAL CONVERSION (mins) = sample actual − start-up actual; past midnight adds a day.
   - The Standard by tonnage (the Excel's note; Tonnage from the Masterlist): up to 50 t = 60, up to 100 t = 90, more = 180. TOTAL red when longer; hovering TOTAL shows the Standard and the tonnage.
@@ -33,11 +34,11 @@ Replaces the planner's CONVERSION MONITORING.xlsx (MONITORING sheet). Drawn like
 - No read only shift: actuals are typed after the shift too.
 
 ## Excel
-- "Excel" downloads the shown shift and line pair (`Conversion Line 1-2 2026-12-16 DS.xlsx`), sheet MONITORING, drawn like the page: the same 12 columns and header colors, the two header rows (Start-Up and SAMPLE SUBMISSION merged) frozen, black borders, Arial, the PART CODE in its status color, times as Excel times (h:mm), red TOTAL, and the column notes as real Excel notes on their header cell, always shown to the right of the table, one under the other, with Excel's line from the header's red corner to the note (the user 2026-12-18: like the planner's file). Written by `ConversionMonitor::excel` (its own styles; `TableExcel` stays plain).
+- "Excel" downloads the shown shift and line pair (`Conversion Line 1-2 2026-12-16 DS.xlsx`), sheet MONITORING, drawn like the page: the same 15 columns and header colors, the two header rows (Start-Up and SAMPLE SUBMISSION merged) frozen, black borders, Arial, the PART CODE in its status color, times as Excel times (h:mm), red TOTAL, and the column notes as real Excel notes on their header cell, always shown to the right of the table, one under the other, with Excel's line from the header's red corner to the note (the user 2026-12-18: like the planner's file). Written by `ConversionMonitor::excel` (its own styles; `TableExcel` stays plain).
 
 ## Preview `/conversion/preview` (option A, the user 2026-12-18)
 - The "Preview" link at the end of the Line tabs on the Conversion page (the Plan rail already has a Preview, so no rail item). Back with "Table". Its header matches the table page: one date + shift pill and the blue Excel button; under it the Line tabs, then the zoom %, Note and Table.
-- The MONITORING sheet drawn like the Excel: title CONVERSION MONITORING, the group row (Start-Up, SAMPLE SUBMISSION (TIME)), the 12 columns with their header colors, black grid, Arial, the PART CODE in its status color, times as h:mm (7:30), red TOTAL. View only.
+- The MONITORING sheet drawn like the Excel: title CONVERSION MONITORING, the group row (Start-Up, SAMPLE SUBMISSION (TIME)), the 15 columns with their header colors, black grid, Arial, the PART CODE in its status color, times as h:mm (7:30), red TOTAL. View only.
 - The column notes (see Notes) beside the sheet as yellow Excel notes; their headers carry Excel's red corner mark. By default the Excel's two: PLAN (PLANNER): Priority / Urgent / Continuous running 7am; not priority 9am (5S and Checksheet); start-ups every 10 min; conversion time by tonnage. DATE: PLEASE PUT REMARKS WHY NOT CONVERTED.
 - No LEGEND and no TIMING OF SENDING (the user 2026-12-18).
 - Date, shift and line pair pickers; fit, zoom (wheel, + / −, 0) and drag like the Plan's Sheet preview (`modules/sheet-zoom.js`); the sheet is small, so it fits the panel width and zooms up to 200% (the Plan stays at 100% at most); .xlsx download.

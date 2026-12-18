@@ -53,9 +53,9 @@ $query = http_build_query(['date' => $shift['date'], 'shift' => $shift['key'], '
       <div class="cv-body">
         <table class="cv-grid">
           <thead>
-            <tr><th colspan="5" class="cv-blank"></th><th colspan="3" class="cv-yy">Start-Up</th><th colspan="2" class="cv-yy">SAMPLE SUBMISSION (TIME)</th><th colspan="2" class="cv-blank"></th></tr>
+            <tr><th colspan="8" class="cv-blank"></th><th colspan="3" class="cv-yy">Start-Up</th><th colspan="2" class="cv-yy">SAMPLE SUBMISSION (TIME)</th><th colspan="2" class="cv-blank"></th></tr>
             <tr>
-<?php foreach (['date' => ['y', 8], 'line' => ['y', 5], 'mc' => ['y', 9], 'part_code' => ['y', 18], 'part_name' => ['k', 40], 'startup_plan' => ['y', 10], 'startup_leader' => ['b', 10], 'startup_actual' => ['b', 10], 'sample_plan' => ['b', 10], 'sample_actual' => ['g', 10], 'total' => ['k', 11], 'remarks' => ['r', 32]] as $key => [$c, $w]): ?>
+<?php foreach (['date' => ['y', 8], 'line' => ['y', 5], 'mc' => ['y', 9], 'part_code' => ['y', 18], 'part_name' => ['k', 40], 'line_in_charge' => ['g', 14], 'maintenance' => ['g', 14], 'line_leader' => ['b', 14], 'startup_plan' => ['y', 10], 'startup_leader' => ['b', 10], 'startup_actual' => ['b', 10], 'sample_plan' => ['b', 10], 'sample_actual' => ['g', 10], 'total' => ['k', 11], 'remarks' => ['r', 32]] as $key => [$c, $w]): ?>
               <th class="cv-<?= $c ?><?= isset($notes[$key]) ? ' cv-noted' : '' ?>" style="width:<?= $w ?>ch"><?= e(ConversionMonitor::COLUMNS[$key]) ?></th>
 <?php endforeach; ?>
             </tr>
@@ -66,6 +66,7 @@ $query = http_build_query(['date' => $shift['date'], 'shift' => $shift['key'], '
               <td class="cv-b"><?= e($day) ?></td><td class="cv-b"><?= (int) $r['line_id'] ?></td><td><?= e((string) $r['machine_code']) ?></td>
               <td class="cv-b"<?= $r['id'] !== null && $color !== '#FFFFFF' ? ' style="background:' . e($color) . '"' : '' ?>><?= $r['id'] === null ? '' : e($r['part_code'] . (($r['mold'] ?? '') !== '' ? ' #' . $r['mold'] : '')) ?></td>
               <td><?= e((string) $r['part_name']) ?></td>
+              <td><?= e((string) $r['line_in_charge']) ?></td><td><?= e((string) $r['maintenance']) ?></td><td><?= e((string) $r['line_leader']) ?></td>
               <td class="cv-b"><?= e($hm($r['startup_plan'])) ?></td><td><?= e($hm($r['startup_leader'])) ?></td><td><?= e($hm($r['startup_actual'])) ?></td><td><?= e($hm($r['sample_plan'])) ?></td><td><?= e($hm($r['sample_actual'])) ?></td>
               <td<?= $r['over'] ? ' class="cv-red"' : '' ?>><?= $r['total'] ?? '' ?></td>
               <td class="cv-left"><?= e((string) $r['remarks']) ?></td>

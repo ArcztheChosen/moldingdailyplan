@@ -10,9 +10,10 @@ declare(strict_types=1);
  */
 final class ConversionMonitor
 {
-    /** The 12 columns of the MONITORING sheet: key => the Excel's header. */
+    /** The 15 columns of the MONITORING sheet (F-H, the people, shown since the Dec 17 file; the user 2026-12-18): key => the Excel's header. */
     public const COLUMNS = [
         'date' => 'DATE', 'line' => 'LINE', 'mc' => 'MC No.', 'part_code' => 'PART CODE', 'part_name' => 'PART NAME',
+        'line_in_charge' => 'Line In Charge', 'maintenance' => 'Person In Charge (MAINTENANCE)', 'line_leader' => 'Line Leader',
         'startup_plan' => 'PLAN (PLANNER)', 'startup_leader' => 'PLAN (LINE LEADER)', 'startup_actual' => 'ACTUAL (LINE LEADER)',
         'sample_plan' => 'PLAN (LINE LEADER)', 'sample_actual' => 'ACTUAL (Technical)', 'total' => 'TOTAL CONVERSION (mins)', 'remarks' => 'REMARKS',
     ];
@@ -165,6 +166,7 @@ final class ConversionMonitor
         $Y = 'FFFFCC'; $K = 'FF99FF'; $G = 'E2EFDA'; $B = 'BDD7EE';
         $head = [ // label, header color, width; null label = under the Start-Up / SAMPLE SUBMISSION group
             ['DATE', $Y, 8], ['LINE', $Y, 6], ['MC No.', $Y, 10], ['PART CODE', $Y, 22], ['PART NAME', $K, 34],
+            ['Line In Charge', $G, 16], ['Person In Charge (MAINTENANCE)', $G, 16], ['Line Leader', $B, 16],
             ['PLAN (PLANNER)', $Y, 11], ['PLAN (LINE LEADER)', $B, 11], ['ACTUAL (LINE LEADER)', $B, 11], ['PLAN (LINE LEADER)', $B, 11], ['ACTUAL (Technical)', $G, 11],
             ['TOTAL CONVERSION (mins)', $K, 14], ['REMARKS', '92D050', 36],
         ];
@@ -182,8 +184,8 @@ final class ConversionMonitor
         $r1 = $r2 = '';
         foreach ($head as $i => [$label, $color]) {
             $col = $i + 1;
-            $grouped = $col >= 6 && $col <= 10;
-            $r1 .= $c(1, $col, $grouped ? ($col === 6 ? 'Start-Up' : ($col === 9 ? 'SAMPLE SUBMISSION' : null)) : $label, $s($grouped ? 'FFFF00' : $color, 1));
+            $grouped = $col >= 9 && $col <= 13;
+            $r1 .= $c(1, $col, $grouped ? ($col === 9 ? 'Start-Up' : ($col === 12 ? 'SAMPLE SUBMISSION' : null)) : $label, $s($grouped ? 'FFFF00' : $color, 1));
             $r2 .= $c(2, $col, $grouped ? $label : null, $s($color, 1));
         }
         $data = '<row r="1" ht="18" customHeight="1">' . $r1 . '</row><row r="2" ht="42" customHeight="1">' . $r2 . '</row>';
@@ -197,14 +199,15 @@ final class ConversionMonitor
                 [$day, $s('', 1)], [(int) $r['line_id'], $s('', 1)], [$r['machine_code'], $s()],
                 [$r['id'] === null ? null : $r['part_code'] . (($r['mold'] ?? '') !== '' ? ' #' . $r['mold'] : ''), $s($color === 'FFFFFF' ? '' : $color, 1)],
                 [$r['part_name'], $s()],
+                [$r['line_in_charge'], $s()], [$r['maintenance'], $s()], [$r['line_leader'], $s()],
                 [$time($r['startup_plan']), $s('', 1, 20)], [$time($r['startup_leader']), $s('', 0, 20)], [$time($r['startup_actual']), $s('', 0, 20)],
                 [$time($r['sample_plan']), $s('', 0, 20)], [$time($r['sample_actual']), $s('', 0, 20)],
                 [$r['total'], $s('', $r['over'] ? 2 : 0)], [$r['remarks'], $s('', 0, 0, 'left')],
             ];
             $data .= '<row r="' . $n . '">' . implode('', array_map(fn ($v, $i) => $c($n, $i + 1, $v[0], $v[1]), $cells, array_keys($cells))) . '</row>';
         }
-        $merges = ['F1:H1', 'I1:J1'];
-        foreach ([1, 2, 3, 4, 5, 11, 12] as $col) {
+        $merges = ['I1:K1', 'L1:M1'];
+        foreach ([1, 2, 3, 4, 5, 6, 7, 8, 14, 15] as $col) {
             $merges[] = PlanExcel::ref(1, $col) . ':' . PlanExcel::ref(2, $col);
         }
         $cols = implode('', array_map(fn ($h, $i) => '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $h[2] . '" customWidth="1"/>', $head, array_keys($head)));
@@ -225,12 +228,12 @@ final class ConversionMonitor
         $at = 1; // the notes stand to the right of the table, one under the other, shown with Excel's line to their header (the user 2026-12-18: like the planner's file)
         foreach ($notes as $key => $text) {
             $col = array_search($key, array_keys(self::COLUMNS), true) + 1;
-            $row = $col >= 6 && $col <= 10 ? 2 : 1; // under Start-Up / SAMPLE SUBMISSION the header is on row 2
+            $row = $col >= 9 && $col <= 13 ? 2 : 1; // under Start-Up / SAMPLE SUBMISSION the header is on row 2
             $tall = substr_count($text, "\n") + 1 + intdiv(mb_strlen($text), 45);
             $commentXml .= '<comment ref="' . PlanExcel::ref($row, $col) . '" authorId="0"><text><r><t xml:space="preserve">' . $x($text) . '</t></r></text></comment>';
             $vml .= '<v:shape type="#_x0000_t202" style="position:absolute;width:190pt;height:' . (14 * $tall + 10) . 'pt;z-index:1;visibility:visible" fillcolor="#ffffe1" o:insetmode="auto">'
                 . '<v:fill color2="#ffffe1"/><v:shadow on="t" color="black" obscured="t"/><v:path o:connecttype="none"/><v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox>'
-                . '<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>13, 0, ' . $at . ', 0, 17, 0, ' . ($at + $tall + 1) . ', 0</x:Anchor><x:AutoFill>False</x:AutoFill><x:Visible/><x:Row>' . ($row - 1) . '</x:Row><x:Column>' . ($col - 1) . '</x:Column></x:ClientData></v:shape>';
+                . '<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>16, 0, ' . $at . ', 0, 20, 0, ' . ($at + $tall + 1) . ', 0</x:Anchor><x:AutoFill>False</x:AutoFill><x:Visible/><x:Row>' . ($row - 1) . '</x:Row><x:Column>' . ($col - 1) . '</x:Column></x:ClientData></v:shape>';
             $at += $tall + 3;
         }
         $ns = 'http://schemas.openxmlformats.org/';
