@@ -10,3 +10,25 @@ RewriteRule ^ index.php [L]
 <FilesMatch "^\.(?!htaccess$)">
   Require all denied
 </FilesMatch>
+
+# Browser cache (CHECKLIST #34). Only a file whose URL carries asset()'s ?v=<file time> is kept a year: a changed file gets
+# a new time, so a new URL, and the browser fetches it at once. Everything else (modules imported with a hand-bumped ?v=1,
+# pages, JSON) is checked with the server every time, so a forgotten bump never leaves an old file in a browser.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|svg|png|jpe?g|webp|ico|mp3|wav|ogg|woff2?)$">
+    <If "%{QUERY_STRING} =~ /(^|&)v=[0-9]{9,}/">
+      Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+    <Else>
+      Header set Cache-Control "no-cache"
+    </Else>
+  </FilesMatch>
+</IfModule>
+
+# Gzip (CHECKLIST #35): text only (pages, JSON, CSS, JS, SVG); .xlsx and images are already compressed.
+# Works once mod_deflate and mod_filter are loaded in XAMPP's httpd.conf; until then Apache skips this block.
+<IfModule mod_deflate.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml
+  </IfModule>
+</IfModule>
