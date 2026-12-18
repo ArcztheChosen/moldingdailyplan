@@ -9,6 +9,9 @@ $railLinks = [
     'preview' => ['planner/preview', 'Preview', '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
     'masterlist' => ['planner/masterlist', 'Masterlist', '<path d="M4 4h16v16H4z"/><path d="M4 9h16M4 14h16M9 4v16"/>'], // under Preview (the user, 2026-12-01)
 ];
+if (in_array(Auth::user()['role'] ?? '', ['admin', 'planner'], true)) { // Conversion Monitoring, under Masterlist (the user 2026-12-17)
+    $railLinks['conversion'] = ['conversion', 'Conversion', '<path d="M4 7h13l-3-3M20 17H7l3 3"/>'];
+}
 if (Auth::may('overall')) { // the super admin and the sub admins of Admin: out of the badge menu (the user 2026-12-10: "ilabas mo nadin")
     $railLinks['stock'] = ['stock', 'Stock', '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'];
     $railLinks['tvboard'] = ['board', 'Machine Board', '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'];

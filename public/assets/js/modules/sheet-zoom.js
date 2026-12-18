@@ -1,8 +1,10 @@
 // Zoom and pan of an Excel sheet drawn as HTML (PlanExcel::html): the Sheet preview and the Notes preview.
 // Wheel, the [data-zoom] buttons and + / − zoom; 0 fits again; drag with the mouse to pan (the user 2026-12-03 / 12-17).
-const STEPS = [0.1, 0.15, 0.2, 0.25, 0.33, 0.5, 0.67, 0.8, 1];
+const ALL_STEPS = [0.1, 0.15, 0.2, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 1.75, 2];
 
-export function sheetZoom(view, box, label) {
+// max: the biggest zoom (1 = 100% for the big Plan sheet; the small Conversion sheet goes to 2, the user 2026-12-18)
+export function sheetZoom(view, box, label, max = 1) {
+  const STEPS = ALL_STEPS.filter((s) => s <= max);
   let sheet = null;
   let width = 0;
   let height = 0;
@@ -10,7 +12,7 @@ export function sheetZoom(view, box, label) {
   let scale = 1;
   let fitted = true; // follows the panel's width until zoomed by hand
 
-  const fitScale = () => Math.min(1, (view.clientWidth - 2) / width);
+  const fitScale = () => Math.min(max, (view.clientWidth - 2) / width);
   // Columns A (LINE) and B (M/C, NAME, ...) stay at the left on a side scroll, like Excel's Freeze Panes (the user 2026-12-10:
   // zoomed in, the Line could not be seen). Not CSS sticky: the sheet is scaled, so the shift is the scroll divided by the zoom.
   const freeze = () => {
@@ -19,7 +21,7 @@ export function sheetZoom(view, box, label) {
   };
   const apply = (s) => {
     if (!sheet) return;
-    scale = Math.max(STEPS[0], Math.min(1, s));
+    scale = Math.max(STEPS[0], Math.min(max, s));
     sheet.style.transform = `scale(${scale})`;
     box.style.width = `${Math.round(width * scale)}px`;
     box.style.height = `${Math.round(height * scale)}px`;

@@ -32,7 +32,7 @@ final class DataBrowser
         'plans' => ['Plan runs', 'page', null, 'plan_items',
             ['plan_date' => ['Date'], 'shift' => ['Shift'], 'machine_code' => ['Machine'], 'part_code' => ['Part Code'], 'mold' => ['Mold'], 'material' => ['Material'], 'target' => ['Target'], 'status' => ['Status']], 'plan_date', 'desc', ['shift', 'status'], 'planner'],
         'parts' => ['Part list', 'page', null, 'planner_masterlist',
-            ['part_code' => ['Part Code'], 'mold' => ['Mold'], 'part_name' => ['Part name'], 'material' => ['Material'], 'cavity' => ['Cavity'], 'pw' => ['PW'], 'rw' => ['RW'], 'machines' => ['Machines']], 'part_code', 'asc', [], 'planner/masterlist'],
+            ['part_code' => ['Part Code'], 'mold' => ['Mold'], 'part_name' => ['Part name'], 'material' => ['Material'], 'cavity' => ['Cavity'], 'pw' => ['PW'], 'rw' => ['RW'], 'tonnage' => ['Tonnage'], 'cycle_time' => ['Cycle time'], 'machines' => ['Machines']], 'part_code', 'asc', [], 'planner/masterlist'],
         'part_materials' => ['Part materials', 'page', 'resin_schema', 'part_resins',
             ['partcode' => ['Part Code'], 'resin_id' => ['Material', 'materials']], 'partcode', 'asc', [], 'planner/masterlist'],
         'users' => ['Users', 'page', null, 'users',

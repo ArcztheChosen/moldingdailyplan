@@ -7,10 +7,10 @@ const form = document.querySelector('#ml_form');
 const title = document.querySelector('#ml_title');
 const save = document.querySelector('#ml_save');
 const addLabel = form.dataset.addLabel || 'Add to masterlist'; // a planner sends a request, the super / sub admin adds at once (2026-12-04)
-const fields = ['id', 'part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'machines'];
+const fields = ['id', 'part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'tonnage', 'cycle_time', 'machines'];
 const words = new Map(rows.map((tr) => [tr, tr.textContent.toLowerCase().replace(/-/g, '') + ' ' + tr.dataset.row.toLowerCase() + (tr.dataset.gap !== undefined ? ' missing' : '')])); // "missing" finds the red rows
-let card = 'all'; // the header card picked: all | missing | nomachine | new
-const inCard = { all: () => true, missing: (tr) => tr.dataset.gap !== undefined, nomachine: (tr) => JSON.parse(tr.dataset.row).machines === '', new: () => false };
+let card = 'all'; // the header card picked: all | missing | nomachine | noct | new
+const inCard = { all: () => true, missing: (tr) => tr.dataset.gap !== undefined, nomachine: (tr) => JSON.parse(tr.dataset.row).machines === '', noct: (tr) => { const r = JSON.parse(tr.dataset.row); return r.tonnage === '' || r.cycle_time === ''; }, new: () => false };
 const requestRows = document.querySelector('.ml-requests'); // new parts waiting for approval
 
 const matches = (tr) => {
@@ -46,6 +46,8 @@ function fill(row, heading) {
   title.textContent = heading;
   save.disabled = false;
   save.textContent = row.id ? 'Save' : addLabel;
+  // a new part needs Tonnage and CT; a listed one can be saved without them for now (the user 2026-12-17)
+  for (const f of ['tonnage', 'cycle_time']) form.elements[f].required = !row.id;
 }
 
 function pick(tr) {

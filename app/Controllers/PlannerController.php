@@ -87,7 +87,7 @@ final class PlannerController
         [$type, $said] = Masterlist::$notice ?? [null, null]; // the part_resins step (2026-12-04): linked, changed, or waiting for approval
         $note = $error === null && $type === 'warning' ? trim($said . ' ' . $note) : $note;
         $done = $error === null && $type === 'success' ? $said : null;
-        $_SESSION['masterlist_flash'] = [$error, array_intersect_key($_POST, array_flip(['id', 'part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'machines'])), $note, $done];
+        $_SESSION['masterlist_flash'] = [$error, array_intersect_key($_POST, array_flip(['id', 'part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'tonnage', 'cycle_time', 'machines'])), $note, $done];
         redirect('planner/masterlist?q=' . rawurlencode(trim((string) ($_POST['part_code'] ?? ''))));
     }
 

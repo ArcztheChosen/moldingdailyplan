@@ -65,5 +65,10 @@ return [
     'GET /stock/history/excel' => [StockController::class, 'historyExcel'],
     'GET /output'          => [OutputController::class, 'index'], // Output per line, every role, view only (2026-12-16)
     'GET /output/excel'    => [OutputController::class, 'excel'],
+    'GET /conversion'       => [ConversionController::class, 'index'], // Conversion Monitoring, admins + planners (2026-12-17)
+    'GET /conversion/preview' => [ConversionController::class, 'preview'], // the MONITORING sheet, view only, with its notes (2026-12-18)
+    'GET /conversion/excel' => [ConversionController::class, 'excel'],
+    'POST /conversion/save' => [ConversionController::class, 'save'], // one typed cell (JSON)
+    'POST /conversion/note' => [ConversionController::class, 'note'], // the Note modal: one column's note (JSON, 2026-12-18)
     'POST /logout'   => [AuthController::class, 'logout'],
 ];

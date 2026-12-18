@@ -5,7 +5,7 @@
 // Several notes may share a line. The notes are stored for the shift (plan_notes) and shared by every planner (the
 // user's request, 2026-11-17), so the board reloads every 30 seconds; when two planners edit the same note, the last
 // save wins, and each note says who edited it last.
-import { sheetZoom } from './modules/sheet-zoom.js?v=1'; // bump ?v= when the module changes
+import { sheetZoom } from './modules/sheet-zoom.js?v=2'; // bump ?v= when the module changes
 const MAX_NOTES = 20;
 const REFRESH_MS = 30000;
 const page = document.querySelector('#notes_page');

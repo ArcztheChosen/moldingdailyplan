@@ -70,6 +70,14 @@ final class Masterlist
         if ($cavity === false || $pw === false || $rw === false || ($cavity !== null && ($cavity < 1 || floor($cavity) !== $cavity))) {
             return 'Cavity is a whole number; PW and RW are grams (numbers).';
         }
+        // Tonnage and Machine cycle time (migration 049, the user 2026-12-17): optional, for Conversion Monitoring
+        [$tonnage, $cycle] = [$num('tonnage'), $num('cycle_time')];
+        if ($tonnage === false || ($tonnage !== null && ($tonnage > 65535 || floor($tonnage) !== $tonnage)) || $cycle === false || ($cycle !== null && $cycle >= 10000)) {
+            return 'Tonnage is a whole number; Cycle time is seconds (a number).';
+        }
+        if ($id === null && ($tonnage === null || $cycle === null)) { // a new part needs both; a listed one may be saved without them for now (the user 2026-12-17)
+            return 'Type the Tonnage and the Cycle time of a new part.';
+        }
         $machines = implode(', ', array_unique(preg_split('/[\s,;\/]+/', $text('machines', 600), -1, PREG_SPLIT_NO_EMPTY)));
         $db = Database::connection();
         self::$notice = null;
@@ -89,18 +97,18 @@ final class Masterlist
                 return $error;
             }
         }
-        $row = [$code, $key, (int) ltrim($mold, '#'), strtoupper($text('extra', 20)), $text('part_name', 150), $material ?: null, $cavity === null ? null : (int) $cavity, $pw, $rw, $machines, $userId];
+        $row = [$code, $key, (int) ltrim($mold, '#'), strtoupper($text('extra', 20)), $text('part_name', 150), $material ?: null, $cavity === null ? null : (int) $cavity, $pw, $rw, $tonnage === null ? null : (int) $tonnage, $cycle === null ? null : round($cycle, 2), $machines, $userId];
         if ($id === null && !self::boss()) { // a planner's new part + mold waits for the super admin or a sub admin (the user, 2026-12-04: "button ng request")
             return self::requestAdd($row, $in, $link, $userId);
         }
         try {
             $db->beginTransaction(); // this row and its part_resins link, or neither
             if ($id === null) { // a new part + mold; one already listed is refused below (1062), never overwritten
-                $db->prepare('INSERT INTO planner_masterlist (part_code, part_key, mold, extra, part_name, material, cavity, pw, rw, machines, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($row);
+                $db->prepare('INSERT INTO planner_masterlist (part_code, part_key, mold, extra, part_name, material, cavity, pw, rw, tonnage, cycle_time, machines, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($row);
                 // read before the part_resins insert, which changes lastInsertId
                 self::$added = ['row' => (int) $db->lastInsertId(), 'link' => $link[0] ?? null, 'new' => $link[1] ?? null, 'old' => $link[2] ?? null];
             } else {
-                $db->prepare('UPDATE planner_masterlist SET part_code = ?, part_key = ?, mold = ?, extra = ?, part_name = ?, material = ?, cavity = ?, pw = ?, rw = ?, machines = ?, updated_by = ? WHERE id = ?')->execute([...$row, $id]);
+                $db->prepare('UPDATE planner_masterlist SET part_code = ?, part_key = ?, mold = ?, extra = ?, part_name = ?, material = ?, cavity = ?, pw = ?, rw = ?, tonnage = ?, cycle_time = ?, machines = ?, updated_by = ? WHERE id = ?')->execute([...$row, $id]);
             }
             match ($link[0] ?? null) {
                 'insert'  => MasterlistRequests::insert($code, $link[1]),
@@ -115,7 +123,7 @@ final class Masterlist
             return match ($e->errorInfo[1] ?? 0) {
                 1062 => "$code #" . $row[2] . ' is already in the masterlist. Search it and pick its row to change it.',
                 1142 => 'Could not save: this system may not write molding_resin.part_resins (ask IT for INSERT and UPDATE on it).',
-                default => 'Could not save. Run database/migrations/027_planner_masterlist.sql and 041_masterlist_requests.sql first.',
+                default => 'Could not save. Run database/migrations/027_planner_masterlist.sql, 041_masterlist_requests.sql and 049_masterlist_tonnage_cycle_time.sql first.',
             };
         }
 
@@ -143,7 +151,7 @@ final class Masterlist
             self::$notice = null;
             return "$label is already in the masterlist. Search it and pick its row to change it.";
         }
-        $typed = array_intersect_key($in, array_flip(['part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'machines']));
+        $typed = array_intersect_key($in, array_flip(['part_code', 'mold', 'extra', 'part_name', 'material', 'cavity', 'pw', 'rw', 'tonnage', 'cycle_time', 'machines']));
         try {
             if (!MasterlistRequests::requestAdd($key, $code, $row[4] ?: null, $mold, $extra, $typed, $link[1] ?? null, $userId)) {
                 self::$notice = null;
