@@ -23,6 +23,7 @@ Replaces the planner's CONVERSION MONITORING.xlsx (MONITORING sheet). Drawn like
 - Date (16 Dec), Line, MC No., PART CODE (+ #mold), PART NAME: from the Plan.
 - Typed (table `conversion_logs`, migration 050, one row per run, removed with the run): Start-Up PLAN (PLANNER), PLAN (LINE LEADER), ACTUAL (LINE LEADER); SAMPLE SUBMISSION PLAN (LINE LEADER), ACTUAL (Technical); REMARKS.
 - Line In Charge, Person In Charge (Maintenance) (Technical green) and Line Leader (Production blue) are typed text, up to 100 characters, after Part Name (columns F-H, like the Excel).
+- Line In Charge and Line Leader not typed yet = the leader on the boxes (both, the user 2026-12-18) (`production_monitoring.box_scans.leader_name`, read only; the user 2026-12-18): the machine's newest box of the shift, else the line's newest box. Gray italic on the page ("From the boxes" on hover); typing a name replaces it. The Preview and the Excel show it too. Maintenance has no source, so it stays typed.
 - Not shown (the Excel hides them too): PLAN CT, ACTUAL CT, DISCREPANCY. `conversion_logs` keeps their columns and `rows()` still works out the CT discrepancy, for when they are wanted.
 - Worked out:
   - TOTAL CONVERSION (mins) = sample actual − start-up actual; past midnight adds a day.

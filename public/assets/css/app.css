@@ -2232,7 +2232,7 @@ body.output-full .output-close { background: #18181b; color: #fff; position: fix
 /* Conversion Monitoring: the Excel's 12 columns in a Teams-like table (option B, the user 2026-12-18): gray header bar, the
    Excel legend colors (PLANNER / TECHNICAL / PRODUCTION) on the headers, the same as the Excel, the run's Plan status color on the Part Code
    cell, typing right in the cell. A user-approved exception to the black-and-white look. The .xlsx keeps the Excel's own look. */
-#conv { display: flex; flex-direction: column; } /* only the table scrolls: it takes the room left in the panel */
+#conv { display: flex; flex-direction: column; border: 0; } /* no panel border on Conversion (the user 2026-12-18) */ /* only the table scrolls: it takes the room left in the panel */
 .conv-card { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0; border-radius: var(--radius-lg); scrollbar-width: none; }
 .conv-card::-webkit-scrollbar { display: none; }
 .conv-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8125rem; }
@@ -2313,3 +2313,4 @@ body.output-full .output-close { background: #18181b; color: #fff; position: fix
 .conv-link:hover, .conv-link:focus-visible { color: var(--foreground); }
 .conv-link svg { width: 0.9375rem; height: 0.9375rem; }
 .conv-preview-bar { margin-bottom: 0.5rem; } /* zoom % at the left, Note and Table links at the right */
+.conv-auto .conv-in { color: var(--muted-foreground); font-style: italic; } /* Line Leader from the boxes, not typed yet */

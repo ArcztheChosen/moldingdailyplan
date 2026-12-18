@@ -94,10 +94,40 @@ final class ConversionMonitor
                     + ['machine_id' => $m['id'], 'machine_code' => $m['code'], 'line_id' => $m['line_id'], 'machine_sort' => $m['sort_order'], 'over' => false];
             }
         }
+        self::boxLeaders($rows, $date, $shift);
         usort($rows, fn (array $a, array $b) => [(int) $a['line_id'], (int) $a['machine_sort'], (string) $a['machine_code'], (int) $a['item_sort']] // the Excel's order: line, then machine
             <=> [(int) $b['line_id'], (int) $b['machine_sort'], (string) $b['machine_code'], (int) $b['item_sort']]);
 
         return ['rows' => $rows, 'error' => null];
+    }
+
+    /**
+     * Line In Charge and Line Leader not typed yet = the leader on the boxes (production_monitoring.box_scans.leader_name, read
+     * only; the user 2026-12-18, both): the machine's newest box of the shift, else the line's. Marks each one {field}_auto.
+     */
+    private static function boxLeaders(array &$rows, string $date, string $shift): void
+    {
+        $byMachine = $byLine = [];
+        try {
+            $q = Database::connection()->prepare("SELECT machine_id, production_line_id, leader_name FROM " . str_replace('`molding_masterlist`', '`box_scans`', ScanService::partsTable())
+                . " WHERE shift_date = ? AND shift_type = ? AND leader_name <> '' ORDER BY scanned_at");
+            $q->execute([$date, $shift]);
+            foreach ($q as $b) { // oldest first: the newest box wins
+                $byMachine[strtoupper((string) $b['machine_id'])] = $b['leader_name'];
+                $byLine[(int) $b['production_line_id']] = $b['leader_name'];
+            }
+        } catch (PDOException) {
+            return; // box_scans not on this server (or no SELECT): Line Leader stays typed only
+        }
+        foreach ($rows as &$r) {
+            $name = $r['id'] === null ? null : $byMachine[strtoupper((string) $r['machine_code'])] ?? $byLine[(int) $r['line_id']] ?? null;
+            foreach (['line_in_charge', 'line_leader'] as $field) {
+                $r[$field . '_auto'] = $name !== null && trim((string) $r[$field]) === '';
+                if ($r[$field . '_auto']) {
+                    $r[$field] = $name;
+                }
+            }
+        }
     }
 
     /** One run (after a save), or null when it is gone. */

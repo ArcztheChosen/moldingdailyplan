@@ -5,6 +5,7 @@ $cell = fn (array $r, string $field, string $kind, string $label) => $r['id'] ==
     . ($kind === 'time' ? ' inputmode="numeric" maxlength="5"' : ($kind === 'ct' ? ' inputmode="decimal"' : ' maxlength="' . ($kind === 'note' ? 255 : 100) . '"'))
     . ' aria-label="' . e($label) . '">';
 $day = date('j M', strtotime($shift['date'])); // 16 Dec
+$auto = fn (array $r, string $field) => !empty($r[$field . '_auto']) ? ' class="conv-auto" title="From the boxes (Production Monitoring); type to change"' : ''; // a name filled from box_scans
 $needs = fn (array $r) => $r['priority'] !== null && $ended && $r['startup_actual'] === null && trim((string) $r['remarks']) === ''; // the Excel: "PLEASE PUT REMARKS WHY NOT CONVERTED"
 $waiting = count(array_filter($rows, $needs));
 $statuses = require __DIR__ . '/../../app/Config/machine_statuses.php'; // the Part Code cell takes the run's Plan status color, like the Excel (the user 2026-12-18)
@@ -71,9 +72,9 @@ $tint = fn (array $r) => ($c = $statuses[$r['status'] ?? '']['color'] ?? null) &
 <?php else: ?>
           <td class="conv-pc"><?= e((string) $r['part_code']) ?><?= ($r['mold'] ?? '') !== '' ? ' #' . e((string) $r['mold']) : '' ?></td>
           <td class="conv-name"><?= e((string) $r['part_name']) ?></td>
-          <td><?= $cell($r, 'line_in_charge', 'text', 'Line In Charge') ?></td>
+          <td<?= $auto($r, 'line_in_charge') ?>><?= $cell($r, 'line_in_charge', 'text', 'Line In Charge') ?></td>
           <td><?= $cell($r, 'maintenance', 'text', 'Person In Charge (Maintenance)') ?></td>
-          <td><?= $cell($r, 'line_leader', 'text', 'Line Leader') ?></td>
+          <td<?= $auto($r, 'line_leader') ?>><?= $cell($r, 'line_leader', 'text', 'Line Leader') ?></td>
           <td class="b"><?= $cell($r, 'startup_plan', 'time', 'Start-up plan (Planner)') ?></td>
           <td><?= $cell($r, 'startup_leader', 'time', 'Start-up plan (Line leader)') ?></td>
           <td><?= $cell($r, 'startup_actual', 'time', 'Start-up actual (Line leader)') ?></td>
