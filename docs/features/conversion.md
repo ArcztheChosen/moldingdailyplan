@@ -36,6 +36,12 @@ Replaces the planner's CONVERSION MONITORING.xlsx (MONITORING sheet). Drawn like
 
 ## Excel
 - "Excel" downloads the shown shift and line pair (`Conversion Line 1-2 2026-12-16 DS.xlsx`), sheet MONITORING, drawn like the page: the same 15 columns and header colors, the two header rows (Start-Up and SAMPLE SUBMISSION merged) frozen, black borders, Arial, the PART CODE in its status color, times as Excel times (h:mm), red TOTAL, and the column notes as real Excel notes on their header cell, always shown to the right of the table, one under the other, with Excel's line from the header's red corner to the note (the user 2026-12-18: like the planner's file). Written by `ConversionMonitor::excel` (its own styles; `TableExcel` stays plain).
+- The Excel's formulas (the user 2026-12-18: "kung ano nakalagay sa excel ilagay mo"), so a time typed in the file works it out again (the workbook recalculates on open; XLOOKUP needs Excel 2021 / 365, like the planner's file):
+  - PART NAME `=XLOOKUP(D,'PLANNER LIST'!C:C,'PLANNER LIST'!B:B)` (a part not in the Masterlist keeps the plain name, never #N/A).
+  - TOTAL `=IF(OR(K="",M=""),"",MOD(M-K,1)*24*60)`: the Excel's `(M-K)*24*60`, blank until both times are in and right past midnight.
+  - Hidden P PLAN CT `=IFERROR(XLOOKUP(D,'CYCLE TIME'!C,XLOOKUP(C,'CYCLE TIME' machine row,…))," ")`, Q ACTUAL CT (typed value), R DISCREPANCY `=IFERROR(P-Q," ")`.
+  - Highlights (conditional formats, the Excel's colors): ACTUAL CT over PLAN CT and TOTAL over 61 min light red; "NO PRODUCTION PLAN" in PART NAME yellow. The bold red Total over the tonnage Standard stays as well.
+  - Sheet PLANNER LIST = every Masterlist part + mold (PART CODE "1797496-01 #1", name, material, tonnage, cavity, cycle time). Hidden sheet CYCLE TIME = part x machine (every active machine in line order); the Masterlist has one cycle time per part, put under each registered machine (the planner's matrix had a time per machine; there is none in our data).
 
 ## Preview `/conversion/preview` (option A, the user 2026-12-18)
 - The "Preview" link at the end of the Line tabs on the Conversion page (the Plan rail already has a Preview, so no rail item). Back with "Table". Its header matches the table page: one date + shift pill and the blue Excel button; under it the Line tabs, then the zoom %, Note and Table.

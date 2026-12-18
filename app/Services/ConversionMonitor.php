@@ -191,14 +191,27 @@ final class ConversionMonitor
      * The .xlsx, drawn like the Excel's MONITORING sheet (the user, 2026-12-18): only its 12 visible columns (the user 2026-12-18), the legend's header
      * colors, black borders, Arial, the Part Code in its Plan status color, two header rows frozen.
      */
-    public static function excel(array $rows, string $date, ?array $notes = null): string
+    public static function excel(array $rows, string $date, ?array $notes = null, ?array $lists = null): string
     {
+        // the Excel's lookups (the user 2026-12-18: "kung ano nakalagay sa excel"): PLANNER LIST (part code -> name) and CYCLE TIME
+        // (part code x machine -> cycle time; filled from the Masterlist's one CT on each registered machine), for its formulas
+        $lists ??= self::lists(); // given by the test (no database)
+        $key = fn ($code, $mold) => $code . (($mold ?? '') !== '' ? ' #' . $mold : '');
+        $names = $cts = [];
+        foreach ($lists['parts'] as $p) {
+            $k = $key($p['part_code'], $p['mold']);
+            $names[$k] ??= (string) $p['part_name'];
+            foreach (array_filter(array_map(fn ($m) => strtoupper(trim($m)), explode(',', (string) $p['machines']))) as $m) {
+                $cts[$k][$m] ??= $p['cycle_time'] === null ? null : (float) $p['cycle_time'];
+            }
+        }
         $Y = 'FFFFCC'; $K = 'FF99FF'; $G = 'E2EFDA'; $B = 'BDD7EE';
         $head = [ // label, header color, width; null label = under the Start-Up / SAMPLE SUBMISSION group
             ['DATE', $Y, 8], ['LINE', $Y, 6], ['MC No.', $Y, 10], ['PART CODE', $Y, 22], ['PART NAME', $K, 34],
             ['Line In Charge', $G, 16], ['Person In Charge (MAINTENANCE)', $G, 16], ['Line Leader', $B, 16],
             ['PLAN (PLANNER)', $Y, 11], ['PLAN (LINE LEADER)', $B, 11], ['ACTUAL (LINE LEADER)', $B, 11], ['PLAN (LINE LEADER)', $B, 11], ['ACTUAL (Technical)', $G, 11],
             ['TOTAL CONVERSION (mins)', $K, 14], ['REMARKS', '92D050', 36],
+            ['PLAN CT (PLANNER)', $Y, 10], ['ACTUAL CT (LEADER)', $B, 10], ['DISCREPANCY', $Y, 12], // hidden, like the Excel
         ];
         $fills = [];
         $styles = [];
@@ -209,6 +222,10 @@ final class ConversionMonitor
         $x = fn (string $t) => htmlspecialchars((string) preg_replace('/[^\x09\x0A\x0D\x20-\x{D7FF}\x{E000}-\x{FFFD}]/u', '', $t), ENT_XML1 | ENT_QUOTES, 'UTF-8');
         $c = fn (int $row, int $col, $v, int $style) => '<c r="' . PlanExcel::ref($row, $col) . '" s="' . $style . '"'
             . ($v === null || $v === '' ? '/>' : (is_int($v) || is_float($v) ? '><v>' . $v . '</v></c>' : ' t="inlineStr"><is><t xml:space="preserve">' . $x((string) $v) . '</t></is></c>'));
+        $f = fn (int $row, int $col, string $formula, $cached, int $style) => '<c r="' . PlanExcel::ref($row, $col) . '" s="' . $style . '"'
+            . (is_int($cached) || is_float($cached) ? '><f>' : ' t="str"><f>') . $x($formula) . '</f><v>' . $x((string) $cached) . '</v></c>';
+        $ctCol = preg_replace('/\d/', '', PlanExcel::ref(1, 6 + max(1, count($lists['machines'])))); // last machine column of CYCLE TIME
+        $ctEnd = 1 + max(1, count($lists['parts']));
         $time = fn (?string $t) => $t === null ? null : ((int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2)) / 1440; // Excel time = part of a day
 
         $r1 = $r2 = '';
@@ -224,23 +241,48 @@ final class ConversionMonitor
         $n = 2;
         foreach ($rows as $r) {
             $n++;
+            $D = 'D' . $n;
             $color = ltrim($statuses[$r['status'] ?? '']['color'] ?? '#FFFFFF', '#');
             $cells = [
                 [$day, $s('', 1)], [(int) $r['line_id'], $s('', 1)], [$r['machine_code'], $s()],
                 [$r['id'] === null ? null : $r['part_code'] . (($r['mold'] ?? '') !== '' ? ' #' . $r['mold'] : ''), $s($color === 'FFFFFF' ? '' : $color, 1)],
-                [$r['part_name'], $s()],
+                [$r['id'] !== null && isset($names[$k = $key($r['part_code'], $r['mold'])]) ? ['f', "_xlfn.XLOOKUP($D,'PLANNER LIST'!C:C,'PLANNER LIST'!B:B)", $names[$k]] : $r['part_name'], $s()],
                 [$r['line_in_charge'], $s()], [$r['maintenance'], $s()], [$r['line_leader'], $s()],
                 [$time($r['startup_plan']), $s('', 1, 20)], [$time($r['startup_leader']), $s('', 0, 20)], [$time($r['startup_actual']), $s('', 0, 20)],
                 [$time($r['sample_plan']), $s('', 0, 20)], [$time($r['sample_actual']), $s('', 0, 20)],
-                [$r['total'], $s('', $r['over'] ? 2 : 0)], [$r['remarks'], $s('', 0, 0, 'left')],
+                [$r['id'] === null ? null : ['f', "IF(OR(K$n=\"\",M$n=\"\"),\"\",MOD(M$n-K$n,1)*24*60)", $r['total'] ?? ''], $s('', $r['over'] ? 2 : 0)], [$r['remarks'], $s('', 0, 0, 'left')],
+                [$r['id'] === null ? null : ['f', "IFERROR(_xlfn.XLOOKUP($D,'CYCLE TIME'!\$C\$2:\$C\$$ctEnd,_xlfn.XLOOKUP(C$n,'CYCLE TIME'!\$G\$1:\$$ctCol\$1,'CYCLE TIME'!\$G\$2:\$$ctCol\$$ctEnd)),\" \")", $pct = $cts[$key($r['part_code'], $r['mold'])][strtoupper((string) $r['machine_code'])] ?? ' '], $s()],
+                [$r['actual_ct'] === null ? null : (float) $r['actual_ct'], $s()],
+                [$r['id'] === null ? null : ['f', "IFERROR(P$n-Q$n,\" \")", is_float($pct) ? round($pct - (float) $r['actual_ct'], 2) : ' '], $s()],
             ];
-            $data .= '<row r="' . $n . '">' . implode('', array_map(fn ($v, $i) => $c($n, $i + 1, $v[0], $v[1]), $cells, array_keys($cells))) . '</row>';
+            $data .= '<row r="' . $n . '">' . implode('', array_map(fn ($v, $i) => is_array($v[0]) ? $f($n, $i + 1, $v[0][1], $v[0][2], $v[1]) : $c($n, $i + 1, $v[0], $v[1]), $cells, array_keys($cells))) . '</row>';
         }
         $merges = ['I1:K1', 'L1:M1'];
-        foreach ([1, 2, 3, 4, 5, 6, 7, 8, 14, 15] as $col) {
+        foreach ([1, 2, 3, 4, 5, 6, 7, 8, 14, 15, 16, 17, 18] as $col) {
             $merges[] = PlanExcel::ref(1, $col) . ':' . PlanExcel::ref(2, $col);
         }
-        $cols = implode('', array_map(fn ($h, $i) => '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $h[2] . '" customWidth="1"/>', $head, array_keys($head)));
+        $cols = implode('', array_map(fn ($h, $i) => '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $h[2] . '" customWidth="1"' . ($i >= 15 ? ' hidden="1"' : '') . '/>', $head, array_keys($head)));
+        $last = max(3, $n);
+        // the Excel's three highlights: ACTUAL CT over the PLAN CT, Total over 61 min, NO PRODUCTION PLAN in the part name
+        $cf = '<conditionalFormatting sqref="Q3:Q' . $last . '"><cfRule type="cellIs" dxfId="0" priority="1" operator="greaterThan"><formula>P3</formula></cfRule></conditionalFormatting>'
+            . '<conditionalFormatting sqref="E3:E' . $last . '"><cfRule type="containsText" dxfId="1" priority="2" operator="containsText" text="NO PRODUCTION PLAN"><formula>NOT(ISERROR(SEARCH(&quot;NO PRODUCTION PLAN&quot;,E3)))</formula></cfRule></conditionalFormatting>'
+            . '<conditionalFormatting sqref="N3:N' . $last . '"><cfRule type="cellIs" dxfId="0" priority="3" operator="greaterThan"><formula>61</formula></cfRule></conditionalFormatting>';
+        // PLANNER LIST and CYCLE TIME (hidden, like the Excel), plain cells
+        $sheet = function (array $lines) use ($c): string {
+            $out = '';
+            foreach ($lines as $i => $cells) {
+                $out .= '<row r="' . ($i + 1) . '">' . implode('', array_map(fn ($v, $j) => $v === null || $v === '' ? '' : $c($i + 1, $j + 1, $v, 0), $cells, array_keys($cells))) . '</row>';
+            }
+            return $out;
+        };
+        $plan = [['MODEL', 'PART NAME', 'PART CODE', 'MOLD NO.', 'MATERIAL', 'TONNAGE', 'CAVITY', 'CYCLE TIME']];
+        $cycle = [['MODEL', 'PART NAME', 'PART CODE', 'MOLD NO.', 'CAVITY', 'ORIGINAL MACHINE', ...$lists['machines']]];
+        foreach ($lists['parts'] as $p) {
+            $k = $key($p['part_code'], $p['mold']);
+            $num = fn ($v) => $v === null ? null : $v + 0;
+            $plan[] = [null, $p['part_name'], $k, $num($p['mold']), $p['material'], $num($p['tonnage']), $num($p['cavity']), $num($p['cycle_time'])];
+            $cycle[] = [null, $p['part_name'], $k, $num($p['mold']), $num($p['cavity']), $p['machines'], ...array_map(fn ($m) => $cts[$k][strtoupper($m)] ?? null, $lists['machines'])];
+        }
 
         $fillXml = '';
         foreach (array_keys($fills) as $hex) {
@@ -256,14 +298,14 @@ final class ConversionMonitor
         $commentXml = $vml = '';
         $notes ??= self::notes(); // given by the test (no database)
         $at = 1; // the notes stand to the right of the table, one under the other, shown with Excel's line to their header (the user 2026-12-18: like the planner's file)
-        foreach ($notes as $key => $text) {
-            $col = array_search($key, array_keys(self::COLUMNS), true) + 1;
+        foreach ($notes as $noteKey => $text) {
+            $col = array_search($noteKey, array_keys(self::COLUMNS), true) + 1;
             $row = $col >= 9 && $col <= 13 ? 2 : 1; // under Start-Up / SAMPLE SUBMISSION the header is on row 2
             $tall = substr_count($text, "\n") + 1 + intdiv(mb_strlen($text), 45);
             $commentXml .= '<comment ref="' . PlanExcel::ref($row, $col) . '" authorId="0"><text><r><t xml:space="preserve">' . $x($text) . '</t></r></text></comment>';
             $vml .= '<v:shape type="#_x0000_t202" style="position:absolute;width:190pt;height:' . (14 * $tall + 10) . 'pt;z-index:1;visibility:visible" fillcolor="#ffffe1" o:insetmode="auto">'
                 . '<v:fill color2="#ffffe1"/><v:shadow on="t" color="black" obscured="t"/><v:path o:connecttype="none"/><v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox>'
-                . '<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>16, 0, ' . $at . ', 0, 20, 0, ' . ($at + $tall + 1) . ', 0</x:Anchor><x:AutoFill>False</x:AutoFill><x:Visible/><x:Row>' . ($row - 1) . '</x:Row><x:Column>' . ($col - 1) . '</x:Column></x:ClientData></v:shape>';
+                . '<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>19, 0, ' . $at . ', 0, 23, 0, ' . ($at + $tall + 1) . ', 0</x:Anchor><x:AutoFill>False</x:AutoFill><x:Visible/><x:Row>' . ($row - 1) . '</x:Row><x:Column>' . ($col - 1) . '</x:Column></x:ClientData></v:shape>';
             $at += $tall + 3;
         }
         $ns = 'http://schemas.openxmlformats.org/';
@@ -272,14 +314,18 @@ final class ConversionMonitor
             '[Content_Types].xml' => $xml . '<Types xmlns="' . $ns . 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>'
                 . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
                 . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+                . '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
                 . '<Override PartName="/xl/comments1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>'
                 . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
             '_rels/.rels' => $xml . '<Relationships xmlns="' . $ns . 'package/2006/relationships"><Relationship Id="rId1" Type="' . $ns . 'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-            'xl/workbook.xml' => $xml . '<workbook xmlns="' . $ns . 'spreadsheetml/2006/main" xmlns:r="' . $ns . 'officeDocument/2006/relationships"><sheets><sheet name="MONITORING" sheetId="1" r:id="rId1"/></sheets></workbook>',
+            'xl/workbook.xml' => $xml . '<workbook xmlns="' . $ns . 'spreadsheetml/2006/main" xmlns:r="' . $ns . 'officeDocument/2006/relationships"><sheets><sheet name="MONITORING" sheetId="1" r:id="rId1"/><sheet name="PLANNER LIST" sheetId="2" r:id="rId3"/><sheet name="CYCLE TIME" sheetId="3" state="hidden" r:id="rId4"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>',
             'xl/_rels/workbook.xml.rels' => $xml . '<Relationships xmlns="' . $ns . 'package/2006/relationships"><Relationship Id="rId1" Type="' . $ns . 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-                . '<Relationship Id="rId2" Type="' . $ns . 'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+                . '<Relationship Id="rId2" Type="' . $ns . 'officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+                . '<Relationship Id="rId3" Type="' . $ns . 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId4" Type="' . $ns . 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/></Relationships>',
+            'xl/worksheets/sheet2.xml' => $xml . '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="2" max="2" width="34" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/><col min="5" max="5" width="34" customWidth="1"/></cols><sheetData>' . $sheet($plan) . '</sheetData></worksheet>',
+            'xl/worksheets/sheet3.xml' => $xml . '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main"><sheetData>' . $sheet($cycle) . '</sheetData></worksheet>',
             'xl/worksheets/sheet1.xml' => $xml . '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main" xmlns:r="' . $ns . 'officeDocument/2006/relationships"><sheetViews><sheetView workbookViewId="0" tabSelected="1"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-                . '<cols>' . $cols . '</cols><sheetData>' . $data . '</sheetData><mergeCells count="' . count($merges) . '">' . implode('', array_map(fn ($m) => '<mergeCell ref="' . $m . '"/>', $merges)) . '</mergeCells><legacyDrawing r:id="rId2"/></worksheet>',
+                . '<cols>' . $cols . '</cols><sheetData>' . $data . '</sheetData><mergeCells count="' . count($merges) . '">' . implode('', array_map(fn ($m) => '<mergeCell ref="' . $m . '"/>', $merges)) . '</mergeCells>' . $cf . '<legacyDrawing r:id="rId2"/></worksheet>',
             'xl/worksheets/_rels/sheet1.xml.rels' => $xml . '<Relationships xmlns="' . $ns . 'package/2006/relationships"><Relationship Id="rId1" Type="' . $ns . 'officeDocument/2006/relationships/comments" Target="../comments1.xml"/>'
                 . '<Relationship Id="rId2" Type="' . $ns . 'officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawing1.vml"/></Relationships>',
             'xl/comments1.xml' => $xml . '<comments xmlns="' . $ns . 'spreadsheetml/2006/main"><authors><author>Planner</author></authors><commentList>' . $commentXml . '</commentList></comments>',
@@ -289,7 +335,8 @@ final class ConversionMonitor
                 . '<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFC00000"/><name val="Arial"/></font></fonts>'
                 . '<fills count="' . (2 + count($fills)) . '"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' . $fillXml . '</fills>'
                 . '<borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders>'
-                . '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="' . (1 + count($styles)) . '"><xf/>' . $xfXml . '</cellXfs></styleSheet>',
+                . '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="' . (1 + count($styles)) . '"><xf/>' . $xfXml . '</cellXfs>'
+                . '<dxfs count="2"><dxf><font><color rgb="FF9C0006"/></font><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf><dxf><font><color rgb="FF9C5700"/></font><fill><patternFill><bgColor rgb="FFFFEB9C"/></patternFill></fill></dxf></dxfs></styleSheet>',
         ];
         if (!$notes) { // every note removed: no comment parts at all
             unset($files['xl/worksheets/_rels/sheet1.xml.rels'], $files['xl/comments1.xml'], $files['xl/drawings/vmlDrawing1.vml']);
@@ -298,6 +345,17 @@ final class ConversionMonitor
         }
 
         return PlanExcel::zip($files);
+    }
+
+    /** The Excel's lookup sheets: every Masterlist part + mold and the active machines in line order. */
+    private static function lists(): array
+    {
+        $db = Database::connection();
+
+        return [
+            'parts' => $db->query('SELECT part_code, mold, part_name, material, tonnage, cavity, cycle_time, machines FROM planner_masterlist ORDER BY part_code, mold, id')->fetchAll(),
+            'machines' => $db->query('SELECT code FROM ' . ScanService::machinesTable() . ' WHERE is_active = 1 ORDER BY line_id, sort_order, code')->fetchAll(PDO::FETCH_COLUMN),
+        ];
     }
 
     private static function fetch(string $where, array $params): array
