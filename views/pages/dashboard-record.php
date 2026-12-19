@@ -108,6 +108,14 @@ foreach ($view as $r) { // open on the one that waits for a Send
 $askable = MismatchRecord::canVerify() ? array_map('intval', array_column(MismatchRecord::waiting(), 'id')) : [];
 $hm = fn (string|int $t) => date('H:i', is_int($t) ? $t : strtotime($t));
 ?>
+<?php // the shift running now always heads the list, even when it has no issue (the user 2026-12-19); not under a filter, not past page 1
+$cur = Shift::current();
+$hasNow = false;
+foreach ($view as $r) { if ($r['shift_date'] === $cur['date'] && $r['shift'] === $cur['key']) { $hasNow = true; } }
+if (!$hasNow && $pageNo === 1 && $f['line'] === '' && $f['machine'] === '' && $f['q'] === '' && $f['status'] !== 'fixed'): ?>
+        <p class="rec-group"><?= e(date('D, M j', strtotime($cur['date']))) ?> · <?= $cur['key'] === Shift::NIGHT ? 'Night' : 'Day' ?> shift</p>
+        <p class="rec-clear text-sm text-muted">No issues. All clear.</p>
+<?php endif; ?>
 <?php $group = ''; foreach ($view as $r): $head = date('D, M j', strtotime($r['shift_date'])) . ' · ' . ($r['shift'] === Shift::NIGHT ? 'Night' : 'Day') . ' shift'; ?>
 <?php if ($head !== $group): $group = $head; ?>
         <p class="rec-group"><?= e($head) ?></p>

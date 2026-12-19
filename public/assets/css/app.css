@@ -2375,3 +2375,4 @@ body:has(#machine.add-open) .plan-drawer.is-open { transition: width 0.4s cubic-
 .output-toolbar { justify-content: flex-start; }
 .output-toolbar .output-expand { height: 2.125rem; padding: 0 1rem; border: 0; border-radius: 999px; background-color: var(--accent); font-size: 0.875rem; font-weight: 600; }
 .output-toolbar .output-expand:hover { filter: brightness(0.97); }
+.rec-clear { margin: 0; padding: 0.625rem 0.875rem 0.875rem; border-bottom: 1px solid var(--border); }
