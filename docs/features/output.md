@@ -42,4 +42,4 @@ NG, downtime or a conversion but are not in the plan ("Not in plan"). A status-o
 
 Downtime is not taken off the working hours (the Excel takes off only conversion and stoppage, which have no source yet).
 Daily OR and a Conversion monitoring page are not built.
-- Header (Apple style, the user 2026-12-17): date, Refresh, Full screen and a blue Excel button in one row beside the title; the lines as a rounded switch below. The table is unchanged.
+- Header (Apple style, the user 2026-12-17): date, Refresh and a blue Excel button in one row beside the title; the lines as a rounded switch below, with the Full screen button right of the lines (the user 2026-12-19). The table is unchanged.

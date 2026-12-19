@@ -16,7 +16,7 @@ $pick = function (string $name, string $label, string $all, array $options) use 
     }
     echo '</select>';
 };
-$tabs = ['fixed' => ['Fixed', $counts['fixed'] ?? 0], 'all' => ['All', $counts['total'] ?? 0]];
+$tabs = ['open' => ['Open', $counts['open'] ?? 0], 'fixed' => ['Fixed', $counts['fixed'] ?? 0], 'all' => ['All', $counts['total'] ?? 0]];
 $topLine = $perLine ? array_key_first($perLine) : null; // the line with the most, first in the list
 ?>
 <div class="teams-page">
@@ -35,12 +35,19 @@ $mailer = Auth::may('email') && MismatchRecord::ready(); // Admin of Admin and t
   <div class="card rec-table">
     <?php $openN = (int) ($counts['open'] ?? 0); // the headline (design C, the user 2026-12-17) ?>
     <div class="rec-head">
+      <?php $activeN = (int) ($active['open'] ?? 0); // the Open ones of the shift running now (the user 2026-12-19) ?>
+      <b class="rec-big<?= $activeN ? ' is-bad' : ' is-good' ?>"><?= $activeN ?></b>
+      <div>
+        <h1>active now</h1>
+        <p class="text-sm text-muted"><?= e(date('M j', strtotime(Shift::current()['date']))) ?> · <?= Shift::current()['key'] === Shift::NIGHT ? 'Night' : 'Day' ?> shift</p>
+      </div>
+      <span class="rec-vr" aria-hidden="true"></span>
       <b class="rec-big<?= $openN ? ' is-bad' : '' ?>"><?= $openN ?></b>
       <div>
-        <h1><a href="<?= e($to(['status' => 'open', 'p' => ''])) ?>">open <?= $openN === 1 ? 'issue' : 'issues' ?></a></h1><?php // press: only the open ones ?>
+        <h1><a href="<?= e($to(['status' => 'open', 'p' => ''])) ?>">open overall</a></h1><?php // press: only the open ones ?>
         <p class="text-sm text-muted"><?= (int) ($counts['fixed'] ?? 0) ?> fixed of <?= (int) ($counts['total'] ?? 0) ?> · <?= e(strtolower(MismatchRecord::RANGES[$f['range']])) ?></p>
       </div>
-      <nav class="rec-status" aria-label="Status">
+      <nav class="rec-status" aria-label="Most alerts">
 <?php if ($perLine): // the 4 lines with the most alerts (the user 2026-12-17), most first; press: only that line, again: every line ?>
         <div class="rec-lines">
           <span>Most alerts</span>
@@ -49,12 +56,14 @@ $mailer = Auth::may('email') && MismatchRecord::ready(); // Admin of Admin and t
 <?php endforeach; ?>
         </div>
 <?php endif; ?>
+      </nav>
+    </div>
+    <div class="rec-tools">
+      <nav class="rec-seg" aria-label="Status">
 <?php foreach ($tabs as $status => [$name, $n]): ?>
         <a href="<?= e($to(['status' => (string) $status, 'p' => ''])) ?>"<?= $f['status'] === (string) $status ? ' aria-current="true"' : '' ?>><?= e($name) ?><b<?= $status === 'open' && $n ? ' class="is-bad"' : '' ?>><?= (int) $n ?></b></a>
 <?php endforeach; ?>
       </nav>
-    </div>
-    <div class="rec-tools">
       <form class="rec-form" method="get" action="<?= e(url('dashboard/record')) ?>">
         <input type="hidden" name="range" value="<?= e($f['range']) ?>"><input type="hidden" name="status" value="<?= e($f['status']) ?>">
         <label class="rec-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="input" type="search" name="q" value="<?= e($f['q']) ?>" placeholder="Search part code..." aria-label="Search part code"></label>
@@ -118,11 +127,13 @@ $hm = fn (string|int $t) => date('H:i', is_int($t) ? $t : strtotime($t));
       <article class="rec-detail" data-id="<?= (int) $r['id'] ?>"<?= $r['id'] === $picked ? '' : ' hidden' ?>>
         <header>
           <div>
-            <h2><?= e($r['machine']) ?> · <?= e($r['line']) ?></h2>
+            <h2><?= e($r['machine']) ?> · <?= e($r['line']) ?> <span class="badge <?= $r['fixed_at'] === null ? 'badge-danger' : 'badge-success' ?>"><?= $r['fixed_at'] === null ? 'Open' : 'Fixed' ?></span></h2>
             <p class="rec-when"><?= e(date('l, F j, Y', strtotime($r['shift_date']))) ?> · <?= $r['shift'] === Shift::NIGHT ? 'Night' : 'Day' ?> shift · <?= $hm($r['first_seen']) ?></p>
-            <p class="text-sm text-muted"><?= e(implode(' · ', array_filter([(string) $r['part_code'], (string) $r['part_name'], $r['mh'] ? 'MH ' . $r['mh'] : '']))) ?></p>
+            <p class="text-sm text-muted rec-part"><span><?= e(implode(' · ', array_filter([(string) $r['part_code'], (string) $r['part_name']]))) ?></span><?php if ($r['mh']): ?><span>MH <?= e($r['mh']) ?></span><?php endif; ?></p>
           </div>
         </header>
+        <div class="rec-body">
+          <div class="rec-col">
         <dl class="rec-box">
           <div><dt>Planned</dt><dd><?= e((string) ($r['plan_material'] ?? '—')) ?></dd></div>
           <div class="is-bad"><dt>Loaded</dt><dd><?= e((string) ($r['loaded_material'] ?? '—')) ?></dd></div>
@@ -137,18 +148,25 @@ $hm = fn (string|int $t) => date('H:i', is_int($t) ? $t : strtotime($t));
           <form method="post" action="<?= e(url('dashboard/record/send')) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><button class="btn" type="submit">Send email</button></form>
 <?php endif; ?>
         </div>
+          </div>
 <?php // what happened, in time order; what is still to come last (2026-12-16)
 $done = [[$r['first_seen'], 'is-bad', MismatchRecord::whyLabel($r['why'])]];
 if ($r['verified']) { $done[] = [$r['verified_at'], 'is-done', $r['verified_by'] . ': ' . MismatchRecord::causeText($r)]; }
 if ($r['fixed_at'] !== null) { $done[] = [$r['fixed_at'], 'is-done', MismatchRecord::statusLabel($r) . (trim((string) $r['fixed_by']) !== '' ? ' by ' . $r['fixed_by'] : '')]; }
 if ($r['mailed']) { $done[] = [$r['mailed_at'], 'is-done', 'Emailed by ' . ($r['mailed_by'] ?? 'Auto')]; }
 usort($done, fn (array $x, array $y) => strcmp((string) $x[0], (string) $y[0]));
+if ($r['pending']) { $done[] = [$r['auto'], 'is-next', 'Auto email due']; }
+if ($r['fixed_at'] === null) { $done[] = [null, 'is-next', 'Waiting for a fix']; }
 ?>
-        <ol class="rec-steps">
+          <div class="rec-tl">
+            <p class="rec-tl-h">Timeline</p>
+            <ol class="rec-steps">
 <?php foreach ($done as [$at, $class, $text]): ?>
-          <li class="<?= $class ?>"><b><?= $hm($at) ?></b> <?= e($text) ?></li>
+              <li class="<?= $class ?>"><?= $at === null ? '' : '<b>' . $hm($at) . '</b> ' ?><?= e($text) ?></li>
 <?php endforeach; ?>
-        </ol>
+            </ol>
+          </div>
+        </div>
       </article>
 <?php endforeach; ?>
 <?php if (!$rows): ?>

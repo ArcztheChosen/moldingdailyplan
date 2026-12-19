@@ -318,6 +318,72 @@ final class PlannerService
         return $done;
     }
 
+    /**
+     * Remembers that shift $to was copied from $from (Copy / Copy Line N), so a run added to $from later follows (followCopies).
+     * shortcut: a missing table (migration 052 not run yet) is ignored, so Copy still works; the runs just do not follow.
+     */
+    public static function linkCopy(array $from, array $to, ?string $onlyLine): void
+    {
+        try {
+            Database::connection()->prepare('INSERT IGNORE INTO plan_copy_links (source_date, source_shift, target_date, target_shift, line_name) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$from['date'], $from['key'], $to['date'], $to['key'], $onlyLine ?? '']);
+        } catch (PDOException) {
+        }
+    }
+
+    /**
+     * A run just added by hand to shift $from also goes to every shift copied from it (plan_copy_links), DIRECTLY (a saved run, not a draft) on the same
+     * machine, on the Board and the Excel at once (the user 2026-12-19, option B; first drafts, then "dapat direct na").
+     * Skipped: a copy whose shift has ended, a copy of another line only, a run the copy already has (same part + mold, counted
+     * like markThere). Not chained: the copies of a copy do not follow. Only new runs; an edit or a removal does not follow.
+     * @return list<array{date:string,key:string}> the shifts the run was added to
+     */
+    public static function followCopies(array $from, array $machine, ?string $partCode, ?string $target, ?string $kls, ?string $status, ?string $mold, ?int $priority, bool $critical, bool $circled, ?string $extra): array
+    {
+        try {
+            $stmt = Database::connection()->prepare('SELECT target_date, target_shift, line_name FROM plan_copy_links WHERE source_date = ? AND source_shift = ?');
+            $stmt->execute([$from['date'], $from['key']]);
+            $links = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException) {
+            return []; // migration 052 not run yet
+        }
+        if ($links === []) {
+            return [];
+        }
+        $key = fn (?string $code, ?string $m, ?string $st) => $code === null ? 'status ' . $st : ScanService::normPart($code) . ' ' . (int) ltrim(trim((string) $m), '#');
+        $mine = $key($partCode, $mold, $status);
+        $find = function (array $shift) use ($machine): array { // [line name, the runs on this machine in $shift]
+            foreach (self::day($shift['date'], $shift['key'])['lines'] as $line) {
+                foreach ($line['machines'] as $m) {
+                    if ($m['code'] === $machine['code']) {
+                        return [$line['name'], $m['items']];
+                    }
+                }
+            }
+
+            return ['', []];
+        };
+        $count = fn (array $items) => count(array_filter($items, fn (array $i) => $key($i['part_code'], $i['mold'], $i['status']) === $mine));
+        [$lineName, $src] = $find($from);
+        $cur = Shift::current();
+        $done = [];
+        foreach ($links as $l) {
+            $to = Shift::of((string) $l['target_date'], (string) $l['target_shift']);
+            if ($to['date'] . ' ' . $to['key'] < $cur['date'] . ' ' . $cur['key'] || ($l['line_name'] !== '' && $l['line_name'] !== $lineName)) {
+                continue; // ended = read only; or the copy was of another line
+            }
+            if ($count($find($to)[1]) >= $count($src)) {
+                continue; // the copy already has it
+            }
+            $keep = self::$lastRunId;
+            if (self::addItem($to['date'], $to['key'], $machine, $partCode, $target, $kls, $status, $mold, $priority, $critical, $circled, $extra) === null) {
+                $done[] = $to;
+            }
+            self::$lastRunId = $keep;
+        }
+
+        return $done;
+    }
     /** The newest shift before $shift with a saved plan (what "Pick a date" of the Copy menu starts on); null = none. */
     public static function lastPlanned(array $shift): ?array
     {

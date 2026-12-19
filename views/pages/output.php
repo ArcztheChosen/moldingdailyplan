@@ -37,10 +37,6 @@ foreach (OutputPerLine::header() as $level => $list) {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
         Refresh
       </button>
-      <button type="button" class="btn btn-sm btn-outline output-expand output-full-btn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-        Full screen
-      </button>
       <a class="btn btn-sm output-expand output-excel" aria-label="Download Excel (.xlsx)" href="<?= e(url('output/excel?' . http_build_query(['date' => $date, 'line' => $line]))) ?>">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg>
         Excel
@@ -56,6 +52,10 @@ foreach (OutputPerLine::header() as $level => $list) {
       <a href="<?= e(url('output?' . http_build_query(['date' => $date, 'line' => $l]))) ?>"<?= $l === $line ? ' aria-current="true"' : '' ?>><?= e($l) ?></a>
 <?php endforeach; ?>
     </nav>
+    <button type="button" class="btn btn-sm btn-outline output-expand output-full-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+      Full screen
+    </button>
   </div>
 
 <?php if ($table['rows']): $t = $table['total']; $timed = count(array_filter($table['rows'], fn (array $r) => $r['per_day'] !== null)); $stopped = count(array_filter($table['rows'], fn (array $r) => ($r['downtime'] ?? 0) > 0)); ?>

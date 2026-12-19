@@ -2338,3 +2338,40 @@ body:has(#machine.add-open) .plan-drawer.is-open { transition: width 0.4s cubic-
 .plan-drawer-head .preview-zoom { flex: none; }
 .plan-cal > .plan-cal-start { justify-self: start; display: flex; align-items: center; gap: 0.5rem; } /* Day / Night + Preview at the left: "Add a run" covers the right end of the pill (the user 2026-12-19) */
 .plan-cal { border-color: transparent; } /* the calendar pill keeps its size but shows no line (the user 2026-12-19) */
+
+/* Issues detail: details left, timeline right (the user 2026-12-19, option B) */
+.rec-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.rec-body .rec-box { max-width: none; }
+.rec-tl { border-left: 1px solid var(--border); padding-left: 1.5rem; margin-top: 1rem; }
+.rec-tl-h { margin: 0 0 0.5rem; font-size: 0.8125rem; color: var(--muted-foreground); }
+.rec-detail h2 .badge { vertical-align: middle; margin-left: 0.25rem; }
+@media (max-width: 639px) { .rec-body { grid-template-columns: minmax(0, 1fr); } .rec-tl { border-left: 0; padding-left: 0; } }
+.rec-part { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; }
+.rec-detail header { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5rem; }
+@media (max-width: 639px) { .rec-detail header { grid-template-columns: minmax(0, 1fr); } }
+
+/* Issues header: one toolbar line, Open / Fixed / All as a segmented control, Most alerts as plain text (the user 2026-12-19, option A) */
+.rec-seg { display: inline-flex; padding: 2px; border-radius: 0.625rem; background: var(--accent); }
+.rec-seg a { display: inline-flex; align-items: baseline; gap: 0.375rem; padding: 0.375rem 0.875rem; border-radius: 0.5rem; color: var(--muted-foreground); font-size: 0.8125rem; text-decoration: none; }
+.rec-seg a b { color: var(--foreground); font-variant-numeric: tabular-nums; }
+.rec-seg a b.is-bad { color: var(--danger); }
+.rec-seg a[aria-current="true"] { background: var(--card); box-shadow: 0 0 0 1px var(--border); color: var(--foreground); font-weight: 600; }
+.rec-lines { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0; border: 0; }
+.rec-lines > span { display: inline; }
+.rec-lines a { display: inline-flex; align-items: baseline; gap: 0.25rem; min-width: 0; margin: 0; padding: 0.125rem 0.5rem; }
+.rec-lines b { font-size: 0.875rem; line-height: 1.25rem; }
+.rec-tools > .btn { margin-left: auto; }
+.rec-tools > .btn { background-color: var(--brand); color: #fff; }
+.rec-tools > .btn:hover { background-color: var(--brand); filter: brightness(1.08); }
+/* Issues Line / Machine pick: a thin chevron instead of the solid triangle, a little closer to the text (the user 2026-12-19) */
+@supports (appearance: base-select) {
+  .rec-pick { gap: 0.5rem; padding: 0 0.75rem 0 1rem; }
+  .rec-pick::picker-icon { content: ''; width: 0.875rem; height: 0.875rem; background-color: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+}
+.rec-big.is-good { color: var(--success); }
+.rec-vr { align-self: stretch; width: 1px; background: var(--border); }
+.card.rec-table { border-color: transparent; } /* the Issues card sits inside the page frame: one border, not two (the user 2026-12-19) */
+/* Full screen sits right of the Line tabs (the user 2026-12-19) */
+.output-toolbar { justify-content: flex-start; }
+.output-toolbar .output-expand { height: 2.125rem; padding: 0 1rem; border: 0; border-radius: 999px; background-color: var(--accent); font-size: 0.875rem; font-weight: 600; }
+.output-toolbar .output-expand:hover { filter: brightness(0.97); }

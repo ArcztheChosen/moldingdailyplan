@@ -158,6 +158,7 @@ final class PlannerController
         } else {
             $line = is_string($_POST['line'] ?? null) && $_POST['line'] !== '' ? $_POST['line'] : null; // Copy Line N (the user, 2026-12-09)
             $done = PlannerService::copyShift($from, $shift, $line);
+            PlannerService::linkCopy($from, $shift, $line); // a run added to $from later follows into this shift as a draft (2026-12-19)
             foreach ($done['machines'] as $id) {
                 PlannerActivity::edited($id, 'add', (int) Auth::user()['id'], $shift); // voids a sign-off like any add
             }
@@ -409,6 +410,7 @@ final class PlannerController
         $error = PlannerService::addItem($shift['date'], $shift['key'], $machine, $partCode, self::text($body, 'target', 100), self::text($body, 'kls', 50), self::text($body, 'status', 40), self::text($body, 'mold', 10), self::int($body, 'priority'), ($body['critical'] ?? false) === true, ($body['circled'] ?? false) === true, self::text($body, 'extra', 20)); // ★ Critical (2026-11-25), Circle (2026-12-03), extra = SHAFT / ELASTOMER (2026-12-09)
         if ($error === null) {
             PlannerActivity::edited((int) $machine['id'], 'add', (int) Auth::user()['id'], $shift);
+            PlannerService::followCopies($shift, $machine, $partCode, self::text($body, 'target', 100), self::text($body, 'kls', 50), self::text($body, 'status', 40), self::text($body, 'mold', 10), self::int($body, 'priority'), ($body['critical'] ?? false) === true, ($body['circled'] ?? false) === true, self::text($body, 'extra', 20)); // the copies of this shift get the run as a draft (the user 2026-12-19)
         }
         json_response($error === null ? ['ok' => true] : ['ok' => false, 'error' => $error], $error === null ? 200 : 422);
     }

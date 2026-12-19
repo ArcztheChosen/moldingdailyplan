@@ -33,6 +33,7 @@ final class DashboardController
             'f'        => $f,
             'summary'  => $summary, // null = migration 046 not run; its total follows every filter (the table's pager)
             'counts'   => MismatchRecord::summary(array_merge($f, ['status' => ''])), // the three tabs ignore the Status pick
+            'active'   => MismatchRecord::summary(array_merge($f, ['range' => 'today', 'shift' => Shift::current()['key'], 'status' => ''])), // the open ones of the shift running now (the headline)
             'rows'     => $summary === null ? [] : MismatchRecord::rows($f, min($page, max(1, (int) ceil($total / MismatchRecord::PAGE)))),
             'pageNo'   => min($page, max(1, (int) ceil($total / MismatchRecord::PAGE))),
             'machines' => MismatchRecord::machines(),

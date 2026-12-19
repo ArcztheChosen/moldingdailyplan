@@ -262,6 +262,10 @@ final class MismatchRecord
             $where[] = '(part_code LIKE ? OR part_name LIKE ?)';
             array_push($args, '%' . $f['q'] . '%', '%' . $f['q'] . '%');
         }
+        if (($f['shift'] ?? '') !== '') { // one shift (the headline's "active now")
+            $where[] = 'shift = ?';
+            $args[] = $f['shift'];
+        }
         if (in_array($f['status'] ?? '', ['open', 'fixed'], true)) {
             $where[] = $f['status'] === 'open' ? 'fixed_at IS NULL' : 'fixed_at IS NOT NULL';
         }
