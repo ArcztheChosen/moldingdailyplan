@@ -2,11 +2,8 @@
 // Layout for pages behind login: the Arc header (logo, title, nav links, Online pill, initials badge, Logout) and the page. No sidebar.
 // Requires: $page, $title, $description, $noindex, $app. Optional: $script
 $user = Auth::user();
-// Only pages that exist go here (a link to a missing page is a 404): Dashboard for everyone, Plan for admin and planner users.
-$nav = ['Dashboard' => 'dashboard'];
-if (in_array($user['role'] ?? '', ['admin', 'planner'], true)) {
-    $nav['Plan'] = 'planner';
-}
+// Only pages that exist go here (a link to a missing page is a 404): Dashboard for everyone.
+$nav = ['Dashboard' => 'dashboard']; // no Plan link in the header: every Plan page has Plan in its rail (the user 2026-12-19)
 $boss = Auth::may('overall'); // the super admin and the sub admins of Admin: every link in the badge menu (the user, 2026-11-19 and 2026-12-10)
 if ($boss || ($user['role'] ?? '') === 'admin') {
     $nav = []; // Dashboard, Plan and Settings are in the menu of the initials badge; plain admins too (the user, 2026-12-01; Dashboard moved there 2026-12-04)

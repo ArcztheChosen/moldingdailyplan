@@ -2314,3 +2314,27 @@ body.output-full .output-close { background: #18181b; color: #fff; position: fix
 .conv-link svg { width: 0.9375rem; height: 0.9375rem; }
 .conv-preview-bar { margin-bottom: 0.5rem; } /* zoom % at the left, Note and Table links at the right */
 .conv-auto .conv-in { color: var(--muted-foreground); font-style: italic; } /* Line Leader from the boxes, not typed yet */
+/* The Plan page's Preview drawer (option A, the user 2026-12-19): from the right, under "Add a run" (z 90); when that opens
+   it moves left of it. Not modal: the plan behind stays usable. */
+.plan-peek { align-self: center; display: inline-flex; align-items: center; gap: 0.375rem; height: 2.125rem; padding: 0 1rem; border: 0; border-radius: 0.625rem; background: var(--brand); color: #fff; font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+.plan-peek svg { width: 1rem; height: 1rem; }
+.plan-peek:hover { filter: brightness(1.08); }
+.plan-peek[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--brand); }
+.plan-drawer { position: fixed; z-index: 85; top: var(--drawer-top, 0); right: 0; bottom: 0; display: flex; flex-direction: column; width: min(52rem, 56vw); background: var(--card); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgb(0 0 0 / 0.08); transform: translateX(100%); visibility: hidden; transition: transform 0.4s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s linear 0.4s; }
+.plan-drawer.is-open { transform: none; visibility: visible; transition: transform 0.4s cubic-bezier(0.65, 0, 0.35, 1), width 0.4s cubic-bezier(0.65, 0, 0.35, 1), right 0.4s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s; }
+body:has(#machine.add-open) .plan-drawer { right: min(32rem, 100vw); width: min(52rem, calc(100vw - 32rem - 14rem)); }
+body:has(#machine.add-open) .plan-drawer.is-open { transition: width 0.4s cubic-bezier(0.65, 0, 0.35, 1), right 0.4s cubic-bezier(0.65, 0, 0.35, 1), transform 0.4s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s; } /* hidden again only after the slide out: the closed state keeps the plain .plan-drawer transition */
+.plan-drawer-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); }
+.plan-drawer-head > div:first-child { flex: 1; min-width: 0; }
+.plan-drawer-head h2, .plan-drawer-head p { margin: 0; }
+.plan-drawer-x { width: 1.75rem; height: 1.75rem; border: 0; border-radius: 50%; background: var(--accent); color: var(--foreground); font-size: 1.125rem; line-height: 1; cursor: pointer; }
+.plan-drawer .sheet-view { flex: 1; min-height: 0; max-height: none; border: 0; border-radius: 0; cursor: grab; }
+.plan-drawer .sheet-view.is-panning { cursor: grabbing; user-select: none; }
+@media (prefers-reduced-motion: reduce) { .plan-drawer, .plan-drawer.is-open, body:has(#machine.add-open) .plan-drawer { transition: none; } }
+.plan-cal > .plan-cal-end { justify-self: end; display: flex; align-items: center; gap: 0.5rem; } /* the date picker + Preview inside the pill (the user 2026-12-19) */
+.plan-drawer-date { font-size: 1.125rem; font-weight: 600; }
+.plan-drawer-pick { flex: 1; display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.plan-drawer-pick .input { width: auto; height: 2.125rem; padding: 0 0.75rem; border: 0; border-radius: 0.625rem; background: var(--accent); font-size: 0.875rem; } /* same pill look as the Plan's date (the user 2026-12-19: the picker looked too big) */
+.plan-drawer-head .preview-zoom { flex: none; }
+.plan-cal > .plan-cal-start { justify-self: start; display: flex; align-items: center; gap: 0.5rem; } /* Day / Night + Preview at the left: "Add a run" covers the right end of the pill (the user 2026-12-19) */
+.plan-cal { border-color: transparent; } /* the calendar pill keeps its size but shows no line (the user 2026-12-19) */

@@ -13,7 +13,7 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
     <h1 class="sr-only">Plan</h1>
     <?php $near = fn (int $days) => url('planner?' . http_build_query(['date' => date('Y-m-d', strtotime($shift['date'] . ($days > 0 ? ' +1 day' : ' -1 day'))), 'shift' => $shift['key']])); ?>
     <form class="shift-pick plan-shift plan-cal" method="get" action="<?= e(url('planner')) ?>" data-autosubmit><?php // a date and Day or Night (an ended shift: read only); the session keeps it (the user, 2026-11-19) ?>
-      <span class="apple-seg" role="radiogroup" aria-label="Shift"><?php // Apple style like the Sheet preview (the user 2026-12-17) ?><?php foreach (['day' => 'Day', 'night' => 'Night'] as $key => $name): ?><label><input type="radio" name="shift" value="<?= $key ?>"<?= $shift['key'] === $key ? ' checked' : '' ?>><span><?= $name ?></span></label><?php endforeach; ?></span>
+      <div class="plan-cal-start"><span class="apple-seg" role="radiogroup" aria-label="Shift"><?php // Apple style like the Sheet preview (the user 2026-12-17) ?><?php foreach (['day' => 'Day', 'night' => 'Night'] as $key => $name): ?><label><input type="radio" name="shift" value="<?= $key ?>"<?= $shift['key'] === $key ? ' checked' : '' ?>><span><?= $name ?></span></label><?php endforeach; ?></span><button type="button" class="plan-peek" data-drawer-open aria-controls="plan_drawer" aria-expanded="false" title="Show the Excel preview beside the plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button></div>
       <div class="plan-cal-mid">
         <div class="plan-cal-day">
           <a class="plan-cal-arrow" href="<?= e($near(-1)) ?>" aria-label="Previous day">‹</a>
@@ -185,5 +185,6 @@ $now = Shift::current(); $other = $shift !== $now; $badge = PlannerController::b
   </aside>
   </div>
 </section>
+<?php require __DIR__ . '/../partials/plan-preview-drawer.php'; ?>
 </div>
 </div>

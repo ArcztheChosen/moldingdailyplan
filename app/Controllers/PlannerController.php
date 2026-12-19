@@ -237,7 +237,9 @@ final class PlannerController
         Auth::requireRole(...self::ROLES); Auth::requireArea('planner');
         header('Content-Type: text/html; charset=utf-8');
         header('Cache-Control: no-store');
-        echo PlanExcel::html(self::sheetData(self::shift()));
+        $key = $_GET['shift'] ?? null; // the Plan's Preview drawer may look at another day without changing the Plan's own shift (2026-12-19)
+        $shift = $key === Shift::DAY || $key === Shift::NIGHT ? Shift::pick((string) ($_GET['date'] ?? ''), $key, null, Shift::PLAN_AHEAD_DAYS) : self::shift();
+        echo PlanExcel::html(self::sheetData($shift));
     }
 
     /** Today's plan as an Excel file that looks like the planner's own sheet; it is printed from Excel. */
