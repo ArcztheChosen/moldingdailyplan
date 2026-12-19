@@ -124,6 +124,11 @@ function openSheet() {
       const res = await fetch(post, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token }, body: JSON.stringify({ ids, cause, note: note.value }) });
       const body = await res.json();
       if (!body.ok) throw new Error(body.error);
+      if (body.saved === 0) { // another planner was first: the cause stays theirs
+        error.textContent = 'Someone already added a cause for this. Reloading…';
+        setTimeout(() => location.reload(), 1500);
+        return;
+      }
       items = items.filter((i) => !ids.includes(i.id));
       if (onIssues) { location.reload(); return; } // the row and the counts show the cause
       if (items.length) openSheet(); else closeSheet();

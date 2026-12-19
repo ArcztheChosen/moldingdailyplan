@@ -36,16 +36,20 @@ $mailer = Auth::may('email') && MismatchRecord::ready(); // Admin of Admin and t
     <?php $openN = (int) ($counts['open'] ?? 0); // the headline (design C, the user 2026-12-17) ?>
     <div class="rec-head">
       <?php $activeN = (int) ($active['open'] ?? 0); // the Open ones of the shift running now (the user 2026-12-19) ?>
+      <div class="rec-stat">
       <b class="rec-big<?= $activeN ? ' is-bad' : ' is-good' ?>"><?= $activeN ?></b>
       <div>
         <h1>active now</h1>
         <p class="text-sm text-muted"><?= e(date('M j', strtotime(Shift::current()['date']))) ?> · <?= Shift::current()['key'] === Shift::NIGHT ? 'Night' : 'Day' ?> shift</p>
       </div>
+      </div>
       <span class="rec-vr" aria-hidden="true"></span>
+      <div class="rec-stat">
       <b class="rec-big<?= $openN ? ' is-bad' : '' ?>"><?= $openN ?></b>
       <div>
         <h1><a href="<?= e($to(['status' => 'open', 'p' => ''])) ?>">open overall</a></h1><?php // press: only the open ones ?>
         <p class="text-sm text-muted"><?= (int) ($counts['fixed'] ?? 0) ?> fixed of <?= (int) ($counts['total'] ?? 0) ?> · <?= e(strtolower(MismatchRecord::RANGES[$f['range']])) ?></p>
+      </div>
       </div>
       <nav class="rec-status" aria-label="Most alerts">
 <?php if ($perLine): // the 4 lines with the most alerts (the user 2026-12-17), most first; press: only that line, again: every line ?>
